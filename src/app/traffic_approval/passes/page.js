@@ -4548,25 +4548,27 @@ export default function TrafficPassesPage() {
                                               : "⏳ Pending Mech Dept"}
                                       </span>
                                     )}
-                                    <span
-                                      className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                                        passSectionDone
-                                          ? "bg-emerald-100 text-emerald-700"
+                                    {(!p.conversionWorkflowState || (!isCivil && !isMech)) && (
+                                      <span
+                                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                          passSectionDone
+                                            ? "bg-emerald-100 text-emerald-700"
+                                            : passSectionRejected
+                                              ? "bg-red-100 text-red-700"
+                                              : passSectionReverted
+                                                ? "bg-amber-100 text-amber-700"
+                                                : "bg-amber-100 text-amber-700"
+                                        }`}
+                                      >
+                                        {passSectionDone
+                                          ? "✓ Pass Section"
                                           : passSectionRejected
-                                            ? "bg-red-100 text-red-700"
+                                            ? "✕ Pass Section Rejected"
                                             : passSectionReverted
-                                              ? "bg-amber-100 text-amber-700"
-                                              : "bg-amber-100 text-amber-700"
-                                      }`}
-                                    >
-                                      {passSectionDone
-                                        ? "✓ Pass Section"
-                                        : passSectionRejected
-                                          ? "✕ Pass Section Rejected"
-                                          : passSectionReverted
-                                            ? "↩ Pass Section Reverted"
-                                            : "⏳ Pending Pass Section"}
-                                    </span>
+                                              ? "↩ Pass Section Reverted"
+                                              : "⏳ Pending Pass Section"}
+                                      </span>
+                                    )}
                                   </>
                                 );
                               })()}
@@ -4989,13 +4991,6 @@ export default function TrafficPassesPage() {
                                             {cisfDone
                                               ? "✓ CISF Assistant Commandant"
                                               : "⏳ Pending CISF"}
-                                          </span>
-                                          <span
-                                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${passSectionDone ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
-                                          >
-                                            {passSectionDone
-                                              ? "✓ Pass Section"
-                                              : "⏳ Pending Pass Section"}
                                           </span>
                                         </>
                                       );

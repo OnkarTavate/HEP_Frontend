@@ -433,6 +433,26 @@ const getValidationError = (field, value, extra = {}) => {
   }
   if (!value && value !== false) return null; // skip empty optional
   switch (field) {
+    case "dob": {
+      const isoDob = formatDDMMYYYYToISO(value) || value;
+      if (!isoDob || !isoDob.includes("-")) return "Invalid DOB: use DD/MM/YYYY format";
+      const [yyyy, mm, dd] = isoDob.split("-").map(Number);
+      const d = new Date(yyyy, mm - 1, dd);
+      if (
+        isNaN(d.getTime()) ||
+        d.getFullYear() !== yyyy ||
+        d.getMonth() !== mm - 1 ||
+        d.getDate() !== dd
+      ) {
+        return "Invalid DOB: use DD/MM/YYYY format";
+      }
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (d > today) {
+        return "Date of Birth cannot be in the future";
+      }
+      return null;
+    }
     case "email":
       return VALIDATORS.email(value)
         ? null
@@ -2831,32 +2851,43 @@ export default function PassRequestPage() {
       errors.dob = "Date of Birth is required";
     } else {
       const isoDob = formatDDMMYYYYToISO(personForm.dob) || personForm.dob;
-      const dobDate = new Date(isoDob);
-      if (isNaN(dobDate.getTime())) {
+      const [yyyy, mm, dd] = (isoDob || "").split("-").map(Number);
+      const dobDate = new Date(yyyy, mm - 1, dd);
+      if (
+        isNaN(dobDate.getTime()) ||
+        dobDate.getFullYear() !== yyyy ||
+        dobDate.getMonth() !== mm - 1 ||
+        dobDate.getDate() !== dd
+      ) {
         errors.dob = "Enter a valid Date of Birth";
       } else {
         const today = new Date();
-        let age = today.getFullYear() - dobDate.getFullYear();
-        const monthDiff = today.getMonth() - dobDate.getMonth();
-        if (
-          monthDiff < 0 ||
-          (monthDiff === 0 && today.getDate() < dobDate.getDate())
-        ) {
-          age--;
-        }
-        const desigObj = (masterData.designations || []).find(
-          (d) => String(d.id) === String(personForm.designation),
-        );
-        const selectedDesigName = desigObj
-          ? desigObj.name
-          : personForm.designation;
-        const desigStr = String(
-          selectedDesigName || personForm.designationOther || "",
-        ).toLowerCase();
-        const isVisitor = desigStr.includes("visitor");
-        if (age < 18 && !isVisitor) {
-          errors.dob =
-            "Pass application is not allowed for persons below 18 years of age (except Visitor designation).";
+        today.setHours(0, 0, 0, 0);
+        if (dobDate > today) {
+          errors.dob = "Date of Birth cannot be in the future";
+        } else {
+          let age = today.getFullYear() - dobDate.getFullYear();
+          const monthDiff = today.getMonth() - dobDate.getMonth();
+          if (
+            monthDiff < 0 ||
+            (monthDiff === 0 && today.getDate() < dobDate.getDate())
+          ) {
+            age--;
+          }
+          const desigObj = (masterData.designations || []).find(
+            (d) => String(d.id) === String(personForm.designation),
+          );
+          const selectedDesigName = desigObj
+            ? desigObj.name
+            : personForm.designation;
+          const desigStr = String(
+            selectedDesigName || personForm.designationOther || "",
+          ).toLowerCase();
+          const isVisitor = desigStr.includes("visitor");
+          if (age < 18 && !isVisitor) {
+            errors.dob =
+              "Pass application is not allowed for persons below 18 years of age (except Visitor designation).";
+          }
         }
       }
     }
@@ -8056,8 +8087,66 @@ export default function PassRequestPage() {
                             ...prev,
                             dob: iso || formatted,
                           }));
-                          if (personErrors.dob) {
+
+                          if (formatted.length === 10) {
+                            if (iso && iso.includes("-")) {
+                              const [yyyy, mm, dd] = iso.split("-").map(Number);
+                              const d = new Date(yyyy, mm - 1, dd);
+                              const today = new Date();
+                              today.setHours(0, 0, 0, 0);
+                              if (
+                                isNaN(d.getTime()) ||
+                                d.getFullYear() !== yyyy ||
+                                d.getMonth() !== mm - 1 ||
+                                d.getDate() !== dd
+                              ) {
+                                setPersonErrors((prev) => ({
+                                  ...prev,
+                                  dob: "Invalid Date of Birth",
+                                }));
+                              } else if (d > today) {
+                                setPersonErrors((prev) => ({
+                                  ...prev,
+                                  dob: "Date of Birth cannot be in the future",
+                                }));
+                              } else {
+                                setPersonErrors((prev) => ({ ...prev, dob: null }));
+                              }
+                            } else {
+                              setPersonErrors((prev) => ({
+                                ...prev,
+                                dob: "Invalid Date of Birth",
+                              }));
+                            }
+                          } else if (personErrors.dob) {
                             setPersonErrors((prev) => ({ ...prev, dob: null }));
+                          }
+                        }}
+                        onBlur={() => {
+                          if (personForm.dob) {
+                            const iso = formatDDMMYYYYToISO(personForm.dob) || personForm.dob;
+                            if (iso && iso.includes("-")) {
+                              const [yyyy, mm, dd] = iso.split("-").map(Number);
+                              const d = new Date(yyyy, mm - 1, dd);
+                              const today = new Date();
+                              today.setHours(0, 0, 0, 0);
+                              if (
+                                isNaN(d.getTime()) ||
+                                d.getFullYear() !== yyyy ||
+                                d.getMonth() !== mm - 1 ||
+                                d.getDate() !== dd
+                              ) {
+                                setPersonErrors((prev) => ({
+                                  ...prev,
+                                  dob: "Invalid Date of Birth",
+                                }));
+                              } else if (d > today) {
+                                setPersonErrors((prev) => ({
+                                  ...prev,
+                                  dob: "Date of Birth cannot be in the future",
+                                }));
+                              }
+                            }
                           }
                         }}
                         className={`${inputClass} pr-10 ${personErrors.dob ? "border-red-400 focus:border-red-500 focus:ring-red-500/20 bg-red-50/20" : ""}`}
@@ -8067,6 +8156,7 @@ export default function PassRequestPage() {
                           type="date"
                           id="dob-hidden-picker"
                           tabIndex={-1}
+                          max={new Date().toISOString().split("T")[0]}
                           value={
                             personForm.dob && personForm.dob.includes("-")
                               ? personForm.dob
@@ -8074,9 +8164,18 @@ export default function PassRequestPage() {
                           }
                           onChange={(e) => {
                             if (e.target.value) {
+                              const selectedVal = e.target.value;
+                              const todayStr = new Date().toISOString().split("T")[0];
+                              if (selectedVal > todayStr) {
+                                setPersonErrors((prev) => ({
+                                  ...prev,
+                                  dob: "Date of Birth cannot be in the future",
+                                }));
+                                return;
+                              }
                               setPersonForm((prev) => ({
                                 ...prev,
-                                dob: e.target.value,
+                                dob: selectedVal,
                               }));
                               if (personErrors.dob) {
                                 setPersonErrors((prev) => ({

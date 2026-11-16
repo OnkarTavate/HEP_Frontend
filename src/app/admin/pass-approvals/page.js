@@ -3766,6 +3766,7 @@ export default function AdminPassApprovalsPage() {
                                         convState === "APPROVED" ||
                                         convState === "COMPLETED" ||
                                         (isPassSectionApprover && entityStatuses.persons[p.id] === "APPROVED");
+                                      const isTrafficDept = !isCivil && !isMech;
 
                                       return (
                                         <>
@@ -3787,13 +3788,15 @@ export default function AdminPassApprovalsPage() {
                                                 : "⏳ Pending Mech Dept"}
                                             </span>
                                           )}
-                                          <span
-                                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${passSectionDone ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
-                                          >
-                                            {passSectionDone
-                                              ? "✓ Pass Section"
-                                              : "⏳ Pending Pass Section"}
-                                          </span>
+                                          {isTrafficDept && (
+                                            <span
+                                              className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${passSectionDone ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
+                                            >
+                                              {passSectionDone
+                                                ? "✓ Traffic Dept"
+                                                : "⏳ Pending Traffic Dept"}
+                                            </span>
+                                          )}
                                         </>
                                       );
                                     }
@@ -4570,13 +4573,6 @@ export default function AdminPassApprovalsPage() {
                                             {cisfDone
                                               ? "✓ CISF Assistant Commandant"
                                               : "⏳ Pending CISF"}
-                                          </span>
-                                          <span
-                                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${passSectionDone ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}
-                                          >
-                                            {passSectionDone
-                                              ? "✓ Pass Section"
-                                              : "⏳ Pending Pass Section"}
                                           </span>
                                         </>
                                       );
