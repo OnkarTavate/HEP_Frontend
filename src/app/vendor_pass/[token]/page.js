@@ -406,7 +406,7 @@ export default function VendorPassPublicPage() {
     companyName: "Loading...",
     email: "Loading...",
     mobile: "Loading...",
-    balance: "7725.00",
+    balance: "0.00",
     utilizedBalance: "0.00",
     purpose: "",
     purposeOther: "",

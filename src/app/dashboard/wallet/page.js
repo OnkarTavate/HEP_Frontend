@@ -60,6 +60,7 @@ import {
   RefundIcon,
 } from "@/components/wallet/WalletUI";
 import RefundRequestModal from "@/components/wallet/RefundRequestModal";
+import { parseHostedCheckoutParams, cleanHostedCheckoutUrl } from "@/lib/hostedCheckout";
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -115,52 +116,108 @@ function WalletPage() {
   );
   const [touched, setTouched] = useState(false);
   const [gatewayAmount, setGatewayAmount] = useState(null); // frozen while the gateway modal is open
+  const [balanceStatus, setBalanceStatus] = useState("loading"); // "loading" | "success" | "error"
+  const [liveBalanceMinor, setLiveBalanceMinor] = useState(null);
   const [liveBalance, setLiveBalance] = useState(null);
+  const balanceSeqRef = useRef(0);
   const WALLET_API = process.env.NEXT_PUBLIC_WALLET_API || "http://localhost:5010/api";
 
   const fetchLiveBalance = useCallback(async () => {
+    const seq = ++balanceSeqRef.current;
     try {
       const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
-      if (!token) return;
+      if (!token) {
+        if (seq === balanceSeqRef.current) setBalanceStatus("error");
+        return;
+      }
       const res = await axios.get(`${WALLET_API}/wallet/balance`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (seq !== balanceSeqRef.current) return;
       const data = res.data?.data ?? res.data;
       if (data?.availableBalanceMinor != null) {
+        setLiveBalanceMinor(String(data.availableBalanceMinor));
         setLiveBalance(Number(data.availableBalanceMinor) / 100);
+        setBalanceStatus("success");
       } else if (typeof data?.availableBalance === "number") {
         setLiveBalance(data.availableBalance);
+        setLiveBalanceMinor(String(Math.round(data.availableBalance * 100)));
+        setBalanceStatus("success");
+      } else {
+        setBalanceStatus("error");
       }
     } catch (e) {
-      console.warn("Could not fetch live balance:", e.message);
+      if (seq === balanceSeqRef.current) {
+        console.warn("Could not fetch live balance:", e.message);
+        setBalanceStatus("error");
+      }
     }
   }, [WALLET_API]);
 
   useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
-        if (!token) return;
-        const res = await axios.get(`${WALLET_API}/wallet/balance`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!active) return;
-        const data = res.data?.data ?? res.data;
-        if (data?.availableBalanceMinor != null) {
-          setLiveBalance(Number(data.availableBalanceMinor) / 100);
-        } else if (typeof data?.availableBalance === "number") {
-          setLiveBalance(data.availableBalance);
-        }
-      } catch (e) {
-        console.warn("Could not fetch live balance:", e.message);
-      }
-    };
-    load();
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled) fetchLiveBalance();
+    }, 0);
     return () => {
-      active = false;
+      cancelled = true;
+      clearTimeout(timer);
     };
-  }, [WALLET_API]);
+  }, [fetchLiveBalance]);
+
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    if (!searchParams) return;
+    const { status, hint, referenceNo, error } = parseHostedCheckoutParams(searchParams);
+    if (!referenceNo && !status && !hint) return;
+
+    // Clean URL immediately to prevent repeated trigger on re-renders
+    cleanHostedCheckoutUrl();
+
+    if (hint === "CHECKOUT_CANCEL" || status === "CANCELLED") {
+      toast.info("Payment session was cancelled. No funds were debited.");
+      return;
+    }
+
+    if (referenceNo) {
+      // Authoritatively verify against database via authenticated backend endpoint
+      const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+      if (!token) {
+        toast.error("Authentication required to verify top-up status.");
+        return;
+      }
+
+      axios
+        .get(`${WALLET_API}/wallet/topups/${encodeURIComponent(referenceNo)}/status`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        .then((res) => {
+          const data = res.data?.data || res.data;
+          if (data?.status === "PAID" && data?.isCommitted) {
+            toast.success("Wallet top-up successful!", {
+              description: `Reference: ${referenceNo} · Amount: ₹${data.amountRupees || ""} credited to wallet.`,
+            });
+            fetchLiveBalance();
+          } else if (data?.status === "FAILED") {
+            toast.error("Wallet top-up failed", {
+              description: "Transaction was not successful at gateway.",
+            });
+          } else {
+            toast.info("Payment verification pending", {
+              description: "Your payment is currently being processed by the bank.",
+            });
+          }
+        })
+        .catch((err) => {
+          console.warn("Error verifying topup status:", err.message);
+          toast.error("Could not verify payment status with server.");
+        });
+    } else if (status === "FAILURE" || error) {
+      toast.error("Payment failed", {
+        description: error || "Payment declined at gateway.",
+      });
+    }
+  }, [searchParams, fetchLiveBalance, WALLET_API]);
 
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -268,11 +325,13 @@ function WalletPage() {
           ? `Maximum top-up is ${formatINR(TOPUP_LIMITS.max)} per transaction`
           : null;
 
-  const effectiveBalance = liveBalance !== null ? liveBalance : wallet.balance;
+  const isBalanceLoading = balanceStatus === "loading";
+  const isBalanceError = balanceStatus === "error";
+  const effectiveBalance = liveBalance ?? 0;
   const payable = useMemo(() => wallet.approvedPasses.filter((p) => !p.paymentPending), [wallet.approvedPasses]);
   const pending = useMemo(() => sumBreakup(payable), [payable]);
-  const shortfall = Math.max(0, Math.ceil(pending.total - effectiveBalance));
-  const lowBalance = effectiveBalance < wallet.lowBalanceThreshold;
+  const shortfall = isBalanceLoading || isBalanceError ? 0 : Math.max(0, Math.ceil(pending.total - effectiveBalance));
+  const lowBalance = balanceStatus === "success" && effectiveBalance < wallet.lowBalanceThreshold;
 
   // Restrict Wallet Activity height equal to the Review & Pay / Add Money sidebar on desktop
   const heroRef = useRef(null);
@@ -341,11 +400,13 @@ function WalletPage() {
   const mine = useMemo(() => myRefunds(wallet.refunds), [wallet.refunds]);
   const onHold = amountOnHold(wallet.refunds);
   const refundAwaiting = mine.some((r) => r.status === "PENDING_TRAFFIC");
-  const refundBlockedReason = refundAwaiting
-    ? "You already have a refund awaiting Traffic approval"
-    : wallet.balance < REFUND_LIMITS.min
-      ? `Minimum refundable balance is ${formatINR(REFUND_LIMITS.min)}`
-      : null;
+  const refundBlockedReason = isBalanceLoading
+    ? "Loading wallet balance..."
+    : refundAwaiting
+      ? "You already have a refund awaiting Traffic approval"
+      : effectiveBalance < REFUND_LIMITS.min
+        ? `Minimum refundable balance is ${formatINR(REFUND_LIMITS.min)}`
+        : null;
 
   const handleContinue = () => {
     setTouched(true);
@@ -422,10 +483,26 @@ function WalletPage() {
             </span>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-stone-300">Available Balance</p>
-              <p className="text-3xl sm:text-5xl font-extrabold tracking-tight tabular-nums" aria-live="polite">
-                {formatINR(effectiveBalance)}
-              </p>
-              <LowBalanceSetting threshold={wallet.lowBalanceThreshold} low={lowBalance} />
+              {isBalanceLoading ? (
+                <div className="py-2">
+                  <span className="inline-block h-10 sm:h-12 w-48 animate-pulse rounded-lg bg-stone-700/50" aria-label="Loading balance..." />
+                </div>
+              ) : isBalanceError ? (
+                <div className="py-2 flex items-center gap-3">
+                  <span className="text-xl sm:text-2xl font-bold text-red-400">Balance unavailable</span>
+                  <button
+                    onClick={fetchLiveBalance}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-red-500/20 px-3 py-1 text-xs font-bold text-red-200 ring-1 ring-red-400/40 hover:bg-red-500/30"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : (
+                <p className="text-3xl sm:text-5xl font-extrabold tracking-tight tabular-nums" aria-live="polite">
+                  {formatINR(effectiveBalance)}
+                </p>
+              )}
+              {balanceStatus === "success" && <LowBalanceSetting threshold={wallet.lowBalanceThreshold} low={lowBalance} />}
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setRefundOpen(true)}
@@ -569,9 +646,19 @@ function WalletPage() {
             </div>
 
             <dl className="mt-6 space-y-2.5 rounded-2xl bg-stone-50 dark:bg-white/5 p-4 text-sm">
-              <div className="flex justify-between">
+              <div className="flex justify-between items-center">
                 <dt className="text-stone-500 dark:text-stone-400">Current balance</dt>
-                <dd className="font-semibold tabular-nums text-stone-700 dark:text-stone-200">{formatINR(effectiveBalance)}</dd>
+                <dd className="font-semibold tabular-nums text-stone-700 dark:text-stone-200">
+                  {isBalanceLoading ? (
+                    <span className="inline-block h-4 w-20 animate-pulse rounded bg-stone-200 dark:bg-stone-700" />
+                  ) : isBalanceError ? (
+                    <span className="text-xs font-bold text-red-600 dark:text-red-400">
+                      Unavailable · <button onClick={fetchLiveBalance} className="underline">Retry</button>
+                    </span>
+                  ) : (
+                    formatINR(effectiveBalance)
+                  )}
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-stone-500 dark:text-stone-400">Adding</dt>
@@ -580,7 +667,13 @@ function WalletPage() {
               <div className="flex justify-between border-t border-stone-200 dark:border-white/10 pt-2.5">
                 <dt className="font-bold text-stone-700 dark:text-stone-200">Balance after top-up</dt>
                 <dd className="font-extrabold tabular-nums text-[#1f1f1f] dark:text-white">
-                  {formatINR(effectiveBalance + (amountError ? 0 : amount))}
+                  {isBalanceLoading ? (
+                    <span className="inline-block h-4 w-24 animate-pulse rounded bg-stone-200 dark:bg-stone-700" />
+                  ) : isBalanceError ? (
+                    <span className="text-xs text-stone-400">Unavailable</span>
+                  ) : (
+                    formatINR(effectiveBalance + (amountError ? 0 : amount))
+                  )}
                 </dd>
               </div>
             </dl>
@@ -851,7 +944,7 @@ function WalletPage() {
       />
 
       {refundOpen && (
-        <RefundRequestModal balance={wallet.balance} pendingPassesTotal={pending.total} onClose={() => setRefundOpen(false)} />
+        <RefundRequestModal balance={effectiveBalance} pendingPassesTotal={pending.total} onClose={() => setRefundOpen(false)} />
       )}
     </div>
   );
@@ -963,7 +1056,7 @@ function PendingPaymentsCard({ passes, total, shortfall }) {
           </div>
           {shortfall > 0 && (
             <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
-              Wallet short by {formatINR(shortfall)} — you can pay the rest by UPI at checkout.
+              Wallet short by {formatINR(shortfall)} — top up your wallet or pay full amount via E-Cash.
             </p>
           )}
           <Link

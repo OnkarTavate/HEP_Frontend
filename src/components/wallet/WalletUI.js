@@ -40,6 +40,7 @@ import {
   REFUND_STATUS,
 } from "@/lib/walletMock";
 import { downloadTaxInvoice } from "@/lib/walletDocs";
+import { submitHostedCheckout } from "@/lib/hostedCheckout";
 
 export const CARD = "rounded-3xl bg-white dark:bg-[#1f232d] ring-1 ring-stone-200/70 dark:ring-white/5 shadow-sm";
 
@@ -254,11 +255,7 @@ export function TopUpGatewayModal({ amount, defaultMethod, onClose, onDone }) {
         throw new Error("Invalid topup order response from wallet service");
       }
 
-      setStatusText("Launching Razorpay Checkout...");
-      const loaded = await loadRazorpayScript();
-      if (!loaded || !window.Razorpay) {
-        throw new Error("Failed to load Razorpay Checkout SDK");
-      }
+      setStatusText("Redirecting to HDFC CollectNow Hosted Checkout...");
 
       let prefillName = "UAT Agent";
       let prefillEmail = "uat.agent@apacs.internal";
@@ -270,111 +267,26 @@ export function TopUpGatewayModal({ amount, defaultMethod, onClose, onDone }) {
         if (storedUser.contact || storedUser.mobile) prefillContact = storedUser.contact || storedUser.mobile;
       } catch (_) {}
 
-      const options = {
-        key: orderData.razorpayKeyId,
-        amount: orderData.amount, // in paise
-        currency: orderData.currency || "INR",
-        name: "APACS",
-        description: `Wallet Top-up (${orderData.referenceNo})`,
-        order_id: orderData.razorpayOrderId,
-        prefill: {
-          name: prefillName,
-          email: prefillEmail,
-          contact: prefillContact,
-          method: method === "UPI" ? "upi" : method === "Debit / Credit Card" ? "card" : "netbanking",
-        },
-        theme: { color: "#ea580c" },
-        modal: {
-          ondismiss: () => {
-            setPhase("choose");
-            toast.message("Checkout cancelled", {
-              description: "Payment window was closed by the user. No funds were debited.",
-            });
+      if (orderData.hostedCheckout) {
+        submitHostedCheckout(orderData.hostedCheckout);
+      } else {
+        submitHostedCheckout({
+          fields: {
+            key_id: orderData.razorpayKeyId,
+            order_id: orderData.razorpayOrderId,
+            name: "APACS Port Access & Payment Portal",
+            description: `Wallet Top-up (${orderData.referenceNo})`,
+            "prefill[name]": prefillName,
+            "prefill[email]": prefillEmail,
+            "prefill[contact]": prefillContact,
+            callback_url: `${WALLET_API}/hosted-checkout/callback`,
+            cancel_url: `${WALLET_API}/hosted-checkout/cancel?order_id=${encodeURIComponent(orderData.razorpayOrderId)}`,
+            "notes[apacs_order_id]": String(orderData.orderId || ""),
+            "notes[reference_no]": orderData.referenceNo,
+            "notes[order_type]": "WALLET_TOPUP",
           },
-        },
-        handler: async (resp) => {
-          setPhase("processing");
-          setStatusText("Payment authorized. Verifying cryptographic signature and crediting wallet...");
-
-          const verifyKey = `VERIFY-${resp.razorpay_order_id}-${resp.razorpay_payment_id}`;
-
-          try {
-            const verifyRes = await axios.post(
-              `${WALLET_API}/wallet/topups/verify`,
-              {
-                razorpay_order_id: resp.razorpay_order_id,
-                razorpay_payment_id: resp.razorpay_payment_id,
-                razorpay_signature: resp.razorpay_signature,
-              },
-              {
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                  "Content-Type": "application/json",
-                  "x-idempotency-key": verifyKey,
-                },
-              }
-            );
-
-            const vData = verifyRes.data?.data;
-            const entry = {
-              id: vData?.referenceNo || orderData.referenceNo,
-              status: "SUCCESS",
-              method: method,
-              amount: Number(amount),
-              at: new Date().toISOString(),
-              invoiceNo: `INV-${orderData.referenceNo}`,
-              paymentId: resp.razorpay_payment_id,
-              orderId: resp.razorpay_order_id,
-              newBalance: vData?.newBalanceMinor,
-            };
-            setResult(entry);
-            setPhase("result");
-            if (onDone) onDone(entry);
-            toast.success(`${formatINR(amount)} added to your wallet!`, {
-              description: `APACS Ref: ${entry.id} · Payment ID: ${resp.razorpay_payment_id}`,
-            });
-          } catch (vErr) {
-            console.error("Payment verification failed:", vErr);
-            const errMsg = vErr.response?.data?.error?.message || vErr.response?.data?.message || vErr.message;
-            toast.error("Payment verification failed", { description: errMsg });
-            setResult({
-              id: orderData.referenceNo,
-              status: "FAILED",
-              method: method,
-              amount: Number(amount),
-              at: new Date().toISOString(),
-              error: errMsg,
-              retryCallback: async () => {
-                await options.handler(resp);
-              },
-            });
-            setPhase("result");
-          }
-        },
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.on("payment.failed", (fResp) => {
-        console.error("Payment failed at gateway:", fResp);
-        const fDesc =
-          fResp.error?.reason === "international_transaction_not_allowed"
-            ? (isTestMode
-                ? "International cards are not supported on this domestic account. Use a domestic test card (RuPay: 6527 6589 0000 1005, Visa: 4100 2800 0000 1007, or Mastercard: 5555 5100 0008 1006)."
-                : "International cards are not supported on this domestic account. Please use an Indian domestic payment method.")
-            : fResp.error?.description || "Payment failed or was declined at gateway";
-        toast.error("Payment Failed", { description: fDesc });
-        setResult({
-          id: orderData.referenceNo,
-          status: "FAILED",
-          method: method,
-          amount: Number(amount),
-          at: new Date().toISOString(),
-          error: fDesc,
         });
-        setPhase("result");
-      });
-
-      rzp.open();
+      }
     } catch (err) {
       console.error("Payment initiate error:", err);
       const errMsg =
@@ -451,19 +363,19 @@ export function TopUpGatewayModal({ amount, defaultMethod, onClose, onDone }) {
             {method === "Net Banking" && (
               <div className="mt-4 rounded-2xl bg-stone-50 dark:bg-white/5 p-4 text-xs space-y-1 border border-stone-200 dark:border-white/10 text-stone-600 dark:text-stone-300">
                 <p className="font-bold text-[#1f1f1f] dark:text-white">Netbanking:</p>
-                <p>Select any available bank in the Razorpay Checkout list to proceed.</p>
+                <p>Select any available bank in the HDFC CollectNow Hosted Checkout to proceed.</p>
               </div>
             )}
 
             {isTestMode ? (
               <div className="mt-4 flex items-center gap-2 rounded-xl bg-orange-50 dark:bg-orange-500/10 px-3.5 py-2 text-xs font-semibold text-orange-700 dark:text-orange-300 ring-1 ring-orange-200 dark:ring-orange-500/20">
                 <Lock className="h-3.5 w-3.5 shrink-0" />
-                <span>Razorpay Test Mode – Simulated payments only.</span>
+                <span>HDFC CollectNow Test Mode – Simulated payments only.</span>
               </div>
             ) : (
               <div className="mt-4 flex items-center gap-2 rounded-xl bg-stone-50 dark:bg-white/5 px-3.5 py-2 text-xs font-semibold text-stone-700 dark:text-stone-300 ring-1 ring-stone-200 dark:ring-white/10">
                 <Lock className="h-3.5 w-3.5 shrink-0" />
-                <span>Secure 256-bit encrypted payment via Razorpay.</span>
+                <span>Secure 256-bit encrypted payment via HDFC CollectNow.</span>
               </div>
             )}
 
@@ -471,7 +383,7 @@ export function TopUpGatewayModal({ amount, defaultMethod, onClose, onDone }) {
               onClick={pay}
               className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-orange-500 py-3.5 font-bold text-white hover:bg-orange-600 transition-colors shadow-lg shadow-orange-500/20"
             >
-              <Lock className="h-4 w-4" /> Pay {formatINR(amount)} via Razorpay
+              <Lock className="h-4 w-4" /> Pay {formatINR(amount)} via HDFC CollectNow
             </button>
           </div>
         )}

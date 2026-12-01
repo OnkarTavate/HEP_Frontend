@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import Link from "next/link";
 import PaginationBar from "@/components/ui/PaginationBar";
 import FaceCaptureDialog from "@/components/face/FaceCaptureDialog";
 import ShareLinkModal from "@/components/ShareLinkModal";
@@ -891,7 +892,7 @@ export default function PassRequestPage() {
     companyName: "Loading...",
     email: "Loading...",
     mobile: "Loading...",
-    balance: "7725.00", // Keep mock for now if wallet isn't built
+    balance: "0.00",
     utilizedBalance: "0.00",
     purpose: "",
     purposeOther: "",
@@ -1323,6 +1324,11 @@ export default function PassRequestPage() {
 
     if (isPassDisabled(v)) return false;
 
+    // MANDATORY FINANCIAL GATE: Entity must be approved AND fully paid before QR issuance (or verified legacy account)
+    const isPaid = String(v.paymentStatus || "").toUpperCase() === "PAID";
+    const isLegacyVerified = v.qrEntitlement === "LEGACY_ACCOUNT_VERIFIED";
+    if (!isPaid && !isLegacyVerified) return false;
+
     return (
       String(v.status || "").toLowerCase() === "approved" ||
       isPassApprovedAndActive(v)
@@ -1348,6 +1354,11 @@ export default function PassRequestPage() {
     }
 
     if (isPassDisabled(p)) return false;
+
+    // MANDATORY FINANCIAL GATE: Entity must be approved AND fully paid before QR issuance (or verified legacy account)
+    const isPaid = String(p.paymentStatus || "").toUpperCase() === "PAID";
+    const isLegacyVerified = p.qrEntitlement === "LEGACY_ACCOUNT_VERIFIED";
+    if (!isPaid && !isLegacyVerified) return false;
 
     return (
       String(p.status || "").toLowerCase() === "approved" ||
@@ -2454,8 +2465,9 @@ export default function PassRequestPage() {
       const QR_SERVICE_URL =
         process.env.NEXT_PUBLIC_QR_API || "http://localhost:5007/api";
 
-      const response = await axios.get(
+      const response = await axios.post(
         `${QR_SERVICE_URL}/qr/generate-pass/${passRequestId}?type=${type}&entityId=${entityId}`,
+        {},
         {
           headers: { Authorization: `Bearer ${token}` },
           responseType: "blob", // CRITICAL: Tells Axios to handle a PDF file, not JSON
@@ -7073,6 +7085,26 @@ export default function PassRequestPage() {
                         (pass.persons || []).some(isEntityConversionActive) ||
                         (pass.vehicles || []).some(isEntityConversionActive);
 
+                      const todayKolkataDate = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+                      const isEntityValid = (entity) => {
+                        const toDate = entity.dateTo ? new Date(entity.dateTo).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "";
+                        return !toDate || toDate >= todayKolkataDate;
+                      };
+
+                      const unpaidApprovedPersons = (pass.persons || []).filter(
+                        (p) => String(p.status || "").toLowerCase() === "approved" &&
+                               String(p.paymentStatus || "").toUpperCase() !== "PAID" &&
+                               p.qrEntitlement !== "LEGACY_ACCOUNT_VERIFIED" &&
+                               isEntityValid(p)
+                      ).length;
+                      const unpaidApprovedVehicles = (pass.vehicles || []).filter(
+                        (v) => String(v.status || "").toLowerCase() === "approved" &&
+                               String(v.paymentStatus || "").toUpperCase() !== "PAID" &&
+                               v.qrEntitlement !== "LEGACY_ACCOUNT_VERIFIED" &&
+                               isEntityValid(v)
+                      ).length;
+                      const totalUnpaidApproved = unpaidApprovedPersons + unpaidApprovedVehicles;
+
                       return (
                         <tr
                           key={pass.id || idx}
@@ -7161,6 +7193,17 @@ export default function PassRequestPage() {
                             >
                               {currentStatus}
                             </span>
+                            {totalUnpaidApproved > 0 && (
+                              <div className="mt-1.5">
+                                <Link
+                                  href={`/dashboard/wallet/pay?passRequestId=${pass.id}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors"
+                                >
+                                  Pay Now ({totalUnpaidApproved})
+                                </Link>
+                              </div>
+                            )}
                           </td>
                         </tr>
                       );
@@ -10840,19 +10883,27 @@ export default function PassRequestPage() {
                                     <span
                                       className={`px-2 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${String(p.status || "").toUpperCase() ===
                                         "APPROVED"
-                                        ? "bg-emerald-100 text-emerald-700"
-                                        : String(
-                                          p.status || "",
-                                        ).toUpperCase() === "REJECTED"
-                                          ? "bg-red-100 text-red-700"
+                                          ? String(p.paymentStatus || "").toUpperCase() === "PAID"
+                                            ? "bg-emerald-100 text-emerald-700 border border-emerald-300"
+                                            : "bg-amber-100 text-amber-800 border border-amber-300"
                                           : String(
-                                            p.status || "",
-                                          ).toUpperCase() === "REVERTED"
-                                            ? "bg-amber-100 text-amber-700"
-                                            : "bg-blue-100 text-blue-700"
-                                        }`}
+                                                p.status || "",
+                                              ).toUpperCase() === "REJECTED"
+                                            ? "bg-red-100 text-red-700"
+                                            : String(
+                                                  p.status || "",
+                                                ).toUpperCase() === "REVERTED"
+                                              ? "bg-amber-100 text-amber-700"
+                                              : "bg-blue-100 text-blue-700"
+                                      }`}
                                     >
-                                      {(p.status || "PENDING").toUpperCase()}
+                                      {String(p.status || "").toUpperCase() === "APPROVED"
+                                        ? String(p.paymentStatus || "").toUpperCase() === "PAID"
+                                          ? "APPROVED · PAID"
+                                          : p.qrEntitlement === "LEGACY_ACCOUNT_VERIFIED"
+                                            ? "APPROVED · ACCOUNT"
+                                            : "APPROVED · UNPAID"
+                                        : (p.status || "PENDING").toUpperCase()}
                                     </span>
                                   )}
                                 </td>
@@ -10868,6 +10919,14 @@ export default function PassRequestPage() {
                                     >
                                       Print QR
                                     </button>
+                                  ) : String(p.status || "").toLowerCase() === "approved" ? (
+                                    <Link
+                                      href={`/dashboard/wallet/pay?passRequestId=${selectedPassDetails?.id || p.passRequestId}&entityType=person&entityId=${p.id}`}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors shadow-sm whitespace-nowrap inline-flex items-center justify-center gap-1"
+                                    >
+                                      Pay Now
+                                    </Link>
                                   ) : (
                                     <span className="text-xs text-slate-400">
                                       -
@@ -11195,18 +11254,28 @@ export default function PassRequestPage() {
                                         }
                                       }
 
+                                      const isPaid = String(v.paymentStatus || "").toUpperCase() === "PAID";
                                       return (
                                         <span
-                                          className={`px-2 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${rawStatus === "APPROVED"
-                                            ? "bg-emerald-100 text-emerald-700"
-                                            : rawStatus === "REJECTED"
-                                              ? "bg-red-100 text-red-700"
-                                              : rawStatus === "REVERTED"
-                                                ? "bg-amber-100 text-amber-700"
-                                                : "bg-blue-100 text-blue-700"
-                                            }`}
+                                          className={`px-2 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${
+                                            rawStatus === "APPROVED"
+                                              ? isPaid
+                                                ? "bg-emerald-100 text-emerald-700 border border-emerald-300"
+                                                : "bg-amber-100 text-amber-800 border border-amber-300"
+                                              : rawStatus === "REJECTED"
+                                                ? "bg-red-100 text-red-700"
+                                                : rawStatus === "REVERTED"
+                                                  ? "bg-amber-100 text-amber-700"
+                                                  : "bg-blue-100 text-blue-700"
+                                          }`}
                                         >
-                                          {rawStatus}
+                                          {rawStatus === "APPROVED"
+                                            ? isPaid
+                                              ? "APPROVED · PAID"
+                                              : v.qrEntitlement === "LEGACY_ACCOUNT_VERIFIED"
+                                                ? "APPROVED · ACCOUNT"
+                                                : "APPROVED · UNPAID"
+                                            : rawStatus}
                                         </span>
                                       );
                                     })()
@@ -11224,6 +11293,14 @@ export default function PassRequestPage() {
                                     >
                                       Print QR
                                     </button>
+                                  ) : String(v.status || "").toLowerCase() === "approved" ? (
+                                    <Link
+                                      href={`/dashboard/wallet/pay?passRequestId=${selectedPassDetails?.id || v.passRequestId}&entityType=vehicle&entityId=${v.id}`}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors shadow-sm whitespace-nowrap inline-flex items-center justify-center gap-1"
+                                    >
+                                      Pay Now
+                                    </Link>
                                   ) : (
                                     <span className="text-xs text-slate-400">
                                       -

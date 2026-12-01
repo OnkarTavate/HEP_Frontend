@@ -108,7 +108,7 @@ export default function MaterialPassApplySection({
     companyName: "",
     email: "",
     mobile: "",
-    balance: "7725.00",
+    balance: "0.00",
     utilizedBalance: "0.00",
     purpose: null,
     purposeOther: "",

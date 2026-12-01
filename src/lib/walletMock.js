@@ -139,7 +139,7 @@ const PAID_10102 = pass("AP-2026-10102", "Weekly Person Pass", "person", "V. Lak
 
 function buildInitialState() {
   return {
-    balance: 7725,
+    balance: 0,
     lowBalanceThreshold: 5000,
     lastGatewayMethod: "UPI",
     refunds: seedRefunds(),
@@ -242,18 +242,60 @@ function makeInvoiceNo() {
 export const round2 = (n) => Math.round(n * 100) / 100;
 
 export function priceBreakup(baseAmount) {
-  const cgst = round2(baseAmount * GST_RATE.cgst);
-  const sgst = round2(baseAmount * GST_RATE.sgst);
-  return { base: baseAmount, cgst, sgst, total: round2(baseAmount + cgst + sgst) };
+  const str = String(baseAmount ?? "0").trim();
+  const [intStr = "0", decStr = ""] = str.split(".");
+  const baseMinor = BigInt(intStr) * 100n + BigInt(decStr.slice(0, 2).padEnd(2, "0"));
+  // 9% GST with half-up rounding in integer paise: (baseMinor * 9n + 50n) / 100n
+  const cgstMinor = (baseMinor * 9n + 50n) / 100n;
+  const sgstMinor = (baseMinor * 9n + 50n) / 100n;
+  const totalPayableMinor = baseMinor + cgstMinor + sgstMinor;
+
+  const cgst = Number(cgstMinor) / 100;
+  const sgst = Number(sgstMinor) / 100;
+  const total = Number(totalPayableMinor) / 100;
+
+  return {
+    base: Number(baseMinor) / 100,
+    cgst,
+    sgst,
+    total,
+    passAmountMinor: baseMinor,
+    cgstMinor,
+    sgstMinor,
+    totalPayableMinor,
+  };
 }
 
 export function sumBreakup(passes) {
   return passes.reduce(
     (acc, p) => {
       const b = priceBreakup(p.baseAmount);
-      return { base: acc.base + b.base, cgst: acc.cgst + b.cgst, sgst: acc.sgst + b.sgst, total: round2(acc.total + b.total) };
+      const passAmountMinor = acc.passAmountMinor + b.passAmountMinor;
+      const cgstMinor = acc.cgstMinor + b.cgstMinor;
+      const sgstMinor = acc.sgstMinor + b.sgstMinor;
+      const totalPayableMinor = acc.totalPayableMinor + b.totalPayableMinor;
+
+      return {
+        base: Number(passAmountMinor) / 100,
+        cgst: Number(cgstMinor) / 100,
+        sgst: Number(sgstMinor) / 100,
+        total: Number(totalPayableMinor) / 100,
+        passAmountMinor,
+        cgstMinor,
+        sgstMinor,
+        totalPayableMinor,
+      };
     },
-    { base: 0, cgst: 0, sgst: 0, total: 0 },
+    {
+      base: 0,
+      cgst: 0,
+      sgst: 0,
+      total: 0,
+      passAmountMinor: 0n,
+      cgstMinor: 0n,
+      sgstMinor: 0n,
+      totalPayableMinor: 0n,
+    },
   );
 }
 
@@ -345,15 +387,16 @@ export async function simulatePassPayment(passIds, method, gatewayMethod) {
   await delay(1400);
   const passes = state.approvedPasses.filter((p) => passIds.includes(p.id) && !p.paymentPending);
   const totals = sumBreakup(passes);
-  const walletPaid = method === "wallet" ? totals.total : method === "split" ? Math.min(state.balance, totals.total) : 0;
-  const gatewayPaid = round2(totals.total - walletPaid);
+  if (method === "split") throw new Error("Split payment is not supported. Choose Wallet or E-Cash.");
+  const walletPaid = method === "wallet" ? totals.total : 0;
+  const gatewayPaid = method === "ecash" ? totals.total : 0;
   if (walletPaid > state.balance) throw new Error("Insufficient wallet balance");
 
   const txnId = `APW-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${pad(Math.floor(Math.random() * 1000000), 6)}`;
   const at = new Date().toISOString();
   const invoiceNo = makeInvoiceNo();
   const methodLabel =
-    method === "wallet" ? "APACS Wallet" : method === "ecash" ? `E-Cash · ${gatewayMethod}` : `Wallet + ${gatewayMethod}`;
+    method === "wallet" ? "APACS Wallet" : `E-Cash · ${gatewayMethod}`;
 
   setState((s) => ({
     balance: round2(s.balance - walletPaid),
@@ -364,7 +407,7 @@ export async function simulatePassPayment(passIds, method, gatewayMethod) {
         id: txnId,
         type: "PASS_PAYMENT",
         description: `Pass payment · ${passes.map((p) => p.id).join(", ")}`,
-        method: method === "wallet" ? "Wallet" : method === "ecash" ? `E-Cash (${gatewayMethod})` : `Wallet + ${gatewayMethod}`,
+        method: method === "wallet" ? "Wallet" : `E-Cash (${gatewayMethod})`,
         // Only the wallet share moves the wallet balance; the full amount is kept for the record.
         amount: method === "ecash" ? 0 : -walletPaid,
         totalPaid: totals.total,

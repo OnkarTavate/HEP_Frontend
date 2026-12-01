@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import axios from "axios";
 import { QRCodeSVG } from "qrcode.react";
 import {
   ArrowLeft,
@@ -10,7 +12,6 @@ import {
   Check,
   Wallet,
   CreditCard,
-  Split,
   Lock,
   Truck,
   User,
@@ -42,52 +43,295 @@ import {
 } from "@/lib/walletMock";
 import { downloadTaxInvoice, downloadQrSheet } from "@/lib/walletDocs";
 import { CARD, GatewayMethodPicker, validityLabel, urgency } from "@/components/wallet/WalletUI";
+import { submitHostedCheckout, parseHostedCheckoutParams, cleanHostedCheckoutUrl } from "@/lib/hostedCheckout";
 
-function affordableIds(passes, balance) {
-  let left = balance;
+function affordableIds(passes, availableMinor) {
+  if (availableMinor == null) return passes.slice(0, 1).map((p) => p.id);
+  let left = BigInt(availableMinor);
   const ids = [];
   for (const p of passes) {
-    const t = priceBreakup(p.baseAmount).total;
-    if (t <= left) {
+    const tMinor = priceBreakup(p.baseAmount).totalPayableMinor;
+    if (tMinor <= left) {
       ids.push(p.id);
-      left -= t;
+      left -= tMinor;
     }
   }
   return ids.length ? ids : passes.slice(0, 1).map((p) => p.id);
 }
 
 export default function PayApprovedPassesPage() {
+  return (
+    <Suspense fallback={<div className="max-w-6xl mx-auto py-12 text-center text-stone-400">Loading approved passes...</div>}>
+      <PayApprovedPassesContent />
+    </Suspense>
+  );
+}
+
+function PayApprovedPassesContent() {
   const wallet = useWallet();
-  const [selected, setSelected] = useState(null); // null = smart default until the user touches it
-  const [method, setMethod] = useState("wallet"); // wallet | ecash | split
+  const searchParams = useSearchParams();
+  const targetPassRequestId = searchParams?.get("passRequestId");
+  const targetEntityType = searchParams?.get("entityType");
+  const targetEntityId = searchParams?.get("entityId");
+
+  const WALLET_API = process.env.NEXT_PUBLIC_WALLET_API || "http://localhost:5010/api";
+  const [balanceStatus, setBalanceStatus] = useState("loading"); // "loading" | "success" | "error"
+  const [liveBalanceMinor, setLiveBalanceMinor] = useState(null);
+  const [liveBalance, setLiveBalance] = useState(null);
+  const balanceSeqRef = useRef(0);
+
+  const [parentRequest, setParentRequest] = useState(null);
+  const [isPartialMode, setIsPartialMode] = useState(false);
+  const [livePasses, setLivePasses] = useState(null);
+  const [loadingLivePasses, setLoadingLivePasses] = useState(true);
+
+  const fetchLiveBalance = useCallback(async () => {
+    const seq = ++balanceSeqRef.current;
+    try {
+      const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+      if (!token) {
+        if (seq === balanceSeqRef.current) setBalanceStatus("error");
+        return;
+      }
+      const res = await axios.get(`${WALLET_API}/wallet/balance`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (seq !== balanceSeqRef.current) return;
+      const data = res.data?.data ?? res.data;
+      if (data?.availableBalanceMinor != null) {
+        setLiveBalanceMinor(String(data.availableBalanceMinor));
+        setLiveBalance(Number(data.availableBalanceMinor) / 100);
+        setBalanceStatus("success");
+      } else if (data?.availableBalance != null) {
+        const [iStr = "0", dStr = ""] = String(data.availableBalance).split(".");
+        const pMinor = BigInt(iStr) * 100n + BigInt(dStr.slice(0, 2).padEnd(2, "0"));
+        setLiveBalance(Number(pMinor) / 100);
+        setLiveBalanceMinor(pMinor.toString());
+        setBalanceStatus("success");
+      } else {
+        setBalanceStatus("error");
+      }
+    } catch (e) {
+      if (seq === balanceSeqRef.current) {
+        console.warn("Could not fetch live balance in pay page:", e.message);
+        setBalanceStatus("error");
+      }
+    }
+  }, [WALLET_API]);
+
+  const fetchEligiblePasses = useCallback(async () => {
+    try {
+      const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+      if (!token) return;
+      const url = targetPassRequestId
+        ? `${WALLET_API}/pass-payments/request/${targetPassRequestId}`
+        : `${WALLET_API}/pass-payments/eligible-entities`;
+      const res = await axios.get(url, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.data?.success && res.data?.data) {
+        if (res.data.data.parentRequest) {
+          setParentRequest(res.data.data.parentRequest);
+        }
+        const items = res.data.data.items || [];
+        const formatted = items.map((item) => {
+          const fromStr = item.validFrom ? new Date(item.validFrom).toISOString().split("T")[0] : "";
+          const toStr = item.validTo ? new Date(item.validTo).toISOString().split("T")[0] : "";
+          return {
+            ...item,
+            id: `${(item.entityType || "").toLowerCase()}_${item.entityId || item.id}`,
+            entityType: item.entityType,
+            entityId: item.entityId || item.id,
+            passNo: item.passNo || item.passReference || item.id,
+            parentReference: item.parentReference || item.referenceNo,
+            type: (item.entityType || "").toLowerCase(),
+            title: item.secondaryInfo || `${item.passType || ""} ${item.entityType === "PERSON" ? "Person" : "Vehicle"} Pass`,
+            subject: item.displayName || (item.entityType === "PERSON" ? "Person" : "Vehicle"),
+            referenceNo: item.passNo || item.passReference || item.referenceNo,
+            validFrom: fromStr,
+            validTo: toStr,
+            validityStatus: item.validityStatus || "ACTIVE",
+            validityLabel: item.validityLabel || "ACTIVE",
+            baseAmount: item.baseAmountRupees,
+            cgstMinor: item.cgstMinor || 0,
+            sgstMinor: item.sgstMinor || 0,
+            totalPayableMinor: item.totalPayableMinor || Math.round((item.baseAmountRupees || 0) * 100),
+            paymentPending: item.paymentPending,
+            isProcessing: item.isProcessing,
+            holder: {
+              name: item.displayName || "Pass Holder",
+              mobile: item.mobile || "N/A",
+            },
+            contact: {
+              name: item.displayName || "Pass Holder",
+              mobile: item.mobile || "N/A",
+            },
+          };
+        });
+        setLivePasses(formatted);
+      }
+    } catch (e) {
+      console.warn("Could not fetch eligible entities, using wallet store", e.message);
+    } finally {
+      setLoadingLivePasses(false);
+    }
+  }, [WALLET_API, targetPassRequestId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled) {
+        fetchLiveBalance();
+        fetchEligiblePasses();
+      }
+    }, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [fetchLiveBalance, fetchEligiblePasses]);
+
+  useEffect(() => {
+    if (!searchParams) return;
+    const { status, hint, referenceNo, error } = parseHostedCheckoutParams(searchParams);
+    if (!referenceNo && !status && !hint) return;
+
+    // Clean URL immediately
+    cleanHostedCheckoutUrl();
+
+    if (hint === "CHECKOUT_CANCEL" || status === "CANCELLED") {
+      toast.info("Pass payment session cancelled", {
+        description: "Payment was cancelled. No funds were debited.",
+      });
+      return;
+    }
+
+    if (referenceNo) {
+      // Authoritatively verify against database via authenticated backend endpoint
+      const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+      if (!token) {
+        toast.error("Authentication required to verify pass payment status.");
+        return;
+      }
+
+      axios
+        .get(`${WALLET_API}/pass-payments/status-by-ref/${encodeURIComponent(referenceNo)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        .then((res) => {
+          const data = res.data?.data || res.data;
+          if (data?.status === "PAID" && data?.isCommitted) {
+            toast.success("Pass payment confirmed!", {
+              description: `Reference: ${referenceNo} · ${data.allocationsCount || ""} pass(es) confirmed and QR authorization active.`,
+            });
+            fetchLiveBalance();
+            fetchEligiblePasses();
+          } else if (data?.status === "FAILED") {
+            toast.error("Pass payment failed", {
+              description: "Transaction could not be completed at gateway.",
+            });
+          } else {
+            toast.info("Pass payment verification pending", {
+              description: "Your pass payment is being confirmed by the bank.",
+            });
+          }
+        })
+        .catch((err) => {
+          console.warn("Error verifying pass payment status:", err.message);
+          toast.error("Could not verify payment status with server.");
+        });
+    } else if (status === "FAILURE" || error) {
+      toast.error("Pass payment failed", {
+        description: error || "Transaction could not be completed at gateway.",
+      });
+    }
+  }, [searchParams, fetchLiveBalance, fetchEligiblePasses, WALLET_API]);
+
+  const [selected, setSelected] = useState(null); // null = all selected default
+  const [method, setMethod] = useState("wallet"); // wallet | ecash only
   const [gatewayChoice, setGatewayChoice] = useState(null); // null = last used method
   const [processing, setProcessing] = useState(false);
   const [receipt, setReceipt] = useState(null);
 
-  // Soonest-starting passes first, so the urgent ones are paid first.
+  const sourcePasses = livePasses !== null ? livePasses : wallet.approvedPasses;
   const passes = useMemo(
-    () => [...wallet.approvedPasses].sort((a, b) => a.validFrom.localeCompare(b.validFrom)),
-    [wallet.approvedPasses],
+    () => [...sourcePasses].sort((a, b) => (a.validFrom || "").localeCompare(b.validFrom || "")),
+    [sourcePasses],
   );
   const payable = useMemo(() => passes.filter((p) => !p.paymentPending), [passes]);
   const lockedCount = passes.length - payable.length;
 
-  // Default: pre-select the passes the wallet can cover (in list order) so the
-  // page never opens on an "insufficient balance" error.
-  const defaultIds = useMemo(() => affordableIds(payable, wallet.balance), [payable, wallet.balance]);
+  const personPasses = useMemo(
+    () => passes.filter((p) => (p.entityType || "").toUpperCase() === "PERSON" || (p.type || "").toLowerCase() === "person"),
+    [passes]
+  );
+  const vehiclePasses = useMemo(
+    () => passes.filter((p) => (p.entityType || "").toUpperCase() === "VEHICLE" || (p.type || "").toLowerCase() === "vehicle"),
+    [passes]
+  );
+
+  // Default: All eligible items in the parent application are pre-selected
+  const defaultIds = useMemo(() => {
+    return payable.map((p) => p.id);
+  }, [payable]);
+
   const selectedIds = selected ?? defaultIds;
-  const isDefaultPartial = selected === null && defaultIds.length < payable.length;
   const selectedPasses = payable.filter((p) => selectedIds.includes(p.id));
-  const totals = useMemo(() => sumBreakup(selectedPasses), [selectedPasses]);
+
+  // Compute exact totals preserving parent application GST snapshot
+  const totals = useMemo(() => {
+    let base = 0;
+    let cgstMinor = 0n;
+    let sgstMinor = 0n;
+    let totalPayableMinor = 0n;
+
+    for (const p of selectedPasses) {
+      base += Number(p.baseAmount || 0);
+      cgstMinor += BigInt(p.cgstMinor || 0);
+      sgstMinor += BigInt(p.sgstMinor || 0);
+      totalPayableMinor += BigInt(p.totalPayableMinor || Math.round((p.baseAmount || 0) * 100));
+    }
+    const cgst = Number(cgstMinor) / 100;
+    const sgst = Number(sgstMinor) / 100;
+    const total = Number(totalPayableMinor) / 100;
+
+    return {
+      base,
+      cgst,
+      sgst,
+      total,
+      totalPayableMinor,
+    };
+  }, [selectedPasses]);
+
+  // Minor units BigInt calculation for financial precision
+  const totalPayableMinor = useMemo(
+    () => totals.totalPayableMinor,
+    [totals],
+  );
+  const availableMinor = useMemo(
+    () => (balanceStatus === "success" && liveBalanceMinor != null ? BigInt(liveBalanceMinor) : null),
+    [balanceStatus, liveBalanceMinor],
+  );
+  const isWalletSufficient = useMemo(
+    () => (availableMinor != null ? availableMinor >= totalPayableMinor : false),
+    [availableMinor, totalPayableMinor],
+  );
+  const shortfallMinor = useMemo(
+    () => (availableMinor != null && availableMinor < totalPayableMinor ? totalPayableMinor - availableMinor : BigInt(0)),
+    [availableMinor, totalPayableMinor],
+  );
+  const shortfall = useMemo(() => Number(shortfallMinor) / 100, [shortfallMinor]);
 
   const gatewayMethod = gatewayChoice ?? wallet.lastGatewayMethod;
-  const shortfall = round2(Math.max(0, totals.total - wallet.balance));
-  const canSplit = shortfall > 0 && wallet.balance > 0;
-  const effectiveMethod = method === "split" && !canSplit ? "wallet" : method;
-  const walletShort = effectiveMethod === "wallet" && shortfall > 0;
-  const walletPart = effectiveMethod === "wallet" ? totals.total : effectiveMethod === "split" ? wallet.balance : 0;
-  const gatewayPart = round2(totals.total - walletPart);
-  const canPay = selectedPasses.length > 0 && !walletShort && !processing;
+  const walletShort = method === "wallet" && balanceStatus === "success" && !isWalletSufficient;
+  const isBalanceLoading = balanceStatus === "loading";
+  const isBalanceError = balanceStatus === "error";
+
+  const canPay =
+    selectedPasses.length > 0 &&
+    !processing &&
+    (method === "wallet" ? balanceStatus === "success" && isWalletSufficient : true);
   const allChecked = payable.length > 0 && selectedPasses.length === payable.length;
 
   const toggle = (id) =>
@@ -102,12 +346,89 @@ export default function PayApprovedPassesPage() {
     if (!canPay) return;
     setProcessing(true);
     try {
-      const r = await simulatePassPayment(selectedIds, effectiveMethod, gatewayMethod);
-      setReceipt(r);
-      setSelected(null);
-      document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+      const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+      const isLiveBatch = livePasses !== null && selectedPasses.some((p) => p.entityType && p.entityId);
+
+      if (isLiveBatch && token) {
+        const itemsToPay = selectedPasses.map((p) => ({
+          entityType: p.entityType,
+          entityId: p.entityId,
+        }));
+        const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `IDEM_${Date.now()}_${Math.random()}`;
+
+        if (method === "wallet") {
+          const res = await axios.post(
+            `${WALLET_API}/pass-payments/batch`,
+            {
+              items: itemsToPay,
+              paymentMode: "WALLET",
+              idempotencyKey,
+            },
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+
+          if (res.data?.success) {
+            toast.success("Pass payment successful via APACS Wallet!");
+            const receiptData = {
+              txnId: res.data.data.referenceNo || `PMT-${Date.now()}`,
+              methodLabel: "APACS Wallet",
+              amount: totals.total,
+              totals,
+              walletPaid: totals.total,
+              gatewayPaid: 0,
+              gatewayMethod: null,
+              passes: selectedPasses,
+              invoiceNo: `APX/2026-27/${String(res.data.data.paymentId || "000001").padStart(6, "0")}`,
+              timestamp: new Date().toISOString(),
+            };
+            setReceipt(receiptData);
+            setSelected(null);
+            await fetchLiveBalance();
+            await fetchEligiblePasses();
+            document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        } else {
+          const res = await axios.post(
+            `${WALLET_API}/pass-payments/batch`,
+            {
+              items: itemsToPay,
+              paymentMode: "ECASH",
+              idempotencyKey,
+            },
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+
+          if (res.data?.success && res.data?.data) {
+            const { razorpayOrderId, keyId, amountMinor, hostedCheckout } = res.data.data;
+            toast.loading("Redirecting to HDFC CollectNow Hosted Checkout...", { id: "ecash-batch" });
+            if (hostedCheckout) {
+              submitHostedCheckout(hostedCheckout);
+            } else {
+              submitHostedCheckout({
+                fields: {
+                  key_id: keyId,
+                  order_id: razorpayOrderId,
+                  name: "APACS Port Access Payment",
+                  description: `Pass payment for ${selectedPasses.length} pass(es)`,
+                  callback_url: `${WALLET_API}/hosted-checkout/callback`,
+                  cancel_url: `${WALLET_API}/hosted-checkout/cancel?order_id=${encodeURIComponent(razorpayOrderId)}`,
+                  "notes[order_type]": "PASS_PAYMENT",
+                },
+              });
+            }
+          } else {
+            throw new Error(res.data?.message || "Failed to initiate pass payment order");
+          }
+        }
+      } else {
+        const r = await simulatePassPayment(selectedIds, method, gatewayMethod);
+        setReceipt(r);
+        setSelected(null);
+        await fetchLiveBalance();
+        document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+      }
     } catch (e) {
-      toast.error(e.message);
+      toast.error(e.response?.data?.message || e.message);
     } finally {
       setProcessing(false);
     }
@@ -118,19 +439,21 @@ export default function PayApprovedPassesPage() {
   }
 
   const payLabel =
-    effectiveMethod === "wallet"
+    method === "wallet"
       ? `Pay ${formatINR(totals.total)} with Wallet`
-      : effectiveMethod === "ecash"
-        ? `Pay ${formatINR(totals.total)} via ${gatewayMethod}`
-        : `Pay ${formatINR(totals.total)} · Wallet + ${gatewayMethod}`;
+      : `Pay ${formatINR(totals.total)} via ${gatewayMethod}`;
 
   return (
     <div className="max-w-6xl mx-auto py-2 pb-32 space-y-5">
-      <Breadcrumb current="Pay for Approved Passes" />
+      <Breadcrumb current="Pay for Pass Request" />
 
       <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1f1f1f] dark:text-white">Pay for Approved Passes</h1>
-        <p className="text-sm sm:text-base text-stone-500 dark:text-stone-400 mt-1">Select the passes to pay for. Your QR codes are issued as soon as payment succeeds.</p>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1f1f1f] dark:text-white">
+          PAY FOR PASS REQUEST — {parentRequest?.referenceNo || passes[0]?.parentReference || "APPROVED PASSES"}
+        </h1>
+        <p className="text-sm sm:text-base text-stone-500 dark:text-stone-400 mt-1">
+          Traffic review completed · Select passes to complete payment
+        </p>
       </div>
 
       {payable.length === 0 && lockedCount === 0 ? (
@@ -141,110 +464,257 @@ export default function PayApprovedPassesPage() {
             <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 ring-1 ring-emerald-200 dark:ring-emerald-500/20 px-5 py-4">
               <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" />
               <p className="text-sm sm:text-base font-semibold text-emerald-800 dark:text-emerald-300">
-                {payable.length === 1 ? "Your pass request is approved." : `${payable.length} pass requests are approved.`} Complete payment to receive your pass QR code.
+                Your pass request is approved. Complete payment to receive your pass QR code.
               </p>
             </div>
           )}
 
-          {/* Pass selection */}
-          <section className={cn(CARD, "p-5 sm:p-6")}>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <h2 className="text-xl font-extrabold text-[#1f1f1f] dark:text-white">Approved Passes</h2>
-              <span className="text-sm font-semibold text-stone-500">
-                {selectedPasses.length} of {payable.length} selected
+          {/* Partial payment toggle control */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-stone-50 dark:bg-white/5 rounded-2xl p-4 ring-1 ring-stone-200 dark:ring-white/10">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-[#1f1f1f] dark:text-white">
+                {!isPartialMode || selectedPasses.length === payable.length
+                  ? `All ${payable.length} passes selected for payment`
+                  : `${selectedPasses.length} of ${payable.length} passes selected`}
               </span>
             </div>
-            {isDefaultPartial && (
-              <p className="-mt-2 mb-4 text-sm text-stone-500 dark:text-stone-400">
-                We&apos;ve selected the passes your wallet balance covers, soonest first. Tick the rest to pay for them too.
-              </p>
-            )}
-
-            <div className="overflow-hidden rounded-2xl ring-1 ring-stone-100 dark:ring-white/5">
-              {/* Header row (desktop) */}
-              <div className="hidden md:grid grid-cols-[44px_1.7fr_1.1fr_1.2fr_1.5fr_auto] items-center gap-4 bg-stone-50 dark:bg-white/5 px-4 py-3 text-xs font-bold uppercase tracking-wider text-stone-500">
-                <Checkbox checked={allChecked} indeterminate={!allChecked && selectedPasses.length > 0} onChange={toggleAll} label="Select all passes" disabled={!payable.length} />
-                <span>Pass Type</span>
-                <span>Reference No.</span>
-                <span>Vehicle / Person</span>
-                <span>Validity</span>
-                <span className="text-right min-w-[110px]">Amount</span>
-              </div>
-              {/* Select-all (mobile) */}
-              {payable.length > 0 && (
-                <button onClick={toggleAll} className="md:hidden flex w-full items-center gap-3 bg-stone-50 dark:bg-white/5 px-4 py-3 text-sm font-bold text-stone-600 dark:text-stone-300">
-                  <Checkbox checked={allChecked} indeterminate={!allChecked && selectedPasses.length > 0} asSpan />
-                  Select all
+            <div className="flex items-center gap-2">
+              {!isPartialMode ? (
+                <button
+                  type="button"
+                  onClick={() => setIsPartialMode(true)}
+                  className="text-xs font-bold text-orange-600 hover:text-orange-700 px-3 py-1.5 rounded-xl border border-orange-200 hover:bg-orange-50 transition-colors"
+                >
+                  MAKE PARTIAL PAYMENT
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelected(payable.map((p) => p.id));
+                    setIsPartialMode(false);
+                  }}
+                  className="text-xs font-bold text-stone-700 dark:text-stone-200 hover:text-black px-3 py-1.5 rounded-xl border border-stone-300 dark:border-white/20 hover:bg-stone-100 dark:hover:bg-white/5 transition-colors"
+                >
+                  SELECT ALL PASSES
                 </button>
               )}
-
-              <ul className="divide-y divide-stone-100 dark:divide-white/5">
-                {passes.map((p) => {
-                  const locked = Boolean(p.paymentPending);
-                  const checked = !locked && selectedIds.includes(p.id);
-                  const Icon = p.kind === "vehicle" ? Truck : User;
-                  const urg = !locked && urgency(p);
-                  return (
-                    <li key={p.id}>
-                      <label
-                        className={cn(
-                          "grid items-center gap-x-4 gap-y-1 px-4 py-4 transition-colors",
-                          "grid-cols-[44px_1fr_auto] md:grid-cols-[44px_1.7fr_1.1fr_1.2fr_1.5fr_auto]",
-                          locked
-                            ? "cursor-not-allowed bg-stone-50/70 dark:bg-white/[0.02]"
-                            : checked
-                              ? "cursor-pointer bg-amber-50/50 dark:bg-amber-500/[0.04]"
-                              : "cursor-pointer hover:bg-stone-50 dark:hover:bg-white/[0.02]",
-                        )}
-                      >
-                        {locked ? (
-                          <span className="flex h-5 w-5 items-center justify-center" title="Payment being confirmed">
-                            <Clock className="h-4 w-4 text-amber-600" />
-                          </span>
-                        ) : (
-                          <Checkbox checked={checked} onChange={() => toggle(p.id)} label={`Select ${p.passType} ${p.id}`} />
-                        )}
-                        <span className="flex items-center gap-3 min-w-0">
-                          <span className="hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 dark:bg-white/5">
-                            <Icon className="h-4 w-4 text-stone-600 dark:text-stone-300" />
-                          </span>
-                          <span className="min-w-0">
-                            <span className={cn("block font-bold", locked ? "text-stone-500" : "text-[#1f1f1f] dark:text-white")}>{p.passType}</span>
-                            <span className="block md:hidden text-xs text-stone-500">
-                              {p.subject} · {p.id}
-                            </span>
-                            <span className="flex md:hidden items-center gap-1 text-xs text-stone-500">
-                              <CalendarDays className="h-3 w-3" /> {validityLabel(p)}
-                            </span>
-                            {locked ? (
-                              <span className="mt-1 inline-block text-xs font-semibold text-amber-700 dark:text-amber-300">
-                                Payment started — waiting for bank confirmation. Don&apos;t pay again.
-                              </span>
-                            ) : (
-                              urg && (
-                                <span className={cn("mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1", urg.cls)}>
-                                  <Clock className="h-3 w-3" /> {urg.label}
-                                </span>
-                              )
-                            )}
-                          </span>
-                        </span>
-                        <span className="hidden md:block font-mono text-sm text-stone-600 dark:text-stone-300">{p.id}</span>
-                        <span className="hidden md:block text-sm font-semibold text-stone-700 dark:text-stone-200">{p.subject}</span>
-                        <span className="hidden md:block text-sm text-stone-600 dark:text-stone-300">{validityLabel(p)}</span>
-                        <span className="text-right min-w-[110px]">
-                          <span className={cn("block font-extrabold tabular-nums", locked ? "text-stone-400" : "text-[#1f1f1f] dark:text-white")}>
-                            {formatINR(priceBreakup(p.baseAmount).total)}
-                          </span>
-                          <span className="block text-[11px] text-stone-400">{locked ? "Confirming…" : "incl. 18% GST"}</span>
-                        </span>
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
             </div>
-          </section>
+          </div>
+
+          {/* Person Passes Table */}
+          {personPasses.length > 0 && (
+            <section className={cn(CARD, "p-5 sm:p-6")}>
+              <div className="flex items-center gap-2 mb-4">
+                <User className="h-5 w-5 text-orange-500" />
+                <h2 className="text-lg font-extrabold text-[#1f1f1f] dark:text-white">Approved Person Passes</h2>
+                <span className="ml-auto text-xs font-bold text-stone-500 bg-stone-100 dark:bg-white/10 px-2 py-0.5 rounded-full">
+                  {personPasses.filter((p) => selectedIds.includes(p.id)).length} of {personPasses.length} selected
+                </span>
+              </div>
+              <div className="overflow-x-auto rounded-2xl ring-1 ring-stone-100 dark:ring-white/5">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-stone-50 dark:bg-white/5 text-xs font-bold uppercase tracking-wider text-stone-500 border-b border-stone-100 dark:border-white/5">
+                    <tr>
+                      <th className="p-3 w-10 text-center">
+                        <Checkbox
+                          checked={personPasses.every((p) => selectedIds.includes(p.id))}
+                          onChange={() => {
+                            const allSelected = personPasses.every((p) => selectedIds.includes(p.id));
+                            if (!isPartialMode) setIsPartialMode(true);
+                            if (allSelected) {
+                              setSelected((prev) => (prev ?? defaultIds).filter((id) => !personPasses.some((p) => p.id === id)));
+                            } else {
+                              setSelected((prev) => Array.from(new Set([...(prev ?? defaultIds), ...personPasses.map((p) => p.id)])));
+                            }
+                          }}
+                          label="Select all person passes"
+                        />
+                      </th>
+                      <th className="p-3">Official Pass No</th>
+                      <th className="p-3">Person Name</th>
+                      <th className="p-3">Pass Type</th>
+                      <th className="p-3">Validity</th>
+                      <th className="p-3 text-center">Approval</th>
+                      <th className="p-3 text-center">Payment</th>
+                      <th className="p-3 text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 dark:divide-white/5">
+                    {personPasses.map((p) => {
+                      const locked = Boolean(p.paymentPending);
+                      const checked = !locked && selectedIds.includes(p.id);
+                      return (
+                        <tr
+                          key={p.id}
+                          className={cn(
+                            "transition-colors",
+                            locked ? "bg-stone-50/70 opacity-60 cursor-not-allowed" : checked ? "bg-amber-50/40 dark:bg-amber-500/[0.03]" : "hover:bg-stone-50/50"
+                          )}
+                        >
+                          <td className="p-3 text-center">
+                            {locked ? (
+                              <Clock className="h-4 w-4 text-amber-600 mx-auto" />
+                            ) : (
+                              <Checkbox
+                                checked={checked}
+                                onChange={() => {
+                                  if (!isPartialMode) setIsPartialMode(true);
+                                  toggle(p.id);
+                                }}
+                                label={`Select ${p.passNo}`}
+                              />
+                            )}
+                          </td>
+                          <td className="p-3 font-mono font-bold text-xs text-stone-800 dark:text-stone-200">
+                            {p.passNo}
+                          </td>
+                          <td className="p-3 font-bold text-stone-900 dark:text-white">
+                            {p.displayName || p.subject}
+                          </td>
+                          <td className="p-3 text-stone-600 dark:text-stone-300">
+                            {p.passType}
+                          </td>
+                          <td className="p-3">
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1",
+                                p.validityStatus === "FUTURE"
+                                  ? "bg-blue-50 text-blue-700 ring-blue-200"
+                                  : "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                              )}
+                            >
+                              {p.validityLabel}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center">
+                            <span className="inline-flex rounded-full bg-emerald-100 dark:bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-800 dark:text-emerald-300">
+                              APPROVED
+                            </span>
+                          </td>
+                          <td className="p-3 text-center">
+                            <span className="inline-flex rounded-full bg-amber-100 dark:bg-amber-500/15 px-2 py-0.5 text-[10px] font-black uppercase text-amber-800 dark:text-amber-300">
+                              PAYMENT DUE
+                            </span>
+                          </td>
+                          <td className="p-3 text-right font-extrabold tabular-nums text-stone-900 dark:text-white">
+                            {formatINR(Number(p.totalPayableMinor) / 100)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* Vehicle Passes Table */}
+          {vehiclePasses.length > 0 && (
+            <section className={cn(CARD, "p-5 sm:p-6")}>
+              <div className="flex items-center gap-2 mb-4">
+                <Truck className="h-5 w-5 text-orange-500" />
+                <h2 className="text-lg font-extrabold text-[#1f1f1f] dark:text-white">Approved Vehicle Passes</h2>
+                <span className="ml-auto text-xs font-bold text-stone-500 bg-stone-100 dark:bg-white/10 px-2 py-0.5 rounded-full">
+                  {vehiclePasses.filter((p) => selectedIds.includes(p.id)).length} of {vehiclePasses.length} selected
+                </span>
+              </div>
+              <div className="overflow-x-auto rounded-2xl ring-1 ring-stone-100 dark:ring-white/5">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-stone-50 dark:bg-white/5 text-xs font-bold uppercase tracking-wider text-stone-500 border-b border-stone-100 dark:border-white/5">
+                    <tr>
+                      <th className="p-3 w-10 text-center">
+                        <Checkbox
+                          checked={vehiclePasses.every((p) => selectedIds.includes(p.id))}
+                          onChange={() => {
+                            const allSelected = vehiclePasses.every((p) => selectedIds.includes(p.id));
+                            if (!isPartialMode) setIsPartialMode(true);
+                            if (allSelected) {
+                              setSelected((prev) => (prev ?? defaultIds).filter((id) => !vehiclePasses.some((p) => p.id === id)));
+                            } else {
+                              setSelected((prev) => Array.from(new Set([...(prev ?? defaultIds), ...vehiclePasses.map((p) => p.id)])));
+                            }
+                          }}
+                          label="Select all vehicle passes"
+                        />
+                      </th>
+                      <th className="p-3">Official Pass No</th>
+                      <th className="p-3">Registration No</th>
+                      <th className="p-3">Pass Type</th>
+                      <th className="p-3">Validity</th>
+                      <th className="p-3 text-center">Approval</th>
+                      <th className="p-3 text-center">Payment</th>
+                      <th className="p-3 text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 dark:divide-white/5">
+                    {vehiclePasses.map((p) => {
+                      const locked = Boolean(p.paymentPending);
+                      const checked = !locked && selectedIds.includes(p.id);
+                      return (
+                        <tr
+                          key={p.id}
+                          className={cn(
+                            "transition-colors",
+                            locked ? "bg-stone-50/70 opacity-60 cursor-not-allowed" : checked ? "bg-amber-50/40 dark:bg-amber-500/[0.03]" : "hover:bg-stone-50/50"
+                          )}
+                        >
+                          <td className="p-3 text-center">
+                            {locked ? (
+                              <Clock className="h-4 w-4 text-amber-600 mx-auto" />
+                            ) : (
+                              <Checkbox
+                                checked={checked}
+                                onChange={() => {
+                                  if (!isPartialMode) setIsPartialMode(true);
+                                  toggle(p.id);
+                                }}
+                                label={`Select ${p.passNo}`}
+                              />
+                            )}
+                          </td>
+                          <td className="p-3 font-mono font-bold text-xs text-stone-800 dark:text-stone-200">
+                            {p.passNo}
+                          </td>
+                          <td className="p-3 font-bold text-stone-900 dark:text-white">
+                            {p.displayName || p.subject}
+                          </td>
+                          <td className="p-3 text-stone-600 dark:text-stone-300">
+                            {p.passType}
+                          </td>
+                          <td className="p-3">
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1",
+                                p.validityStatus === "FUTURE"
+                                  ? "bg-blue-50 text-blue-700 ring-blue-200"
+                                  : "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                              )}
+                            >
+                              {p.validityLabel}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center">
+                            <span className="inline-flex rounded-full bg-emerald-100 dark:bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-800 dark:text-emerald-300">
+                              APPROVED
+                            </span>
+                          </td>
+                          <td className="p-3 text-center">
+                            <span className="inline-flex rounded-full bg-amber-100 dark:bg-amber-500/15 px-2 py-0.5 text-[10px] font-black uppercase text-amber-800 dark:text-amber-300">
+                              PAYMENT DUE
+                            </span>
+                          </td>
+                          <td className="p-3 text-right font-extrabold tabular-nums text-stone-900 dark:text-white">
+                            {formatINR(Number(p.totalPayableMinor) / 100)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           {payable.length > 0 && (
             <div className="grid gap-5 lg:grid-cols-[1fr_1.25fr]">
@@ -256,24 +726,12 @@ export default function PayApprovedPassesPage() {
                 ) : (
                   <dl className="mt-4 divide-y divide-stone-100 dark:divide-white/5 text-sm sm:text-base">
                     <Row label={`Pass amount${selectedPasses.length > 1 ? ` (${selectedPasses.length} passes)` : ""}`} value={formatINR(totals.base)} />
-                    <Row label="CGST (9%)" value={formatINR(totals.cgst)} />
-                    <Row label="SGST (9%)" value={formatINR(totals.sgst)} />
+                    {totals.cgst > 0 && <Row label="CGST" value={formatINR(totals.cgst)} />}
+                    {totals.sgst > 0 && <Row label="SGST" value={formatINR(totals.sgst)} />}
                     <div className="flex items-center justify-between py-4">
                       <dt className="font-extrabold text-[#1f1f1f] dark:text-white">Total payable</dt>
                       <dd className="text-2xl font-extrabold tabular-nums text-[#1f1f1f] dark:text-white">{formatINR(totals.total)}</dd>
                     </div>
-                    {effectiveMethod === "split" && (
-                      <div className="space-y-1.5 pt-3 text-sm">
-                        <div className="flex justify-between text-stone-600 dark:text-stone-300">
-                          <span className="flex items-center gap-1.5"><Wallet className="h-3.5 w-3.5" /> From wallet</span>
-                          <span className="font-semibold tabular-nums">{formatINR(walletPart)}</span>
-                        </div>
-                        <div className="flex justify-between text-stone-600 dark:text-stone-300">
-                          <span className="flex items-center gap-1.5"><CreditCard className="h-3.5 w-3.5" /> Via {gatewayMethod}</span>
-                          <span className="font-semibold tabular-nums">{formatINR(gatewayPart)}</span>
-                        </div>
-                      </div>
-                    )}
                   </dl>
                 )}
                 <p className="mt-4 flex items-center gap-1.5 text-xs text-stone-500">
@@ -286,13 +744,31 @@ export default function PayApprovedPassesPage() {
                 <h2 className="text-xl font-extrabold text-[#1f1f1f] dark:text-white">Payment Method</h2>
                 <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">Choose how you want to pay.</p>
 
-                <div className={cn("mt-4 grid gap-3", canSplit ? "sm:grid-cols-3" : "sm:grid-cols-2")} role="radiogroup" aria-label="Payment method">
-                  <MethodCard active={effectiveMethod === "wallet"} onSelect={() => setMethod("wallet")} icon={Wallet} title="Wallet">
+                <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Payment method">
+                  <MethodCard active={method === "wallet"} onSelect={() => setMethod("wallet")} icon={Wallet} title="Wallet">
                     <p className="text-xs text-stone-600 dark:text-stone-300">Available balance</p>
-                    <p className={cn("text-xl font-extrabold tabular-nums", shortfall > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400")}>
-                      {formatINR(wallet.balance)}
-                    </p>
-                    {selectedPasses.length > 0 &&
+                    {isBalanceLoading ? (
+                      <span className="inline-block h-6 w-24 animate-pulse rounded bg-stone-200 dark:bg-stone-700 mt-1" />
+                    ) : isBalanceError ? (
+                      <div className="mt-1 flex items-center gap-2">
+                        <span className="text-sm font-semibold text-red-600 dark:text-red-400">Balance unavailable</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            fetchLiveBalance();
+                          }}
+                          className="text-xs font-bold text-amber-600 hover:underline"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : (
+                      <p className={cn("text-xl font-extrabold tabular-nums", shortfall > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400")}>
+                        {formatINR(liveBalance ?? 0)}
+                      </p>
+                    )}
+                    {balanceStatus === "success" && selectedPasses.length > 0 &&
                       (shortfall > 0 ? (
                         <p className="mt-1 flex items-center gap-1 text-xs font-bold text-red-600 dark:text-red-400">
                           <AlertTriangle className="h-3.5 w-3.5" /> Short by {formatINR(shortfall)}
@@ -304,16 +780,7 @@ export default function PayApprovedPassesPage() {
                       ))}
                   </MethodCard>
 
-                  {canSplit && (
-                    <MethodCard active={effectiveMethod === "split"} onSelect={() => setMethod("split")} icon={Split} title="Wallet + Pay rest" badge="No top-up needed">
-                      <p className="text-xs text-stone-600 dark:text-stone-300 tabular-nums">
-                        <span className="font-bold">{formatINR(wallet.balance)}</span> wallet
-                        <br />+ <span className="font-bold">{formatINR(shortfall)}</span> via gateway
-                      </p>
-                    </MethodCard>
-                  )}
-
-                  <MethodCard active={effectiveMethod === "ecash"} onSelect={() => setMethod("ecash")} icon={CreditCard} title="E-Cash">
+                  <MethodCard active={method === "ecash"} onSelect={() => setMethod("ecash")} icon={CreditCard} title="E-Cash">
                     <p className="text-xs text-stone-600 dark:text-stone-300">Pay the full amount using UPI, Net Banking or Debit/Credit Card.</p>
                   </MethodCard>
                 </div>
@@ -324,11 +791,6 @@ export default function PayApprovedPassesPage() {
                       Your wallet is short by <strong className="tabular-nums">{formatINR(shortfall)}</strong>.
                     </p>
                     <div className="flex flex-wrap gap-2 shrink-0">
-                      {canSplit && (
-                        <button onClick={() => setMethod("split")} className="rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white hover:bg-red-700">
-                          Pay rest via gateway
-                        </button>
-                      )}
                       <Link
                         href={`/dashboard/wallet?amount=${Math.max(100, Math.ceil(shortfall))}`}
                         className="rounded-xl px-3 py-2 text-sm font-bold text-red-700 dark:text-red-300 ring-1 ring-red-300 dark:ring-red-500/30 hover:bg-red-100 dark:hover:bg-red-500/10"
@@ -339,10 +801,10 @@ export default function PayApprovedPassesPage() {
                   </div>
                 )}
 
-                {(effectiveMethod === "ecash" || effectiveMethod === "split") && (
+                {method === "ecash" && (
                   <div className="mt-5">
                     <p className="mb-2 text-sm font-bold text-stone-600 dark:text-stone-300">
-                      Pay {formatINR(gatewayPart)} using
+                      Pay {formatINR(totals.total)} using
                     </p>
                     <GatewayMethodPicker value={gatewayMethod} onChange={setGatewayChoice} compact />
                   </div>
@@ -365,21 +827,30 @@ export default function PayApprovedPassesPage() {
             </Link>
             <div className="flex flex-col items-stretch sm:items-end gap-1.5">
               <button
-                onClick={pay}
-                disabled={!canPay}
+                onClick={method === "wallet" && isBalanceError ? fetchLiveBalance : pay}
+                disabled={!canPay && !(method === "wallet" && isBalanceError)}
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-orange-500 px-7 py-3.5 text-base font-bold text-white shadow-lg shadow-orange-500/25 hover:bg-orange-600 active:scale-[0.99] transition-all disabled:cursor-not-allowed disabled:bg-stone-300 disabled:shadow-none dark:disabled:bg-white/10"
               >
                 {processing ? (
                   <>
                     <Loader2 className="h-5 w-5 animate-spin" /> Processing payment…
                   </>
+                ) : isBalanceLoading ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" /> Loading balance…
+                  </>
+                ) : method === "wallet" && isBalanceError ? (
+                  "Balance unavailable — Retry"
                 ) : selectedPasses.length === 0 ? (
                   "Select a pass to pay"
                 ) : walletShort ? (
                   "Insufficient wallet balance"
                 ) : (
                   <>
-                    {payLabel} <ArrowRight className="h-5 w-5" />
+                    {!isPartialMode || selectedPasses.length === payable.length
+                      ? `PAY FULL REQUEST (${formatINR(totals.total)})`
+                      : `PAY SELECTED PASSES (${selectedPasses.length}) · ${formatINR(totals.total)}`}{" "}
+                    <ArrowRight className="h-5 w-5" />
                   </>
                 )}
               </button>
@@ -527,7 +998,7 @@ function Confirmation({ receipt, remaining, onPayMore }) {
               <li key={p.id} className="py-4 first:pt-1">
                 <div className="flex flex-col sm:flex-row gap-4">
                   <div className="shrink-0 self-center sm:self-start rounded-2xl bg-white p-2.5 ring-1 ring-stone-200">
-                    <QRCodeSVG id={`qr-${p.id}`} value={`APACS|${p.id}|${receipt.txnId}`} size={112} />
+                    <QRCodeSVG id={`qr-${p.id}`} value={`APACS|${p.passNo || p.id}|${receipt.txnId}`} size={112} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -536,10 +1007,10 @@ function Confirmation({ receipt, remaining, onPayMore }) {
                       <span className="rounded-full bg-emerald-100 dark:bg-emerald-500/15 px-2.5 py-0.5 text-xs font-extrabold text-emerald-800 dark:text-emerald-300">PAID</span>
                     </div>
                     <p className="text-sm font-semibold text-stone-600 dark:text-stone-300">
-                      {p.subject} · <span className="font-mono">{p.id}</span>
+                      {p.subject} · <span className="font-mono font-bold">{p.passNo || p.id}</span>
                     </p>
                     <p className="text-sm text-stone-500 flex items-center gap-1.5">
-                      <CalendarDays className="h-3.5 w-3.5" /> {validityLabel(p)}
+                      <CalendarDays className="h-3.5 w-3.5" /> {p.validityLabel || validityLabel(p)}
                     </p>
 
                     {sendingFor === p.id ? (
