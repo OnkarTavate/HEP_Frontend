@@ -137,7 +137,7 @@ export const materialSchema = returnableMaterialSchema;
 
 
 export const MAX_ENTRY_DAYS_AHEAD = 60;
-export const VALIDITY_MONTHS = 6;
+export const VALIDITY_MONTHS = 24;
 
 export const calculateValidTillDate = (entryDateStr, months = VALIDITY_MONTHS) => {
   if (!entryDateStr) return "";
@@ -146,9 +146,12 @@ export const calculateValidTillDate = (entryDateStr, months = VALIDITY_MONTHS) =
     const year = parseInt(parts[0], 10);
     const month = parseInt(parts[1], 10) - 1;
     const day = parseInt(parts[2], 10);
-    const d = new Date(year, month, day);
-    if (!isNaN(d.getTime())) {
-      d.setMonth(d.getMonth() + months);
+    const targetMonthDate = new Date(year, month + months, 1);
+    if (!isNaN(targetMonthDate.getTime())) {
+      const targetYear = targetMonthDate.getFullYear();
+      const targetMonth = targetMonthDate.getMonth();
+      const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+      const d = new Date(targetYear, targetMonth, Math.min(day, lastDay));
       const yyyy = d.getFullYear();
       const mm = String(d.getMonth() + 1).padStart(2, "0");
       const dd = String(d.getDate()).padStart(2, "0");
@@ -157,7 +160,11 @@ export const calculateValidTillDate = (entryDateStr, months = VALIDITY_MONTHS) =
   }
   const d = new Date(entryDateStr);
   if (isNaN(d.getTime())) return "";
+  const origDay = d.getDate();
+  d.setDate(1);
   d.setMonth(d.getMonth() + months);
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(origDay, lastDay));
   const yyyy = d.getFullYear();
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const dd = String(d.getDate()).padStart(2, "0");
@@ -280,14 +287,20 @@ export const createMaterialPassSchema = (othersPurposeId, othersLocationId) =>
             }
 
             const maxAllowed = new Date(entry);
-            maxAllowed.setMonth(maxAllowed.getMonth() + VALIDITY_MONTHS);
+            const targetMonthDate = new Date(maxAllowed.getFullYear(), maxAllowed.getMonth() + VALIDITY_MONTHS, 1);
+            const lastDay = new Date(targetMonthDate.getFullYear(), targetMonthDate.getMonth() + 1, 0).getDate();
+            maxAllowed.setFullYear(
+                targetMonthDate.getFullYear(),
+                targetMonthDate.getMonth(),
+                Math.min(entry.getDate(), lastDay)
+            );
             maxAllowed.setHours(23, 59, 59, 999);
 
             if (validTill > maxAllowed) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
                     path: ["validTillDate"],
-                    message: "Valid Till date cannot exceed 6 months from Entry Date."
+                    message: "Valid Till date cannot exceed 2 years from Entry Date."
                 });
             }
         }

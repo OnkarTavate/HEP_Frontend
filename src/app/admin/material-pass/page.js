@@ -1,5 +1,7 @@
+"use client";
+
 import MaterialPassPage from "@/components/material-pass/materialPass";
 
-export default function Page() {
-    return <MaterialPassPage />;
+export default function AdminMaterialPassRoute() {
+  return <MaterialPassPage />;
 }

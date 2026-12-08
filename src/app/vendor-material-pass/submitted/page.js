@@ -17,18 +17,24 @@ import {
   CheckCircle2,
   Clock3,
   FileText,
+  Flame,
+  History,
   Loader2,
+  LogIn,
+  LogOut,
   Package,
+  Printer,
+  Recycle,
   RefreshCw,
   RotateCcw,
   Search,
-  Printer,
   ShieldCheck,
   X,
   XCircle,
 } from "lucide-react";
 
 import PaginationBar from "@/components/ui/PaginationBar";
+import MaterialMovementHistoryModal from "@/components/material-pass/MaterialMovementHistoryModal";
 
 /* ------------------------------------------------------------------
    Configuration and shared styles
@@ -274,61 +280,258 @@ function Detail({ label, children }) {
    Material details tables
 ------------------------------------------------------------------- */
 
-function MaterialItemsTable({ title, items, approved }) {
-  return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-orange-100 bg-gradient-to-r from-orange-50/70 to-white px-4 py-3.5 sm:px-5">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-[#0a1e4d]">
-          <Package
-            size={16}
-            className="text-orange-600"
-            aria-hidden="true"
-          />
-          {title}
-        </h3>
+function MaterialItemsTable({ title, items = [], approved, isReturnable: isReturnableProp }) {
+  const isReturnable =
+    isReturnableProp !== undefined
+      ? isReturnableProp
+      : !title.toLowerCase().includes("non-returnable");
+  const [activeDetailTab, setActiveDetailTab] = useState("application"); // "application" | "status"
+  const [movementFilter, setMovementFilter] = useState("ENTRY"); // "ENTRY" | "EXIT"
+  const effectiveFilter = isReturnable ? movementFilter : "ENTRY";
 
-        <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200">
-          {items.length} {items.length === 1 ? "item" : "items"}
-        </span>
+  return (
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-orange-100 bg-gradient-to-r from-orange-50/70 to-white px-4 py-3.5 sm:px-5">
+        <div className="flex items-center gap-3 flex-wrap">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-[#0a1e4d]">
+            {isReturnable ? (
+              <Recycle
+                size={16}
+                className="text-emerald-600"
+                aria-hidden="true"
+              />
+            ) : (
+              <Package
+                size={16}
+                className="text-orange-600"
+                aria-hidden="true"
+              />
+            )}
+            {title}
+          </h3>
+
+          <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200">
+            {items.length} {items.length === 1 ? "item" : "items"}
+          </span>
+
+          {/* TWO TABS: Application details & Item status (ONLY if fully approved) */}
+          {approved && (
+            <div className="inline-flex items-center bg-slate-200/80 p-0.5 rounded-xl border border-slate-300 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setActiveDetailTab("application")}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  activeDetailTab === "application"
+                    ? "bg-white text-[#0a1e4d] shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Application details
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDetailTab("status")}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  activeDetailTab === "status"
+                    ? "bg-white text-[#0a1e4d] shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Item status
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Movement Filter: ONLY appears when "Item status" tab is selected */}
+        {approved && activeDetailTab === "status" && (
+          <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-200 shadow-2xs">
+            <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider mr-1">
+              Movement:
+            </span>
+            {isReturnable ? (
+              <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setMovementFilter("ENTRY")}
+                  className={`flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                    effectiveFilter === "ENTRY"
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <LogIn size={12} />
+                  Entry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMovementFilter("EXIT")}
+                  className={`flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                    effectiveFilter === "EXIT"
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <LogOut size={12} />
+                  Exit
+                </button>
+              </div>
+            ) : (
+              <span className="inline-flex items-center gap-1 bg-emerald-50 px-2.5 py-0.5 rounded-md text-xs font-bold text-emerald-700 border border-emerald-200">
+                <LogIn size={12} />
+                Entry
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="max-w-full overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left">
+        <table className={`w-full text-left ${approved && activeDetailTab === "status" ? "min-w-[700px]" : "min-w-[760px]"}`}>
           <caption className="sr-only">
             {title}
           </caption>
 
-          <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-medium text-slate-500">
-            <tr>
-              {[
-                "S.No.",
-                "Item name",
-                "Qty",
-                "Unit",
-                "Description",
-                "Approved qty",
-              ].map((heading) => (
-                <th
-                  key={heading}
-                  scope="col"
-                  className="whitespace-nowrap px-4 py-3"
-                >
-                  {heading}
+          <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-600">
+            {approved && activeDetailTab === "status" ? (
+              <tr>
+                <th scope="col" className="w-14 px-4 py-3 uppercase">S.No.</th>
+                <th scope="col" className="px-4 py-3 uppercase">Material Item</th>
+                <th scope="col" className="w-32 px-4 py-3 text-center uppercase font-bold text-slate-800 bg-blue-50/70 border-l border-slate-200">
+                  Total Entered Qty
                 </th>
-              ))}
-            </tr>
+                <th scope="col" className="w-32 px-4 py-3 text-center uppercase font-bold text-slate-800 bg-blue-50/70">
+                  Inside Port Qty
+                </th>
+                <th scope="col" className="w-36 px-4 py-3 text-center uppercase font-bold text-slate-800 bg-blue-50/70">
+                  {effectiveFilter === "EXIT" ? "Exited Qty" : "Remaining Qty"}
+                </th>
+              </tr>
+            ) : (
+              <tr>
+                {[
+                  "S.No.",
+                  "Item name",
+                  "Qty",
+                  "Unit",
+                  "Description",
+                  "Approved qty",
+                ].map((heading) => (
+                  <th
+                    key={heading}
+                    scope="col"
+                    className="whitespace-nowrap px-4 py-3"
+                  >
+                    {heading}
+                  </th>
+                ))}
+              </tr>
+            )}
           </thead>
 
           <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
             {items.length === 0 ? (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={approved && activeDetailTab === "status" ? 5 : 6}
                   className="px-4 py-8 text-center text-slate-400"
                 >
                   No {title.toLowerCase()} in this request.
                 </td>
               </tr>
+            ) : approved && activeDetailTab === "status" ? (
+              items.map((item, index) => {
+                const totalEnteredVal = Number(item.totalEnteredQty || 0);
+                const insidePortVal = Number(item.insidePortQty || 0);
+
+                const rawUnitStr = String(item.unitName || item.unit || "").trim().toUpperCase();
+                const isUnitNA = !item.unitId && (!rawUnitStr || rawUnitStr === "NA" || rawUnitStr === "N/A" || rawUnitStr === "-" || rawUnitStr === "NONE");
+                const rawReqVal = item.requestedQty ?? item.quantity;
+                const isReqNA = rawReqVal == null || rawReqVal === "" || rawReqVal === "NA" || rawReqVal === "N/A" || rawReqVal === "-";
+                const rawAppVal = item.approvedQty;
+                const isAppNA = rawAppVal == null || rawAppVal === "" || rawAppVal === "NA" || rawAppVal === "N/A" || rawAppVal === "-";
+
+                const isNonRetUnspecified =
+                  !isReturnable &&
+                  (item.quantityMode === "UNSPECIFIED" || (isUnitNA && isReqNA && isAppNA));
+
+                let displayEntered = "";
+                let displayInside = "";
+                let displayThird = "";
+
+                if (isNonRetUnspecified) {
+                  displayEntered = "NA";
+                  displayInside = "NA";
+                  displayThird = "NA";
+                } else {
+                  displayEntered = totalEnteredVal;
+                  displayInside = insidePortVal;
+
+                  if (effectiveFilter === "EXIT") {
+                    displayThird = Math.max(0, totalEnteredVal - insidePortVal);
+                  } else {
+                    const hasApprovedQty =
+                      item.approvedQty !== null &&
+                      item.approvedQty !== undefined &&
+                      item.approvedQty !== "" &&
+                      !isNaN(Number(item.approvedQty));
+                    const hasReqQty =
+                      rawReqVal !== null &&
+                      rawReqVal !== undefined &&
+                      rawReqVal !== "" &&
+                      !isNaN(Number(rawReqVal));
+
+                    if (hasApprovedQty && Number(item.approvedQty) > 0) {
+                      displayThird = Math.max(0, Number(item.approvedQty) - totalEnteredVal);
+                    } else if (hasReqQty) {
+                      displayThird = Math.max(0, Number(rawReqVal) - totalEnteredVal);
+                    } else {
+                      displayThird = "NA";
+                    }
+                  }
+                }
+
+                return (
+                  <tr
+                    key={String(item.id ?? index)}
+                    className="align-top hover:bg-slate-50/70 transition"
+                  >
+                    <td className="w-14 px-4 py-3.5 text-slate-800 font-mono font-bold text-xs">
+                      {index + 1}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-[#0a1e4d]">{item.name || "—"}</span>
+                        {item.isHazardous ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-300">
+                            <Flame size={11} className="text-red-600" />
+                            Hazardous
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <ShieldCheck size={11} className="text-emerald-600" />
+                            Non-Hazardous
+                          </span>
+                        )}
+                      </div>
+                      {item.description && (
+                        <p className="text-xs text-slate-500 font-normal mt-0.5 truncate max-w-md">
+                          {item.description}
+                        </p>
+                      )}
+                    </td>
+                    <td className="w-32 px-4 py-3.5 text-center font-bold text-slate-800 bg-blue-50/20">
+                      {displayEntered}
+                    </td>
+                    <td className="w-32 px-4 py-3.5 text-center font-bold text-slate-800 bg-blue-50/20">
+                      {displayInside}
+                    </td>
+                    <td className="w-36 px-4 py-3.5 text-center font-bold text-slate-800 bg-blue-50/20">
+                      {displayThird}
+                    </td>
+                  </tr>
+                );
+              })
             ) : (
               items.map((item, index) => {
                 const isItemExcluded = Boolean(
@@ -432,6 +635,7 @@ function MaterialItemsTable({ title, items, approved }) {
 function RequestDetailsModal({ request, onClose, onPrintQr, printingId }) {
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
   const items = requestItems(request);
 
@@ -683,12 +887,14 @@ function RequestDetailsModal({ request, onClose, onPrintQr, printingId }) {
             title="Returnable materials"
             items={returnableItems}
             approved={request.status === "APPROVED"}
+            isReturnable={true}
           />
 
           <MaterialItemsTable
             title="Non-returnable materials"
             items={nonReturnableItems}
             approved={request.status === "APPROVED"}
+            isReturnable={false}
           />
         </div>
 
@@ -697,14 +903,37 @@ function RequestDetailsModal({ request, onClose, onPrintQr, printingId }) {
             All displayed times are in IST.
           </p>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl bg-[#0a1e4d] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#12316e] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-500/20"
-          >
-            Close
-          </button>
+          <div className="flex items-center gap-3">
+            {request.status === "APPROVED" && (
+              <button
+                type="button"
+                onClick={() => setIsHistoryOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 text-slate-700 hover:bg-slate-50 transition shadow-2xs"
+              >
+                <History size={14} />
+                Movement history
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl bg-[#0a1e4d] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#12316e] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-500/20"
+            >
+              Close
+            </button>
+          </div>
         </div>
+
+        {isHistoryOpen && (
+          <MaterialMovementHistoryModal
+            isOpen={isHistoryOpen}
+            onClose={() => setIsHistoryOpen(false)}
+            passRequestId={request.id}
+            token={readToken()}
+            originType="VENDOR"
+            referenceNo={request.referenceNumber}
+          />
+        )}
       </div>
     </dialog>
   );

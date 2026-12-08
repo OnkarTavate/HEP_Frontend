@@ -23,7 +23,9 @@ import {
   CornerUpLeft,
   QrCode,
   Loader2,
+  History,
 } from "lucide-react";
+import MaterialMovementHistoryModal from "@/components/material-pass/MaterialMovementHistoryModal";
 
 const AGENT_API = process.env.NEXT_PUBLIC_AGENT_API;
 const QR_SERVICE_URL = process.env.NEXT_PUBLIC_QR_API || "http://localhost:5007/api";
@@ -53,6 +55,7 @@ export default function SubmittedPassesSection({
   const [editingRevertedMaterialPass, setEditingRevertedMaterialPass] = useState(null);
   const [selectedMaterialType, setSelectedMaterialType] = useState("RETURNABLE");
   const [printingPassId, setPrintingPassId] = useState(null);
+  const [historyPass, setHistoryPass] = useState(null);
 
   const handlePrintQR = async (pass) => {
     const passRequestId = pass.id || pass.passId;
@@ -589,22 +592,35 @@ export default function SubmittedPassesSection({
                             {displayStatus}
                           </span>
                           {isCompleted && !isRejected && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handlePrintQR(pass);
-                              }}
-                              disabled={printingPassId === (pass.id || pass.passId)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-orange-600 text-white hover:bg-orange-700 shadow-sm"
-                              title="Print Unified Material Pass QR"
-                            >
-                              {printingPassId === (pass.id || pass.passId) ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <QrCode className="h-3.5 w-3.5" />
-                              )}
-                              Print QR
-                            </button>
+                            <>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setHistoryPass(pass);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-2xs cursor-pointer"
+                                title="View Material Movement History"
+                              >
+                                <History className="h-3.5 w-3.5 text-orange-600" />
+                                Movement history
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handlePrintQR(pass);
+                                }}
+                                disabled={printingPassId === (pass.id || pass.passId)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-orange-600 text-white hover:bg-orange-700 shadow-sm"
+                                title="Print Unified Material Pass QR"
+                              >
+                                {printingPassId === (pass.id || pass.passId) ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <QrCode className="h-3.5 w-3.5" />
+                                )}
+                                Print QR
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>                      
@@ -646,6 +662,16 @@ export default function SubmittedPassesSection({
             setSelectedPassDetails(null);          // close now-stale details modal
             fetchSubmittedPasses(false);           // reload the table (with loader)
           }}
+        />
+      )}
+
+      {historyPass && (
+        <MaterialMovementHistoryModal
+          isOpen={Boolean(historyPass)}
+          onClose={() => setHistoryPass(null)}
+          passRequestId={historyPass.id || historyPass.passId}
+          originType="REGULAR"
+          referenceNo={historyPass.referenceNo || historyPass.passNo || `REQ-${historyPass.id || historyPass.passId}`}
         />
       )}
     </div>

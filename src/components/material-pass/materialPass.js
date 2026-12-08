@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import PaginationBar from "@/components/ui/PaginationBar";
 import axios from "axios";
 import { toast } from "sonner";
+import MaterialMovementHistoryModal from "./MaterialMovementHistoryModal";
 import {
   CheckCircle2,
   Search,
@@ -38,6 +39,8 @@ import {
   User,
   Users,
   Link2,
+  LogIn,
+  LogOut,
 } from "lucide-react";
 
 const AGENT_API = process.env.NEXT_PUBLIC_AGENT_API || "http://localhost:5001/api";
@@ -187,6 +190,9 @@ function MaterialItemRow({
   onDelete,
   index,
   showValidation,
+  isRequestApproved = false,
+  activeDetailTab = "application",
+  movementFilter = "ENTRY",
 }) {
   const canEditHazardous =
     propCanEditHazardous !== undefined
@@ -233,6 +239,106 @@ function MaterialItemRow({
     passKey === "nonReturnable" &&
     !item.isHazardous &&
     (isQtyUnspecified || isUnitUnspecified);
+
+  // Movement Tracking calculations
+  const isReturnable = passKey === "returnable" || String(item.materialType || "").toUpperCase() === "RETURNABLE";
+  const effectiveFilter = isReturnable ? movementFilter : "ENTRY";
+
+  const totalEnteredVal = Number(item.totalEnteredQty || 0);
+  const insidePortVal = Number(item.insidePortQty || 0);
+
+  let displayEntered = "";
+  let displayInside = "";
+  let displayThird = "";
+
+  if (isNonReturnableUnspecified) {
+    displayEntered = "NA";
+    displayInside = "NA";
+    displayThird = "NA";
+  } else {
+    displayEntered = totalEnteredVal;
+    displayInside = insidePortVal;
+    if (effectiveFilter === "EXIT") {
+      displayThird = Math.max(0, totalEnteredVal - insidePortVal);
+    } else {
+      const app = item.approvedQty !== null && item.approvedQty !== undefined && item.approvedQty !== "" && !isNaN(Number(item.approvedQty))
+        ? Number(item.approvedQty)
+        : requestedQty;
+      if (app != null && app > 0) {
+        displayThird = Math.max(0, app - totalEnteredVal);
+      } else {
+        displayThird = "NA";
+      }
+    }
+  }
+
+  // --- ITEM STATUS TAB ROW VIEW ---
+  if (isRequestApproved && activeDetailTab === "status") {
+    return (
+      <tr className="hover:bg-slate-50/70 bg-white transition-colors">
+        {/* S.No. */}
+        <td className="p-3.5 align-middle text-center text-xs font-mono font-bold text-slate-500">
+          {String(index + 1).padStart(2, "0")}
+        </td>
+
+        {/* Material Item with hazardous status label next to name */}
+        <td className="p-3.5 align-middle min-w-[220px]">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm font-bold text-[#0a1e4d] break-words">{item.name}</span>
+            {item.isHazardous ? (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">
+                <Flame className="h-3 w-3 text-red-600" />
+                Hazardous
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <ShieldCheck className="h-3 w-3 text-emerald-600" />
+                Non-Hazardous
+              </span>
+            )}
+          </div>
+          {item.description ? (
+            <p className="text-xs text-slate-500 break-words mt-0.5 line-clamp-2" title={item.description}>
+              {item.description}
+            </p>
+          ) : (
+            <span className="text-xs text-slate-300 italic">—</span>
+          )}
+        </td>
+
+        {/* Total Entered Qty */}
+        <td className="p-3.5 align-middle text-center font-mono font-bold text-xs bg-blue-50/20 border-l border-slate-100 text-slate-900">
+          {displayEntered === "NA" ? (
+            <span className="text-slate-400 font-mono font-semibold">NA</span>
+          ) : (
+            displayEntered
+          )}
+        </td>
+
+        {/* Inside Port Qty */}
+        <td className="p-3.5 align-middle text-center font-mono font-bold text-xs bg-blue-50/20 text-blue-900">
+          {displayInside === "NA" ? (
+            <span className="text-slate-400 font-mono font-semibold">NA</span>
+          ) : (
+            displayInside
+          )}
+        </td>
+
+        {/* Remaining Qty / Exited Qty */}
+        <td className="p-3.5 align-middle text-center font-mono font-bold text-xs bg-blue-50/20">
+          {displayThird === "NA" ? (
+            <span className="text-slate-400 font-mono font-semibold">NA</span>
+          ) : effectiveFilter === "EXIT" ? (
+            <span className="text-blue-900 font-mono font-bold">{displayThird}</span>
+          ) : displayThird === 0 ? (
+            <span className="text-emerald-700 font-mono font-bold">0</span>
+          ) : (
+            <span className="text-amber-800 font-mono font-bold">{displayThird}</span>
+          )}
+        </td>
+      </tr>
+    );
+  }
 
   const itemError = !item.approved
     ? null
@@ -532,6 +638,9 @@ function MaterialItemsTable({
   onItemRemarksChange,
   onDeleteItem,
   showValidation,
+  isRequestApproved = false,
+  activeDetailTab = "application",
+  movementFilter = "ENTRY",
 }) {
   const isItemExcluded = (m) =>
     m.approved === false ||
@@ -544,41 +653,63 @@ function MaterialItemsTable({
     return true;
   });
 
+  const isStatusTab = isRequestApproved && activeDetailTab === "status";
+
   return (
     <div className="overflow-x-auto w-full">
-      <table className="w-full text-left text-sm min-w-[960px]">
+      <table className={`w-full text-left text-sm ${isStatusTab ? "min-w-[800px]" : "min-w-[960px]"}`}>
         <thead className="bg-slate-50/90 border-b border-slate-200 sticky top-0 z-10 backdrop-blur-xs">
-          <tr>
-            <th className="w-14 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
-              S.No.
-            </th>
-            <th className="min-w-[180px] px-3 py-3 font-bold text-slate-600 uppercase text-[11px] tracking-wider">
-              Material Item
-            </th>
-            <th className="w-44 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
-              Hazardous Status
-            </th>
-            <th className="w-28 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
-              Unit
-            </th>
-            <th className="w-28 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
-              Requested
-            </th>
-            <th className="w-36 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
-              Approved Qty
-            </th>
-            <th className="min-w-[180px] px-3 py-3 font-bold text-slate-600 uppercase text-[11px] tracking-wider">
-              Remarks
-            </th>
-            <th className="w-36 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
-              Action
-            </th>
-          </tr>
+          {isStatusTab ? (
+            <tr>
+              <th className="w-14 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
+                S.No.
+              </th>
+              <th className="min-w-[220px] px-3 py-3 font-bold text-slate-600 uppercase text-[11px] tracking-wider">
+                Material Item
+              </th>
+              <th className="w-36 px-3 py-3 font-bold text-slate-800 uppercase text-[11px] text-center tracking-wider bg-blue-50/70 border-l border-slate-200">
+                Total Entered Qty
+              </th>
+              <th className="w-36 px-3 py-3 font-bold text-slate-800 uppercase text-[11px] text-center tracking-wider bg-blue-50/70">
+                Inside Port Qty
+              </th>
+              <th className="w-36 px-3 py-3 font-bold text-slate-800 uppercase text-[11px] text-center tracking-wider bg-blue-50/70">
+                {movementFilter === "EXIT" ? "Exited Qty" : "Remaining Qty"}
+              </th>
+            </tr>
+          ) : (
+            <tr>
+              <th className="w-14 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
+                S.No.
+              </th>
+              <th className="min-w-[180px] px-3 py-3 font-bold text-slate-600 uppercase text-[11px] tracking-wider">
+                Material Item
+              </th>
+              <th className="w-44 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
+                Hazardous Status
+              </th>
+              <th className="w-28 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
+                Unit
+              </th>
+              <th className="w-28 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
+                Requested
+              </th>
+              <th className="w-36 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
+                Approved Qty
+              </th>
+              <th className="min-w-[180px] px-3 py-3 font-bold text-slate-600 uppercase text-[11px] tracking-wider">
+                Remarks
+              </th>
+              <th className="w-36 px-3 py-3 font-bold text-slate-600 uppercase text-[11px] text-center tracking-wider">
+                Action
+              </th>
+            </tr>
+          )}
         </thead>
         <tbody className="divide-y divide-slate-100">
           {activeMaterials.length === 0 ? (
             <tr>
-              <td colSpan={8} className="p-8 text-center text-sm text-slate-400 italic">
+              <td colSpan={isStatusTab ? 5 : 8} className="p-8 text-center text-sm text-slate-400 italic">
                 {isConcernedDeptApprover
                   ? "No materials in this pass. Click \"+ Add Material\" above to add items."
                   : "No approved materials in this pass."}
@@ -604,6 +735,9 @@ function MaterialItemsTable({
                 onRemarksChange={(itemId, val) => onItemRemarksChange(passKey, itemId, val)}
                 onDelete={(itemId) => onDeleteItem(passKey, itemId)}
                 showValidation={showValidation}
+                isRequestApproved={isRequestApproved}
+                activeDetailTab={activeDetailTab}
+                movementFilter={movementFilter}
               />
             ))
           )}
@@ -747,6 +881,7 @@ function MaterialPassDetailModal({
   canEditHazardous,
   isConcernedDeptApprover,
   showExcludedItems = true,
+  isRequestApproved = false,
   onClose,
   onMarkVerified,
   onItemQtyChange,
@@ -756,6 +891,10 @@ function MaterialPassDetailModal({
   onAddItem,
 }) {
   const isLocked = Boolean(isViewMode || propIsLocked);
+  const [activeDetailTab, setActiveDetailTab] = useState("application"); // "application" | "status"
+  const [movementFilter, setMovementFilter] = useState("ENTRY");
+  const isReturnablePass = meta?.key === "returnable";
+  const effectiveFilter = isReturnablePass ? movementFilter : "ENTRY";
 
   // Add Material Form State
   const [showAddForm, setShowAddForm] = useState(false);
@@ -847,13 +986,41 @@ function MaterialPassDetailModal({
           </button>
         </div>
 
-        {/* Sub-header: item count + status + Add Item Button */}
-        <div className="px-6 py-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-4">
+        {/* Sub-header: item count + tabs (if fully approved) + status + Add Item Button */}
+        <div className="px-6 py-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between shrink-0 flex-wrap gap-2">
+          <div className="flex items-center gap-4 flex-wrap">
             <h4 className="text-xs font-black text-[#0a1e4d] uppercase tracking-widest flex items-center gap-2">
               <Icon className="h-4 w-4" />
               {activeMaterials.length} item{activeMaterials.length === 1 ? "" : "s"}
             </h4>
+
+            {/* Two Tabs: Application details & Item status (ONLY if fully approved) */}
+            {isRequestApproved && (
+              <div className="inline-flex items-center bg-slate-200/80 p-0.5 rounded-xl border border-slate-300 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => setActiveDetailTab("application")}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    activeDetailTab === "application"
+                      ? "bg-white text-[#0a1e4d] shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Application details
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveDetailTab("status")}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    activeDetailTab === "status"
+                      ? "bg-white text-[#0a1e4d] shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Item status
+                </button>
+              </div>
+            )}
 
             {!isViewMode && isConcernedDeptApprover && !showAddForm && (
               <button
@@ -866,7 +1033,48 @@ function MaterialPassDetailModal({
             )}
           </div>
 
-          <div>
+          <div className="flex items-center gap-3">
+            {/* Movement Filter (Entry / Exit) ONLY appears when "Item status" tab is active! */}
+            {isRequestApproved && activeDetailTab === "status" && (
+              <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-200 shadow-2xs mr-2">
+                <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider mr-1">
+                  Movement:
+                </span>
+                {isReturnablePass ? (
+                  <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setMovementFilter("ENTRY")}
+                      className={`flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                        effectiveFilter === "ENTRY"
+                          ? "bg-emerald-600 text-white shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      <LogIn className="h-3 w-3" />
+                      Entry
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMovementFilter("EXIT")}
+                      className={`flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                        effectiveFilter === "EXIT"
+                          ? "bg-blue-600 text-white shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      <LogOut className="h-3 w-3" />
+                      Exit
+                    </button>
+                  </div>
+                ) : (
+                  <span className="inline-flex items-center gap-1 bg-emerald-50 px-2.5 py-0.5 rounded-md text-xs font-bold text-emerald-700 border border-emerald-200">
+                    <LogIn className="h-3 w-3" />
+                    Entry
+                  </span>
+                )}
+              </div>
+            )}
             {isViewMode ? (
               isDecided && style ? (
                 <span className={`text-[11px] font-bold px-3 py-1 rounded-full border ${style.badge}`}>
@@ -1015,6 +1223,9 @@ function MaterialPassDetailModal({
               onToggleHazardous={onToggleHazardous}
               onItemRemarksChange={onItemRemarksChange}
               showValidation={false}
+              isRequestApproved={isRequestApproved}
+              activeDetailTab={activeDetailTab}
+              movementFilter={effectiveFilter}
             />
           </div>
 
@@ -1113,6 +1324,96 @@ function MaterialPassDetailModal({
   );
 }
 
+const canRequestExtension = (pass, currentUser, isCisfApprover) => {
+  if (!pass) return { eligible: false, reason: "No pass selected" };
+
+  const isApproved =
+    (pass.status || "").toLowerCase() === "completed" ||
+    (pass.status || "").toLowerCase() === "approved" ||
+    (pass.currentStage || "").toUpperCase() === "COMPLETED";
+
+  if (!isApproved) return { eligible: false, reason: "Pass is not fully approved" };
+
+  if (isCisfApprover) return { eligible: false, reason: "CISF users review extensions; they cannot request them" };
+
+  const userDeptNum = Number(currentUser?.departmentId);
+  const userRoleNorm = (currentUser?.role || "").toLowerCase().trim();
+  const isAdmin = userRoleNorm.includes("admin") || userRoleNorm.includes("superadmin");
+
+  const passDeptId = Number(pass.concernedDepartmentId || pass.departmentId);
+  if (!isAdmin && userDeptNum && passDeptId && passDeptId !== userDeptNum) {
+    return { eligible: false, reason: "Only the Concerned Department can request extension" };
+  }
+
+  const effectiveExpiryRaw = (pass.isExtended && pass.extendedTo) ? pass.extendedTo : (pass.expiryDate || pass.validTo);
+  if (!effectiveExpiryRaw) return { eligible: false, reason: "Expiry date not available" };
+
+  const effExp = new Date(effectiveExpiryRaw);
+  if (typeof effectiveExpiryRaw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(effectiveExpiryRaw.trim())) {
+    effExp.setHours(23, 59, 59, 999);
+  } else {
+    effExp.setHours(23, 59, 59, 999);
+  }
+
+  const now = new Date();
+  const windowStart = new Date(effExp);
+  windowStart.setDate(windowStart.getDate() - 7);
+  windowStart.setHours(0, 0, 0, 0);
+
+  const windowEnd = new Date(effExp);
+  windowEnd.setMonth(windowEnd.getMonth() + 1);
+  windowEnd.setHours(23, 59, 59, 999);
+
+  if (now.getTime() < windowStart.getTime()) {
+    return {
+      eligible: false,
+      reason: "Extension can only be requested between 7 days prior to expiry and 1 month after expiry",
+      windowStart,
+      windowEnd,
+      effectiveExpiry: effectiveExpiryRaw,
+    };
+  }
+
+  if (now.getTime() > windowEnd.getTime()) {
+    return {
+      eligible: false,
+      reason: "Extension window has expired (up to 1 month after expiry)",
+      windowStart,
+      windowEnd,
+      effectiveExpiry: effectiveExpiryRaw,
+    };
+  }
+
+  if (pass.hasActivePendingExtension) {
+    return {
+      eligible: false,
+      isPending: true,
+      reason: "An active extension request is already pending approval",
+      effectiveExpiry: effectiveExpiryRaw,
+    };
+  }
+
+  return {
+    eligible: true,
+    effectiveExpiry: effectiveExpiryRaw,
+    windowStart,
+    windowEnd,
+  };
+};
+
+const getMinExtensionDate = (pass) => {
+  if (!pass) return "";
+  const eff = (pass.isExtended && pass.extendedTo) ? pass.extendedTo : (pass.expiryDate || pass.validTo);
+  if (!eff) return "";
+  try {
+    const d = new Date(eff);
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().split("T")[0];
+  } catch (_) {
+    return "";
+  }
+};
+
 export default function MaterialPassPage() {
   const [workflowTab, setWorkflowTab] = useState("REGULAR"); // "REGULAR" | "VENDOR"
   const [activeTab, setActiveTab] = useState("pending");
@@ -1122,6 +1423,25 @@ export default function MaterialPassPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sortBy, setSortBy] = useState("DATE_DESC");
   const [processedByMe, setProcessedByMe] = useState(false);
+
+  // Extension feature states
+  const [extensionRequests, setExtensionRequests] = useState([]);
+  const [extensionCounts, setExtensionCounts] = useState({ total: 0, pending: 0, approved: 0, rejected: 0 });
+  const [extensionPagination, setExtensionPagination] = useState({ currentPage: 1, totalPages: 1, totalRecords: 0 });
+  const [extensionStatusFilter, setExtensionStatusFilter] = useState("ALL");
+
+  const [isExtensionModalOpen, setIsExtensionModalOpen] = useState(false);
+  const [extensionTargetPass, setExtensionTargetPass] = useState(null);
+  const [extensionType, setExtensionType] = useState("regular");
+  const [extensionToDate, setExtensionToDate] = useState("");
+  const [extensionReason, setExtensionReason] = useState("");
+  const [submittingExtension, setSubmittingExtension] = useState(false);
+
+  const [isReviewExtensionModalOpen, setIsReviewExtensionModalOpen] = useState(false);
+  const [reviewingExtension, setReviewingExtension] = useState(null);
+  const [reviewDecision, setReviewDecision] = useState("approved");
+  const [reviewRemarks, setReviewRemarks] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1143,6 +1463,8 @@ export default function MaterialPassPage() {
 
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [historyPassRequest, setHistoryPassRequest] = useState(null);
 
   // Which pass type (returnable / nonReturnable) is currently open in the
   // secondary "detail" modal. Null means no detail modal is showing.
@@ -1405,11 +1727,175 @@ export default function MaterialPassPage() {
     [currentPage, pageSize, debouncedSearch, activeTab, sortBy, processedByMe, workflowTab],
   );
 
+  const fetchExtensionRequests = useCallback(
+    async (isPoll = false) => {
+      try {
+        if (!isPoll) setLoading(true);
+        const token = localStorage.getItem("accessToken");
+        const response = await axios.get(
+          `${ADMIN_API}/material-pass/extension/requests`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+            params: {
+              page: currentPage,
+              limit: pageSize,
+              status: extensionStatusFilter !== "ALL" ? extensionStatusFilter : undefined,
+              search: debouncedSearch || undefined,
+              originType: workflowTab !== "ALL" ? workflowTab : undefined,
+            },
+          }
+        );
+
+        if (response.data && response.data.success) {
+          setExtensionRequests(response.data.data || []);
+          setExtensionCounts(response.data.counts || { total: 0, pending: 0, approved: 0, rejected: 0 });
+          setExtensionPagination(response.data.pagination || { currentPage: 1, totalPages: 1, totalRecords: 0 });
+        }
+      } catch (err) {
+        console.error("Failed to fetch extension requests:", err);
+      } finally {
+        if (!isPoll) setLoading(false);
+      }
+    },
+    [currentPage, pageSize, extensionStatusFilter, debouncedSearch, workflowTab]
+  );
+
+  const fetchExtensionCountsOnly = useCallback(async () => {
+    try {
+      const token = localStorage.getItem("accessToken");
+      if (!token) return;
+      const res = await axios.get(`${ADMIN_API}/material-pass/extension/requests`, {
+        headers: { Authorization: `Bearer ${token}` },
+        params: { limit: 1 },
+      });
+      if (res.data?.success && res.data.counts) {
+        setExtensionCounts(res.data.counts);
+      }
+    } catch (_) {}
+  }, []);
+
   useEffect(() => {
-    fetchPassRequests(false);
-    const interval = setInterval(() => fetchPassRequests(true), 5000);
-    return () => clearInterval(interval);
-  }, [fetchPassRequests]);
+    fetchExtensionCountsOnly();
+  }, [fetchExtensionCountsOnly]);
+
+  useEffect(() => {
+    if (activeTab === "extension_approvals" || activeTab === "extension_requests") {
+      fetchExtensionRequests(false);
+      const interval = setInterval(() => fetchExtensionRequests(true), 5000);
+      return () => clearInterval(interval);
+    } else {
+      fetchPassRequests(false);
+      const interval = setInterval(() => fetchPassRequests(true), 5000);
+      return () => clearInterval(interval);
+    }
+  }, [fetchPassRequests, fetchExtensionRequests, activeTab]);
+
+  const openExtensionModal = (pass) => {
+    setExtensionTargetPass(pass);
+    setExtensionType("regular");
+    const eff = (pass?.isExtended && pass?.extendedTo) ? pass.extendedTo : (pass?.expiryDate || pass?.validTo);
+    if (eff) {
+      try {
+        const d = new Date(eff);
+        d.setDate(d.getDate() + 7);
+        setExtensionToDate(d.toISOString().split("T")[0]);
+      } catch (_) {
+        setExtensionToDate("");
+      }
+    } else {
+      setExtensionToDate("");
+    }
+    setExtensionReason("");
+    setIsExtensionModalOpen(true);
+  };
+
+  const handleExtensionSubmit = async (e) => {
+    e?.preventDefault();
+    if (!extensionTargetPass) return;
+    if (!extensionToDate) {
+      toast.error("Please select the target extension date.");
+      return;
+    }
+
+    try {
+      setSubmittingExtension(true);
+      const token = localStorage.getItem("accessToken");
+      const res = await axios.post(
+        `${ADMIN_API}/material-pass/extension/request`,
+        {
+          passRequestId: extensionTargetPass.id,
+          originType: extensionTargetPass.originType || "REGULAR",
+          type: extensionType,
+          toDate: extensionToDate,
+          reason: extensionReason,
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      if (res.data?.success) {
+        toast.success(res.data.message || "Extension request submitted successfully.");
+        setIsExtensionModalOpen(false);
+        setExtensionTargetPass(null);
+        fetchPassRequests();
+        fetchExtensionCountsOnly();
+        if (activeTab === "extension_requests" || activeTab === "extension_approvals") {
+          fetchExtensionRequests();
+        }
+      } else {
+        toast.error(res.data?.message || "Failed to submit extension request.");
+      }
+    } catch (err) {
+      console.error("Extension submit error:", err);
+      toast.error(err.response?.data?.message || err.message || "Failed to submit extension request.");
+    } finally {
+      setSubmittingExtension(false);
+    }
+  };
+
+  const openReviewExtensionModal = (ext) => {
+    setReviewingExtension(ext);
+    setReviewDecision("approved");
+    setReviewRemarks("");
+    setIsReviewExtensionModalOpen(true);
+  };
+
+  const handleReviewExtensionSubmit = async (e) => {
+    e?.preventDefault();
+    if (!reviewingExtension) return;
+
+    try {
+      setSubmittingReview(true);
+      const token = localStorage.getItem("accessToken");
+      const res = await axios.put(
+        `${ADMIN_API}/material-pass/extension/${reviewingExtension.id}/review`,
+        {
+          decision: reviewDecision,
+          remarks: reviewRemarks,
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      if (res.data?.success) {
+        toast.success(res.data.message || `Extension request ${reviewDecision} successfully.`);
+        setIsReviewExtensionModalOpen(false);
+        setReviewingExtension(null);
+        fetchExtensionRequests();
+        fetchExtensionCountsOnly();
+        fetchPassRequests();
+      } else {
+        toast.error(res.data?.message || "Failed to submit review.");
+      }
+    } catch (err) {
+      console.error("Extension review error:", err);
+      toast.error(err.response?.data?.message || err.message || "Failed to submit review.");
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   // --- Which pass types actually exist on the selected request
   const getApplicablePassKeys = useCallback((request) => {
@@ -2259,6 +2745,10 @@ export default function MaterialPassPage() {
           isExcluded: !app,
           isNew: false,
           isDeleted: false,
+          totalEnteredQty: Number(m.totalEnteredQty || 0),
+          insidePortQty: Number(m.insidePortQty || 0),
+          materialType: m.materialType || null,
+          quantityMode: m.quantityMode || null,
         };
       });
     };
@@ -2461,8 +2951,8 @@ export default function MaterialPassPage() {
         })}
       </div>
 
-      {/* ── Sub-Tabs (Pending Approvals vs Processed Passes) ── */}
-      <div className="flex gap-2 border-b border-slate-200 dark:border-slate-700/50 pb-0">
+      {/* ── Sub-Tabs (Pending Approvals vs Processed Passes vs Extensions) ── */}
+      <div className="flex gap-2 border-b border-slate-200 dark:border-slate-700/50 pb-0 flex-wrap">
         {[
           {
             id: "pending",
@@ -2480,6 +2970,23 @@ export default function MaterialPassPage() {
                 ? (globalCounts.breakdown?.regProcessed ?? globalCounts.processed)
                 : (globalCounts.breakdown?.venProcessed ?? globalCounts.processed),
           },
+          ...(isCisfApprover || userRoleNorm.includes("admin")
+            ? [
+                {
+                  id: "extension_approvals",
+                  label: "Extension Approvals",
+                  count: extensionCounts.pending ?? 0,
+                },
+              ]
+            : !isApplicantUser
+            ? [
+                {
+                  id: "extension_requests",
+                  label: "Extension Requests",
+                  count: extensionCounts.total ?? 0,
+                },
+              ]
+            : []),
         ].map((tab) => (
           <button
             key={tab.id}
@@ -2515,6 +3022,14 @@ export default function MaterialPassPage() {
             {activeTab === "pending" ? (
               <>
                 <ShieldAlert className="h-4 w-4 text-[#ff6b00]" /> Awaiting Review
+              </>
+            ) : activeTab === "extension_approvals" ? (
+              <>
+                <ShieldCheck className="h-4 w-4 text-purple-600" /> Extension Approvals
+              </>
+            ) : activeTab === "extension_requests" ? (
+              <>
+                <Clock className="h-4 w-4 text-purple-600" /> Extension Requests Log
               </>
             ) : (
               <>
@@ -2575,157 +3090,404 @@ export default function MaterialPassPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-slate-50/50 dark:bg-slate-800/20 border-b border-slate-100 dark:border-slate-700/40">
-                {(activeTab === "processed"
-                  ? ["Ref No", "Company Details", "Pass Types", "Applied On", "Approved By", "Status"]
-                  : ["Ref No", "Company Details", "Pass Types", "Applied On", "Status"]
-                ).map((h) => {
-                  const vis =
-                    h === "Pass Types"
-                      ? "hidden sm:table-cell"
-                      : h === "Applied On"
-                        ? "hidden md:table-cell"
-                        : h === "Approved By"
-                          ? "hidden lg:table-cell"
-                          : "";
-                  return (
-                    <th
-                      key={h}
-                      className={`px-4 sm:px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider ${
-                        h === "Status" ? "text-center" : ""
-                      } ${vis}`}
-                    >
-                      {h}
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50 dark:divide-slate-700/30">
-              {loading ? (
-                <tr>
-                  <td
-                    colSpan={activeTab === "processed" ? 6 : 5}
-                    className="py-16 text-center text-slate-500"
-                  >
-                    <Loader2 className="h-10 w-10 mx-auto text-slate-300 mb-3 animate-spin" />
-                    <p className="text-sm font-medium">Loading requests...</p>
-                  </td>
-                </tr>
-              ) : filteredData.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={activeTab === "processed" ? 6 : 5}
-                    className="py-16 text-center text-slate-500"
-                  >
-                    <Search className="h-10 w-10 mx-auto text-slate-200 mb-3" />
-                    <p className="text-sm font-medium">No records found for the current filter/search.</p>
-                  </td>
-                </tr>
-              ) : (
-                filteredData.map((pass) => {
-                  const statusClass = getOverallStatusBadgeClass(pass.status, pass.isResubmitted, pass.currentStage, pass.revertedToFireSafetyFromCisf);
-                  const statusLabel = getOverallStatusLabel(pass.status, pass.isResubmitted, pass.currentStage, isSafetyApprover, pass.revertedToFireSafetyFromCisf);
-                  const passTypeLabel = pass.surplusPass
-                    ? "Surplus"
-                    : pass.debrisPass
-                      ? "Debris"
-                      : pass.auctionPass
-                        ? "Auction"
-                        : pass.originType === "VENDOR"
-                          ? "Vendor"
-                          : pass.returnablePass || pass.nonReturnablePass
-                            ? "Regular"
-                            : "-";
+        {activeTab === "extension_approvals" || activeTab === "extension_requests" ? (
+          <div>
+            {/* Status filters */}
+            <div className="flex items-center gap-2 px-5 py-3 border-b border-slate-100 dark:border-slate-700/40 bg-slate-50/50 dark:bg-slate-800/20 flex-wrap">
+              <span className="text-xs font-bold text-slate-500 mr-1">Status:</span>
+              {[
+                { id: "ALL", label: "All", count: extensionCounts.total },
+                { id: "pending", label: "Pending", count: extensionCounts.pending },
+                { id: "approved", label: "Approved", count: extensionCounts.approved },
+                { id: "rejected", label: "Rejected", count: extensionCounts.rejected },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => {
+                    setExtensionStatusFilter(f.id);
+                    setCurrentPage(1);
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    extensionStatusFilter === f.id
+                      ? "bg-[#0a1e4d] text-white shadow-sm"
+                      : "bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+                  }`}
+                >
+                  {f.label} ({f.count ?? 0})
+                </button>
+              ))}
+            </div>
 
-                  return (
-                    <tr
-                      key={pass?.originType === "VENDOR" ? `vpr-${pass.id}` : pass.id}
-                      onClick={() => openReviewModal(pass, activeTab === "processed")}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors cursor-pointer group"
-                    >
-                      <td className="px-4 sm:px-6 py-4 text-sm font-bold text-[#0a1e4d] dark:text-stone-200 font-mono">
-                        {pass.referenceNo || `REQ-${pass.id}`}
-                      </td>
-                      <td className="px-4 sm:px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-amber-300 to-orange-400 dark:from-amber-400 dark:to-orange-500 flex items-center justify-center font-bold text-sm text-white shadow-sm shrink-0">
-                            {(pass.companyName || "?").charAt(0).toUpperCase()}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-sm font-bold text-slate-800 dark:text-stone-100 truncate">
-                              {pass.companyName || "—"}
-                            </div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                              {pass.email || pass.vendorEmail || "—"}
-                            </div>
-                            <div className="sm:hidden mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
-                              <span className="text-blue-700 dark:text-blue-300 font-semibold">
-                                {passTypeLabel}
-                              </span>
-                              <span>{new Date(pass.createdAt).toLocaleDateString()}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 sm:px-6 py-4 hidden sm:table-cell">
-                        <span className="bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 px-3 py-1 rounded-full text-[11px] font-bold border border-blue-200 dark:border-blue-500/20">
-                          {passTypeLabel}
-                        </span>
-                      </td>
-                      <td className="px-4 sm:px-6 py-4 text-sm text-slate-500 dark:text-slate-400 hidden md:table-cell">
-                        {new Date(pass.createdAt).toLocaleDateString("en-IN", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </td>
-                      {activeTab === "processed" && (
-                        <td className="px-4 sm:px-6 py-4 text-sm font-semibold text-slate-600 dark:text-slate-300 hidden lg:table-cell">
-                          {pass.approvedBy || "—"}
-                        </td>
-                      )}
-                      <td className="px-4 sm:px-6 py-4 text-center">
-                        <span className={`px-3 py-1 rounded-full text-[11px] font-bold border ${statusClass}`}>
-                          {statusLabel}
-                        </span>
-                        {pass.revertedToFireSafetyFromCisf && pass.currentStage === "PENDING_FIRE_SAFETY_OFFICER" ? (
-                          <div className="text-[10px] text-amber-700 dark:text-amber-400 mt-1 font-bold flex items-center justify-center gap-1">
-                            <span>From: CISF Reversion</span>
-                          </div>
-                        ) : pass.currentStage === "PENDING_FIRE_SAFETY_OFFICER" && pass.deptApprovedBy && (
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-medium">
-                            Dept: {pass.deptApprovedBy}
-                          </div>
-                        )}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="bg-slate-50/50 dark:bg-slate-800/20 border-b border-slate-100 dark:border-slate-700/40 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    <th className="px-5 py-4">Ref No / ID</th>
+                    <th className="px-5 py-4">Company Details</th>
+                    <th className="px-5 py-4">Department</th>
+                    <th className="px-5 py-4">Original Expiry</th>
+                    <th className="px-5 py-4">Extended Till</th>
+                    <th className="px-5 py-4">Type</th>
+                    <th className="px-5 py-4 text-center">Status</th>
+                    <th className="px-5 py-4">Raised By</th>
+                    <th className="px-5 py-4 text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700/30 text-sm">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={9} className="py-16 text-center text-slate-500">
+                        <Loader2 className="h-10 w-10 mx-auto text-slate-300 mb-3 animate-spin" />
+                        <p className="text-sm font-medium">Loading extension requests...</p>
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                  ) : extensionRequests.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-16 text-center text-slate-500">
+                        <Clock className="h-10 w-10 mx-auto text-slate-300 mb-2 opacity-60" />
+                        <p className="font-semibold text-slate-700 dark:text-stone-200">No extension requests found</p>
+                        <p className="text-xs text-slate-400 mt-1">There are no material pass extension requests matching the filter.</p>
+                      </td>
+                    </tr>
+                  ) : (
+                    extensionRequests.map((ext) => {
+                      const isPending = (ext.approvalStatus || "").toLowerCase() === "pending";
+                      const isApproved = (ext.approvalStatus || "").toLowerCase() === "approved";
+                      const isRejected = (ext.approvalStatus || "").toLowerCase() === "rejected";
 
-        <div className="px-5 pb-4">
-          <PaginationBar
-            currentPage={paginationMeta.currentPage || currentPage}
-            totalPages={paginationMeta.totalPages || 1}
-            totalRecords={paginationMeta.totalRecords || 0}
-            pageSize={paginationMeta.pageSize || pageSize}
-            onPageChange={(page) => setCurrentPage(page)}
-            onPageSizeChange={(limit) => {
-              setPageSize(limit);
-              setCurrentPage(1);
-            }}
-            loading={loading}
-          />
-        </div>
+                      return (
+                        <tr key={ext.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="px-5 py-4 font-mono font-bold text-[#0a1e4d] dark:text-stone-200">
+                            {ext.referenceNo || `EXT-${ext.id}`}
+                            <div className="text-[10px] text-slate-400 font-sans font-normal">
+                              Req #{ext.id} ({ext.originType})
+                            </div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="font-bold text-slate-800 dark:text-stone-100">{ext.companyName || "—"}</div>
+                          </td>
+                          <td className="px-5 py-4 text-slate-600 dark:text-slate-300 font-medium">
+                            {ext.departmentName || "—"}
+                          </td>
+                          <td className="px-5 py-4 text-slate-600 dark:text-slate-300">
+                            {ext.originalExpiryDate
+                              ? new Date(ext.originalExpiryDate).toLocaleDateString("en-IN", {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "numeric",
+                                })
+                              : "—"}
+                          </td>
+                          <td className="px-5 py-4 font-bold text-emerald-700 dark:text-emerald-400">
+                            {ext.toDate
+                              ? new Date(ext.toDate).toLocaleDateString("en-IN", {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "numeric",
+                                })
+                              : "—"}
+                          </td>
+                          <td className="px-5 py-4">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                                String(ext.type).toLowerCase().includes("exit")
+                                  ? "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20"
+                                  : "bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/20"
+                              }`}
+                            >
+                              {String(ext.type).toLowerCase().includes("exit") ? "Exit Only" : "Regular"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-center">
+                            <span
+                              className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                                isApproved
+                                  ? "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20"
+                                  : isRejected
+                                  ? "bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/20"
+                                  : "bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20"
+                              }`}
+                            >
+                              {ext.approvalStatus?.toUpperCase() || "PENDING"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                              {ext.raisedBy || "Dept User"}
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              {ext.raisedAt
+                                ? new Date(ext.raisedAt).toLocaleDateString("en-IN", {
+                                    day: "2-digit",
+                                    month: "short",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })
+                                : ""}
+                            </div>
+                            {ext.reason && (
+                              <div className="text-[11px] text-slate-500 italic mt-0.5 line-clamp-1" title={ext.reason}>
+                                &quot;{ext.reason}&quot;
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-5 py-4 text-center">
+                            {isCisfApprover && isPending ? (
+                              <button
+                                type="button"
+                                onClick={() => openReviewExtensionModal(ext)}
+                                className="px-3.5 py-1.5 rounded-xl font-bold bg-[#0a1e4d] hover:bg-[#0a1e4d]/90 text-white text-xs shadow-sm transition-all cursor-pointer"
+                              >
+                                Review
+                              </button>
+                            ) : (
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
+                                {isApproved && (
+                                  <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                                    Approved by {ext.reviewedBy || "CISF"}
+                                  </span>
+                                )}
+                                {isRejected && (
+                                  <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                                    Rejected by {ext.reviewedBy || "CISF"}
+                                  </span>
+                                )}
+                                {isPending && <span className="text-amber-700 dark:text-amber-400 font-semibold">Awaiting CISF</span>}
+                                {isRejected && ext.remarks && (
+                                  <div className="text-[10px] text-rose-600 dark:text-rose-400 italic line-clamp-1 mt-0.5" title={ext.remarks}>
+                                    Rejection Reason: {ext.remarks}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-700/40">
+              <PaginationBar
+                currentPage={extensionPagination.currentPage || currentPage}
+                totalPages={extensionPagination.totalPages || 1}
+                totalRecords={extensionPagination.totalRecords || 0}
+                pageSize={pageSize}
+                onPageChange={(page) => setCurrentPage(page)}
+                onPageSizeChange={(limit) => {
+                  setPageSize(limit);
+                  setCurrentPage(1);
+                }}
+                loading={loading}
+              />
+            </div>
+          </div>
+        ) : (
+          <div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="bg-slate-50/50 dark:bg-slate-800/20 border-b border-slate-100 dark:border-slate-700/40">
+                    {(activeTab === "processed"
+                      ? ["Ref No", "Company Details", "Pass Types", "Applied On", "Approved By", "Status", "Actions"]
+                      : ["Ref No", "Company Details", "Pass Types", "Applied On", "Status"]
+                    ).map((h) => {
+                      const vis =
+                        h === "Pass Types"
+                          ? "hidden sm:table-cell"
+                          : h === "Applied On"
+                          ? "hidden md:table-cell"
+                          : h === "Approved By"
+                          ? "hidden lg:table-cell"
+                          : "";
+                      return (
+                        <th
+                          key={h}
+                          className={`px-4 sm:px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider ${
+                            h === "Status" || h === "Actions" ? "text-center" : ""
+                          } ${vis}`}
+                        >
+                          {h}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50 dark:divide-slate-700/30">
+                  {loading ? (
+                    <tr>
+                      <td
+                        colSpan={activeTab === "processed" ? 7 : 5}
+                        className="py-16 text-center text-slate-500"
+                      >
+                        <Loader2 className="h-10 w-10 mx-auto text-slate-300 mb-3 animate-spin" />
+                        <p className="text-sm font-medium">Loading requests...</p>
+                      </td>
+                    </tr>
+                  ) : filteredData.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={activeTab === "processed" ? 7 : 5}
+                        className="py-16 text-center text-slate-500"
+                      >
+                        <Search className="h-10 w-10 mx-auto text-slate-200 mb-3" />
+                        <p className="text-sm font-medium">No records found for the current filter/search.</p>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredData.map((pass) => {
+                      const statusClass = getOverallStatusBadgeClass(
+                        pass.status,
+                        pass.isResubmitted,
+                        pass.currentStage,
+                        pass.revertedToFireSafetyFromCisf
+                      );
+                      const statusLabel = getOverallStatusLabel(
+                        pass.status,
+                        pass.isResubmitted,
+                        pass.currentStage,
+                        isSafetyApprover,
+                        pass.revertedToFireSafetyFromCisf
+                      );
+                      const passTypeLabel = pass.surplusPass
+                        ? "Surplus"
+                        : pass.debrisPass
+                        ? "Debris"
+                        : pass.auctionPass
+                        ? "Auction"
+                        : pass.originType === "VENDOR"
+                        ? "Vendor"
+                        : pass.returnablePass || pass.nonReturnablePass
+                        ? "Regular"
+                        : "-";
+
+                      return (
+                        <tr
+                          key={pass?.originType === "VENDOR" ? `vpr-${pass.id}` : pass.id}
+                          onClick={() => openReviewModal(pass, activeTab === "processed")}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors cursor-pointer group"
+                        >
+                          <td className="px-4 sm:px-6 py-4 text-sm font-bold text-[#0a1e4d] dark:text-stone-200 font-mono">
+                            {pass.referenceNo || `REQ-${pass.id}`}
+                          </td>
+                          <td className="px-4 sm:px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-amber-300 to-orange-400 dark:from-amber-400 dark:to-orange-500 flex items-center justify-center font-bold text-sm text-white shadow-sm shrink-0">
+                                {(pass.companyName || "?").charAt(0).toUpperCase()}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-slate-800 dark:text-stone-100 truncate">
+                                  {pass.companyName || "—"}
+                                </div>
+                                <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                  {pass.email || pass.vendorEmail || "—"}
+                                </div>
+                                <div className="sm:hidden mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                  <span className="text-blue-700 dark:text-blue-300 font-semibold">
+                                    {passTypeLabel}
+                                  </span>
+                                  <span>{new Date(pass.createdAt).toLocaleDateString()}</span>
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 sm:px-6 py-4 hidden sm:table-cell">
+                            <span className="bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 px-3 py-1 rounded-full text-[11px] font-bold border border-blue-200 dark:border-blue-500/20">
+                              {passTypeLabel}
+                            </span>
+                          </td>
+                          <td className="px-4 sm:px-6 py-4 text-sm text-slate-500 dark:text-slate-400 hidden md:table-cell">
+                            {new Date(pass.createdAt).toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </td>
+                          {activeTab === "processed" && (
+                            <td className="px-4 sm:px-6 py-4 text-sm font-semibold text-slate-600 dark:text-slate-300 hidden lg:table-cell">
+                              {pass.approvedBy || "—"}
+                            </td>
+                          )}
+                          <td className="px-4 sm:px-6 py-4 text-center">
+                            <span className={`px-3 py-1 rounded-full text-[11px] font-bold border ${statusClass}`}>
+                              {statusLabel}
+                            </span>
+                            {pass.revertedToFireSafetyFromCisf && pass.currentStage === "PENDING_FIRE_SAFETY_OFFICER" ? (
+                              <div className="text-[10px] text-amber-700 dark:text-amber-400 mt-1 font-bold flex items-center justify-center gap-1">
+                                <span>From: CISF Reversion</span>
+                              </div>
+                            ) : pass.currentStage === "PENDING_FIRE_SAFETY_OFFICER" && pass.deptApprovedBy ? (
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-medium">
+                                Dept: {pass.deptApprovedBy}
+                              </div>
+                            ) : null}
+                          </td>
+                          {activeTab === "processed" && (
+                            <td className="px-4 sm:px-6 py-4 text-center" onClick={(e) => e.stopPropagation()}>
+                              {(() => {
+                                const extElig = canRequestExtension(pass, currentUser, isCisfApprover);
+                                if (extElig.eligible) {
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        openExtensionModal(pass);
+                                      }}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition-all cursor-pointer"
+                                      title="Request Extension for this Pass"
+                                    >
+                                      <Clock className="w-3.5 h-3.5" />
+                                      Request Extension
+                                    </button>
+                                  );
+                                }
+                                if (extElig.isPending) {
+                                  return (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                      <Clock className="w-3 h-3" /> Extension Pending
+                                    </span>
+                                  );
+                                }
+                                if (pass.isExtended || pass.is_extended) {
+                                  return (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-300">
+                                      Extended
+                                    </span>
+                                  );
+                                }
+                                return <span className="text-slate-400 text-xs">—</span>;
+                              })()}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="px-5 pb-4">
+              <PaginationBar
+                currentPage={paginationMeta.currentPage || currentPage}
+                totalPages={paginationMeta.totalPages || 1}
+                totalRecords={paginationMeta.totalRecords || 0}
+                pageSize={paginationMeta.pageSize || pageSize}
+                onPageChange={(page) => setCurrentPage(page)}
+                onPageSizeChange={(limit) => {
+                  setPageSize(limit);
+                  setCurrentPage(1);
+                }}
+                loading={loading}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ============================================================== */}
@@ -2742,16 +3504,18 @@ export default function MaterialPassPage() {
                   {selectedRequest.referenceNo || `REQ-${selectedRequest.id}`}
                 </h2>
               </div>
-              <button
-                onClick={() => {
-                  setIsModalOpen(false);
-                  setActivePassKey(null);
-                  setCompanyDetails(null);
-                }}
-                className="text-white/70 hover:text-white p-2 shrink-0"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    setActivePassKey(null);
+                    setCompanyDetails(null);
+                  }}
+                  className="text-white/70 hover:text-white p-2 shrink-0 cursor-pointer rounded-lg hover:bg-white/10 transition-colors"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
 
             <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-50 space-y-6">
@@ -3092,18 +3856,55 @@ export default function MaterialPassPage() {
                       <span className="text-xs font-semibold text-slate-500">Valid Till</span>
                       <span className="text-sm font-semibold text-emerald-700 sm:text-right">
                         {(() => {
-                          const val = selectedRequest.validTo || selectedRequest.expiryDate || selectedRequest.validTillDate || selectedRequest.validTill;
-                          if (!val) return "-";
-                          if (typeof val === "string" && (val.includes("am") || val.includes("pm") || val.includes("AM") || val.includes("PM"))) {
-                            return val;
-                          }
-                          try {
-                            const d = new Date(val);
-                            if (!isNaN(d.getTime())) {
-                              return `${d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}, 11:59 PM`;
+                          const isExt = Boolean(selectedRequest.isExtended || selectedRequest.is_extended);
+                          const extTo = selectedRequest.extendedTo || selectedRequest.extended_to;
+                          const origExp = selectedRequest.originalExpiryDate || selectedRequest.expiryDate || selectedRequest.validTo;
+
+                          let targetDate = origExp;
+                          let isPassExtended = false;
+
+                          if (origExp) {
+                            const origD = new Date(origExp);
+                            origD.setHours(23, 59, 59, 999);
+                            if (origD.getTime() < Date.now()) {
+                              if (isExt && extTo) {
+                                targetDate = extTo;
+                                isPassExtended = true;
+                              }
+                            } else if (isExt && extTo) {
+                              targetDate = extTo;
+                              isPassExtended = true;
                             }
-                          } catch (_) {}
-                          return String(val);
+                          } else if (isExt && extTo) {
+                            targetDate = extTo;
+                            isPassExtended = true;
+                          }
+
+                          if (!targetDate) targetDate = selectedRequest.validTillDate || selectedRequest.validTill;
+                          if (!targetDate) return "-";
+
+                          let formatted = targetDate;
+                          if (typeof targetDate === "string" && (targetDate.includes("am") || targetDate.includes("pm") || targetDate.includes("AM") || targetDate.includes("PM"))) {
+                            formatted = targetDate;
+                          } else {
+                            try {
+                              const d = new Date(targetDate);
+                              if (!isNaN(d.getTime())) {
+                                formatted = `${d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}, 11:59 PM`;
+                              }
+                            } catch (_) {}
+                          }
+
+                          return (
+                            <span className="inline-flex items-center gap-1.5 justify-end flex-wrap">
+                              <span>{formatted}</span>
+                              {isPassExtended && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                  Extended
+                                </span>
+                              )}
+                            </span>
+                          );
                         })()}
                       </span>
                     </div>
@@ -3539,25 +4340,35 @@ export default function MaterialPassPage() {
 
               {/* Approval Flow Audit History */}
                   <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-                      <div className="flex items-center gap-2">
-                        <History className="h-4 w-4 text-orange-600" />
-                        <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                          Approval Flow Audit Trail
-                        </h4>
-                      </div>
-                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                        {(selectedRequest.workflowHistory || []).length} {(selectedRequest.workflowHistory || []).length === 1 ? "event" : "events"}
-                      </span>
-                    </div>
+                    {(() => {
+                      const approvalEvents = (selectedRequest.workflowHistory || []).filter(
+                        (h) =>
+                          h.stage !== "GATE_ENTRY" &&
+                          h.stage !== "GATE_EXIT" &&
+                          h.action !== "ENTRY_ALLOWED" &&
+                          h.action !== "EXIT_ALLOWED"
+                      );
+                      return (
+                        <>
+                          <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                            <div className="flex items-center gap-2">
+                              <History className="h-4 w-4 text-orange-600" />
+                              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                                Approval Flow Audit Trail
+                              </h4>
+                            </div>
+                            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                              {approvalEvents.length} {approvalEvents.length === 1 ? "event" : "events"}
+                            </span>
+                          </div>
 
-                    {(!selectedRequest.workflowHistory || selectedRequest.workflowHistory.length === 0) ? (
-                      <div className="text-center py-6 text-slate-400 text-xs italic bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                        No approval workflow events recorded yet.
-                      </div>
-                    ) : (
-                      <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                        {selectedRequest.workflowHistory.map((item, idx) => {
+                          {approvalEvents.length === 0 ? (
+                            <div className="text-center py-6 text-slate-400 text-xs italic bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                              No approval workflow events recorded yet.
+                            </div>
+                          ) : (
+                            <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                              {approvalEvents.map((item, idx) => {
                           const isApproved = item.action === "APPROVED";
                           const isRejected = item.action === "REJECTED";
                           const isReverted = item.action?.startsWith("REVERTED");
@@ -3662,7 +4473,11 @@ export default function MaterialPassPage() {
                         })}
                       </div>
                     )}
-                  </div>
+                  </>
+                );
+              })()}
+            </div>
+
               {/* View Mode Remarks Display */}
               {isViewMode && (selectedRequest?.rejectedReason || selectedRequest?.remarks || selectedRequest?.returnablePass?.rejectedReason || selectedRequest?.nonReturnablePass?.rejectedReason) ? (
                 <div className="bg-slate-100 p-4 rounded-xl border border-slate-200">
@@ -3675,6 +4490,69 @@ export default function MaterialPassPage() {
                   </p>
                 </div>
               ) : null}
+
+              {/* Extension History (if any extensions exist for this pass) */}
+              {selectedRequest?.extensionHistory && selectedRequest.extensionHistory.length > 0 && (
+                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-amber-600" />
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                        Extension History ({selectedRequest.extensionHistory.length})
+                      </h4>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    {selectedRequest.extensionHistory.map((ext, idx) => {
+                      const st = (ext.approvalStatus || "pending").toLowerCase();
+                      const isAppr = st === "approved";
+                      const isRej = st === "rejected";
+                      return (
+                        <div
+                          key={ext.id || idx}
+                          className="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-bold text-slate-800">
+                                To: {ext.toDate ? new Date(ext.toDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "-"}
+                              </span>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                                {ext.type === "exit only" ? "Exit Only" : "Regular"}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                  isAppr
+                                    ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                                    : isRej
+                                    ? "bg-red-100 text-red-800 border border-red-200"
+                                    : "bg-amber-100 text-amber-800 border border-amber-200"
+                                }`}
+                              >
+                                {ext.approvalStatus}
+                              </span>
+                            </div>
+                            {ext.reason && (
+                              <p className="text-slate-600 italic">
+                                Reason: {ext.reason}
+                              </p>
+                            )}
+                            {ext.remarks && (
+                              <p className="text-slate-600">
+                                Remarks: <span className="font-medium text-slate-800">{ext.remarks}</span>
+                              </p>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 sm:text-right shrink-0">
+                            {ext.raisedBy && <div>Raised by: {ext.raisedBy}</div>}
+                            {ext.reviewedBy && <div>Reviewed by: {ext.reviewedBy}</div>}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col sm:flex-row justify-between items-center gap-3 p-5 border-t border-slate-200 bg-white rounded-b-2xl">
@@ -3739,13 +4617,53 @@ export default function MaterialPassPage() {
                   </button>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-6 py-2.5 rounded-xl font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors text-sm"
-                >
-                  Close
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {(() => {
+                    const extElig = canRequestExtension(selectedRequest, currentUser, isCisfApprover);
+                    if (extElig.eligible) {
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => openExtensionModal(selectedRequest)}
+                          className="px-4 py-2.5 rounded-xl font-bold bg-amber-500 hover:bg-amber-600 text-white transition-colors text-sm flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                          title="Request Extension for this Material Pass"
+                        >
+                          <Clock className="h-4 w-4" />
+                          Request Extension
+                        </button>
+                      );
+                    }
+                    if (extElig.isPending) {
+                      return (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                          <Clock className="h-3.5 w-3.5 animate-pulse text-amber-600" />
+                          Extension Pending Approval
+                        </span>
+                      );
+                    }
+                    return null;
+                  })()}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHistoryPassRequest(selectedRequest);
+                      setIsHistoryModalOpen(true);
+                    }}
+                    className="px-5 py-2.5 rounded-xl font-bold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition-colors text-sm flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                    title="View Material Movement History"
+                  >
+                    <History className="h-4 w-4 text-orange-600" />
+                    Movement history
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-6 py-2.5 rounded-xl font-bold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors text-sm"
+                  >
+                    Close
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -3990,6 +4908,13 @@ export default function MaterialPassPage() {
           canEditHazardous={!isViewMode && !activePassViewOnly && !isCisfApprover && !isTrafficApprover}
           isConcernedDeptApprover={isConcernedDeptApprover}
           showExcludedItems={showExcludedItems}
+          isRequestApproved={Boolean(
+            selectedRequest?.currentStage === "COMPLETED" ||
+            selectedRequest?.status === "Completed" ||
+            selectedRequest?.status === "COMPLETED" ||
+            selectedRequest?.status === "Approved" ||
+            selectedRequest?.status === "APPROVED"
+          )}
           onClose={closePassDetail}
           onMarkVerified={handleMarkVerified}
           onItemQtyChange={handleItemQtyChange}
@@ -4062,6 +4987,373 @@ export default function MaterialPassPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* REQUEST EXTENSION MODAL */}
+      {/* ============================================================== */}
+      {isExtensionModalOpen && extensionTargetPass && (
+        <div className="fixed inset-0 z-[260] flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col">
+            {/* Header */}
+            <div className="px-6 py-4 bg-amber-50 border-b border-amber-200/80 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="flex items-center justify-center h-8 w-8 rounded-lg bg-amber-500 text-white shadow-sm">
+                  <Clock className="h-4 w-4" />
+                </span>
+                <div>
+                  <h3 className="text-base font-extrabold text-amber-950">
+                    Request Pass Extension
+                  </h3>
+                  <p className="text-xs text-amber-700">
+                    {extensionTargetPass.referenceNo || `Pass #${extensionTargetPass.id}`}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsExtensionModalOpen(false);
+                  setExtensionTargetPass(null);
+                }}
+                className="p-1 rounded-lg text-amber-800 hover:bg-amber-100 transition-colors"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <form onSubmit={handleExtensionSubmit} className="p-6 space-y-4">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 space-y-1.5">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 font-semibold">Current Valid Till:</span>
+                  <span className="font-bold text-slate-900">
+                    {(() => {
+                      const eff = (extensionTargetPass.isExtended && extensionTargetPass.extendedTo)
+                        ? extensionTargetPass.extendedTo
+                        : (extensionTargetPass.expiryDate || extensionTargetPass.validTo);
+                      if (!eff) return "-";
+                      try {
+                        return new Date(eff).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+                      } catch (_) {
+                        return String(eff);
+                      }
+                    })()}
+                  </span>
+                </div>
+                <div className="text-[11px] text-amber-800 flex items-center gap-1 mt-1">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  Extensions can be requested from 7 days prior to expiry up to 1 month post-expiry.
+                </div>
+              </div>
+
+              {/* Extension Type Selection */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                  Extension Type <span className="text-red-500">*</span>
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label
+                    className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-all ${
+                      extensionType === "regular"
+                        ? "bg-amber-50/70 border-amber-400 text-amber-950 shadow-xs"
+                        : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="extensionType"
+                      value="regular"
+                      checked={extensionType === "regular"}
+                      onChange={() => setExtensionType("regular")}
+                      className="mt-0.5 text-amber-600 focus:ring-amber-500"
+                    />
+                    <div>
+                      <div className="text-xs font-bold">Regular</div>
+                      <div className="text-[11px] text-slate-500">Entry & Exit allowed</div>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-all ${
+                      extensionType === "exit only"
+                        ? "bg-amber-50/70 border-amber-400 text-amber-950 shadow-xs"
+                        : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="extensionType"
+                      value="exit only"
+                      checked={extensionType === "exit only"}
+                      onChange={() => setExtensionType("exit only")}
+                      className="mt-0.5 text-amber-600 focus:ring-amber-500"
+                    />
+                    <div>
+                      <div className="text-xs font-bold">Exit Only</div>
+                      <div className="text-[11px] text-slate-500">Only exit after original expiry</div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              {/* Extended To Date */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Extend Validity To <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="date"
+                  required
+                  min={getMinExtensionDate(extensionTargetPass)}
+                  value={extensionToDate}
+                  onChange={(e) => setExtensionToDate(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Must be later than the current validity date ({getMinExtensionDate(extensionTargetPass)} onwards).
+                </p>
+              </div>
+
+              {/* Reason (Optional) */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Reason for Extension <span className="text-slate-400 font-normal">(optional)</span>
+                </label>
+                <textarea
+                  rows={3}
+                  value={extensionReason}
+                  onChange={(e) => setExtensionReason(e.target.value)}
+                  placeholder="Provide justification for extending this material pass..."
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 resize-none"
+                />
+              </div>
+
+              {/* Actions */}
+              <div className="pt-2 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsExtensionModalOpen(false);
+                    setExtensionTargetPass(null);
+                  }}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingExtension || !extensionToDate}
+                  className={`px-5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${
+                    submittingExtension || !extensionToDate
+                      ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                      : "bg-amber-500 hover:bg-amber-600 text-white cursor-pointer active:scale-95"
+                  }`}
+                >
+                  {submittingExtension ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" /> Submitting...
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="h-4 w-4" /> Submit Request
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* CISF REVIEW EXTENSION MODAL */}
+      {/* ============================================================== */}
+      {isReviewExtensionModalOpen && reviewingExtension && (
+        <div className="fixed inset-0 z-[260] flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col">
+            {/* Header */}
+            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-500 text-white shadow-sm">
+                  <ShieldCheck className="h-4 w-4" />
+                </span>
+                <div>
+                  <h3 className="text-base font-extrabold text-white">
+                    Review Extension Request
+                  </h3>
+                  <p className="text-xs text-slate-300">
+                    {reviewingExtension.referenceNo || `Pass #${reviewingExtension.passId}`}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsReviewExtensionModalOpen(false);
+                  setReviewingExtension(null);
+                }}
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <form onSubmit={handleReviewExtensionSubmit} className="p-6 space-y-4">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-700 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="text-slate-400 block font-semibold text-[11px]">Pass Reference:</span>
+                    <span className="font-bold text-[#0a1e4d]">{reviewingExtension.referenceNo || "-"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block font-semibold text-[11px]">Department / Raised By:</span>
+                    <span className="font-semibold text-slate-800">
+                      {reviewingExtension.departmentName || reviewingExtension.raisedBy || "-"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block font-semibold text-[11px]">Current Expiry:</span>
+                    <span className="font-semibold text-slate-800">
+                      {reviewingExtension.currentExtendedTo || reviewingExtension.originalExpiryDate || reviewingExtension.currentExpiryDate
+                        ? new Date(
+                            reviewingExtension.currentExtendedTo || reviewingExtension.originalExpiryDate || reviewingExtension.currentExpiryDate
+                          ).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
+                        : "-"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block font-semibold text-[11px]">Requested To Date:</span>
+                    <span className="font-bold text-amber-700">
+                      {reviewingExtension.toDate
+                        ? new Date(reviewingExtension.toDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
+                        : "-"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
+                  <span className="text-slate-500 font-semibold text-[11px]">Requested Extension Type:</span>
+                  <span className="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-amber-100 text-amber-800 border border-amber-200">
+                    {reviewingExtension.type === "exit only" ? "Exit Only" : "Regular"}
+                  </span>
+                </div>
+
+                {reviewingExtension.reason && (
+                  <div className="pt-2 border-t border-slate-200">
+                    <span className="text-slate-400 block font-semibold text-[11px]">Department Reason:</span>
+                    <p className="text-xs text-slate-700 italic mt-0.5">{reviewingExtension.reason}</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Decision */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                  Review Decision <span className="text-red-500">*</span>
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReviewDecision("approved");
+                      setReviewRemarks("");
+                    }}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                      reviewDecision === "approved"
+                        ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    <CheckCircle2 className="h-4 w-4" /> Approve Extension
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReviewDecision("rejected")}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                      reviewDecision === "rejected"
+                        ? "bg-red-600 text-white border-red-600 shadow-sm"
+                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    <XCircle className="h-4 w-4" /> Reject Extension
+                  </button>
+                </div>
+              </div>
+
+              {/* Remarks / Reason - Only needed if CISF rejects the extension request */}
+              {reviewDecision === "rejected" && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Rejection Reason / Remarks <span className="text-red-500">*</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={reviewRemarks}
+                    onChange={(e) => setReviewRemarks(e.target.value)}
+                    placeholder="Mandatory: Enter rejection reason..."
+                    required
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 resize-none"
+                  />
+                </div>
+              )}
+
+              {/* Actions */}
+              <div className="pt-2 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsReviewExtensionModalOpen(false);
+                    setReviewingExtension(null);
+                  }}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingReview || (reviewDecision === "rejected" && !reviewRemarks.trim())}
+                  className={`px-5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${
+                    submittingReview || (reviewDecision === "rejected" && !reviewRemarks.trim())
+                      ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                      : reviewDecision === "approved"
+                      ? "bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95"
+                      : "bg-red-600 hover:bg-red-700 text-white cursor-pointer active:scale-95"
+                  }`}
+                >
+                  {submittingReview ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" /> Submitting...
+                    </>
+                  ) : reviewDecision === "approved" ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4" /> Confirm Approval
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="h-4 w-4" /> Confirm Rejection
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Movement Audit Log Modal */}
+      {historyPassRequest && (
+        <MaterialMovementHistoryModal
+          isOpen={isHistoryModalOpen}
+          onClose={() => {
+            setIsHistoryModalOpen(false);
+            setHistoryPassRequest(null);
+          }}
+          passRequestId={historyPassRequest.id || historyPassRequest.passId}
+          originType={historyPassRequest.originType || workflowTab || "REGULAR"}
+          referenceNo={historyPassRequest.referenceNo || `REQ-${historyPassRequest.id}`}
+        />
       )}
     </div>
   );

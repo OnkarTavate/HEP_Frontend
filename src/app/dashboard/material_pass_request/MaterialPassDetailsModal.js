@@ -26,7 +26,11 @@ import {
   MessageSquareWarning,
   Flame,
   ShieldCheck,
+  History,
+  LogIn,
+  LogOut,
 } from "lucide-react";
+import MaterialMovementHistoryModal from "@/components/material-pass/MaterialMovementHistoryModal";
 
 const AGENT_API = process.env.NEXT_PUBLIC_AGENT_API || "http://localhost:5001/api";
 // Resolve the QR service base the same way PassRequestPage.js does.
@@ -103,10 +107,13 @@ const STATUS_STYLES = {
 const DEPARTMENT_DISPLAY_NAMES = {
   "Traffic": "Traffic",
   "Marine": "Marine",
-  "Engineering Civil": "Civil",
-  "Engineering Mechanical": "Mechanical",
+  "Civil Engineering": "Civil Engineering",
+  "Engineering Civil": "Civil Engineering",
+  "Mechanical Engineering": "Mechanical Engineering",
+  "Engineering Mechanical": "Mechanical Engineering",
   "Finance": "Finance",
   "General Administration": "General Administration",
+  "Medical": "Medical",
 };
 
 const getStatusStyle = (status) =>
@@ -244,6 +251,8 @@ function MaterialPassSummaryRow({ meta, passData, onOpen, onPrintQR, isPrinting,
 function MaterialPassDetailViewModal({ meta, passData, onClose, onPrintQR, isPrinting, onViewDoc, isRequestCompleted }) {
   const [expandedDesc, setExpandedDesc] = useState({});
   const [expandedRemarks, setExpandedRemarks] = useState({});
+  const [movementFilter, setMovementFilter] = useState("ENTRY");
+  const [activeDetailTab, setActiveDetailTab] = useState("application"); // "application" | "status"
 
   if (!meta || !passData) return null;
 
@@ -253,13 +262,16 @@ function MaterialPassDetailViewModal({ meta, passData, onClose, onPrintQR, isPri
     setExpandedRemarks((prev) => ({ ...prev, [i]: !prev[i] }));
 
   const Icon = meta.icon;
+  const isReturnablePass = meta.key === "RETURNABLE";
+  const effectiveFilter = isReturnablePass ? movementFilter : "ENTRY";
+
   const materials = (passData.materials || [])
     .slice()
     .sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
   const rawStatus = (passData.status || "SUBMITTED").toUpperCase();
   const isReverted = rawStatus === "REVERTED";
   const isRejected = rawStatus === "REJECTED";
-  const isApproved = isRequestCompleted && rawStatus === "APPROVED";
+  const isApproved = Boolean(isRequestCompleted && (rawStatus === "APPROVED" || rawStatus === "COMPLETED"));
 
   const status = isReverted
     ? "REVERTED"
@@ -284,7 +296,7 @@ function MaterialPassDetailViewModal({ meta, passData, onClose, onPrintQR, isPri
 
   return (
     <div className="fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in zoom-in-95 duration-200">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl flex flex-col max-h-[88vh] overflow-hidden border border-slate-200">
+      <div className={`bg-white rounded-2xl shadow-2xl w-full ${isApproved ? "max-w-6xl" : "max-w-5xl"} flex flex-col max-h-[88vh] overflow-hidden border border-slate-200`}>
         {/* Header */}
         <div className="flex justify-between items-center gap-2 px-4 sm:px-6 py-4 bg-[#0a1e4d] text-white shrink-0">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -298,13 +310,42 @@ function MaterialPassDetailViewModal({ meta, passData, onClose, onPrintQR, isPri
           </button>
         </div>
 
-        {/* Sub-header: item count + status + optional document link */}
-        <div className="px-5 py-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between shrink-0">
+        {/* Sub-header: item count + tabs (if approved) + status + optional document link + Movement Filter */}
+        <div className="px-5 py-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between shrink-0 flex-wrap gap-2">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h4 className="text-xs font-black text-[#0a1e4d] uppercase tracking-widest flex items-center gap-2">
               <Icon className="h-4 w-4" />
               {materials.length} item{materials.length === 1 ? "" : "s"}
             </h4>
+
+            {/* TWO TABS: Application details & Item status (ONLY if fully approved) */}
+            {isApproved && (
+              <div className="inline-flex items-center bg-slate-200/80 p-0.5 rounded-xl border border-slate-300 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => setActiveDetailTab("application")}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    activeDetailTab === "application"
+                      ? "bg-white text-[#0a1e4d] shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Application details
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveDetailTab("status")}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    activeDetailTab === "status"
+                      ? "bg-white text-[#0a1e4d] shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Item status
+                </button>
+              </div>
+            )}
+
             {excludedCount > 0 && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-300">
                 <XCircle className="h-3.5 w-3.5 text-rose-500" />
@@ -312,11 +353,52 @@ function MaterialPassDetailViewModal({ meta, passData, onClose, onPrintQR, isPri
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3 flex-wrap">
+            {/* Movement Filter when pass is approved and on Item status tab */}
+            {isApproved && activeDetailTab === "status" && (
+              <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-200 shadow-2xs">
+                <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider mr-1">
+                  Movement:
+                </span>
+                {isReturnablePass ? (
+                  <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setMovementFilter("ENTRY")}
+                      className={`flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                        effectiveFilter === "ENTRY"
+                          ? "bg-emerald-600 text-white shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      <LogIn className="h-3 w-3" />
+                      Entry
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMovementFilter("EXIT")}
+                      className={`flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                        effectiveFilter === "EXIT"
+                          ? "bg-blue-600 text-white shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      <LogOut className="h-3 w-3" />
+                      Exit
+                    </button>
+                  </div>
+                ) : (
+                  <span className="inline-flex items-center gap-1 bg-emerald-50 px-2.5 py-0.5 rounded-md text-xs font-bold text-emerald-700 border border-emerald-200">
+                    <LogIn className="h-3 w-3" />
+                    Entry
+                  </span>
+                )}
+              </div>
+            )}
             {passData.documentUrl && (
               <button
                 onClick={() => onViewDoc(passData.documentUrl)}
-                className="flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:text-blue-800 bg-white px-2 py-1 rounded shadow-sm border border-slate-200"
+                className="flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:text-blue-800 bg-white px-2 py-1 rounded shadow-sm border border-slate-200 cursor-pointer"
               >
                 <Eye className="h-3 w-3" /> View Document
               </button>
@@ -331,22 +413,38 @@ function MaterialPassDetailViewModal({ meta, passData, onClose, onPrintQR, isPri
         {/* Scrollable body: table + remarks */}
         <div className="overflow-y-auto flex-1">
           <div className={`overflow-x-auto ${isScrollable ? "max-h-72 overflow-y-auto" : ""}`}>
-            <table className="w-full table-fixed text-left text-sm min-w-[850px]">
+            <table className={`w-full table-fixed text-left text-sm ${isApproved && activeDetailTab === "status" ? "min-w-[800px]" : "min-w-[850px]"}`}>
               <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
-                <tr>
-                  <th className="w-14 p-3 font-semibold text-slate-600 uppercase text-xs">S.No.</th>
-                  <th className="w-[20%] p-3 font-semibold text-slate-600 uppercase text-xs">Item Name</th>
-                  <th className="w-36 p-3 font-semibold text-slate-600 uppercase text-xs text-center">Hazardous Status</th>
-                  <th className="w-20 p-3 font-semibold text-slate-600 uppercase text-xs">Quantity</th>
-                  <th className="w-24 p-3 font-semibold text-slate-600 uppercase text-xs">Unit</th>
-                  <th className="w-[24%] p-3 font-semibold text-slate-600 uppercase text-xs">Description</th>
-                  <th className="w-[18%] p-3 font-semibold text-slate-600 uppercase text-xs">Approved Qty</th>
-                </tr>
+                {isApproved && activeDetailTab === "status" ? (
+                  <tr>
+                    <th className="w-12 p-3 font-semibold text-slate-600 uppercase text-xs">S.No.</th>
+                    <th className="w-[35%] p-3 font-semibold text-slate-600 uppercase text-xs">Material Item</th>
+                    <th className="w-28 p-3 font-bold text-slate-800 uppercase text-xs text-center bg-blue-50/70 border-l border-slate-200">
+                      Total Entered Qty
+                    </th>
+                    <th className="w-28 p-3 font-bold text-slate-800 uppercase text-xs text-center bg-blue-50/70">
+                      Inside Port Qty
+                    </th>
+                    <th className="w-32 p-3 font-bold text-slate-800 uppercase text-xs text-center bg-blue-50/70">
+                      {effectiveFilter === "EXIT" ? "Exited Qty" : "Remaining Qty"}
+                    </th>
+                  </tr>
+                ) : (
+                  <tr>
+                    <th className="w-12 p-3 font-semibold text-slate-600 uppercase text-xs">S.No.</th>
+                    <th className="w-[20%] p-3 font-semibold text-slate-600 uppercase text-xs">Material Item</th>
+                    <th className="w-36 p-3 font-semibold text-slate-600 uppercase text-xs text-center">Hazardous Status</th>
+                    <th className="w-20 p-3 font-semibold text-slate-600 uppercase text-xs text-center">Quantity</th>
+                    <th className="w-20 p-3 font-semibold text-slate-600 uppercase text-xs text-center">Unit</th>
+                    <th className="w-[24%] p-3 font-semibold text-slate-600 uppercase text-xs">Description</th>
+                    <th className="w-[18%] p-3 font-semibold text-slate-600 uppercase text-xs text-center">Approved Qty</th>
+                  </tr>
+                )}
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {materials.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-4 text-center text-sm text-slate-400 italic">
+                    <td colSpan={isApproved && activeDetailTab === "status" ? 5 : 7} className="p-4 text-center text-sm text-slate-400 italic">
                       No materials listed.
                     </td>
                   </tr>
@@ -390,6 +488,102 @@ function MaterialPassDetailViewModal({ meta, passData, onClose, onPrintQR, isPri
                     const isRemarkLong = remarkText.length > REMARK_TRUNCATE_LEN;
                     const isRemarkExpanded = !!expandedRemarks[index];
 
+                    // Movement tracking calculations
+                    const totalEnteredVal = Number(item.totalEnteredQty || 0);
+                    const insidePortVal = Number(item.insidePortQty || 0);
+
+                    const rawUnitStr = String(item.unit || item.unitName || "").trim().toUpperCase();
+                    const isUnitNA = !item.unitId && (!rawUnitStr || rawUnitStr === "NA" || rawUnitStr === "N/A" || rawUnitStr === "-" || rawUnitStr === "NONE");
+                    const rawReqVal = item.requestedQty ?? item.quantity;
+                    const isReqNA = rawReqVal == null || rawReqVal === "" || rawReqVal === "NA" || rawReqVal === "N/A" || rawReqVal === "-";
+                    const rawAppVal = item.approvedQty;
+                    const isAppNA = rawAppVal == null || rawAppVal === "" || rawAppVal === "NA" || rawAppVal === "N/A" || rawAppVal === "-";
+
+                    const isNonRetUnspecified =
+                      !isReturnablePass &&
+                      (item.quantityMode === "UNSPECIFIED" || (isUnitNA && isReqNA && isAppNA));
+
+                    let displayEntered = "";
+                    let displayInside = "";
+                    let displayThird = "";
+
+                    if (isNonRetUnspecified) {
+                      displayEntered = "NA";
+                      displayInside = "NA";
+                      displayThird = "NA";
+                    } else {
+                      displayEntered = totalEnteredVal;
+                      displayInside = insidePortVal;
+
+                      if (effectiveFilter === "EXIT") {
+                        displayThird = Math.max(0, totalEnteredVal - insidePortVal);
+                      } else {
+                        if (hasApprovedQty && Number(item.approvedQty) > 0) {
+                          displayThird = Math.max(0, Number(item.approvedQty) - totalEnteredVal);
+                        } else if (hasReqQty) {
+                          displayThird = Math.max(0, Number(item.quantity) - totalEnteredVal);
+                        } else {
+                          displayThird = "NA";
+                        }
+                      }
+                    }
+
+                    if (isApproved && activeDetailTab === "status") {
+                      return (
+                        <tr key={index} className="bg-white hover:bg-slate-50/70 transition-colors">
+                          <td className="p-3 align-top text-slate-800 font-mono font-bold text-xs">
+                            {index + 1}
+                          </td>
+                          <td className="p-3 align-top font-bold text-[#0a1e4d]">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span>{item.name}</span>
+                              {isItemHazardous ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-300">
+                                  <Flame className="h-2.5 w-2.5 text-red-600" />
+                                  Hazardous
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  <ShieldCheck className="h-2.5 w-2.5 text-emerald-600" />
+                                  Non-Hazardous
+                                </span>
+                              )}
+                            </div>
+                            {item.description && (
+                              <p className="text-xs text-slate-500 font-normal mt-0.5 truncate max-w-md">
+                                {item.description}
+                              </p>
+                            )}
+                          </td>
+                          <td className="p-3 align-top text-center font-mono font-bold text-xs bg-blue-50/15 border-l border-slate-100 text-slate-900">
+                            {displayEntered === "NA" ? (
+                              <span className="text-slate-400 font-mono font-semibold">NA</span>
+                            ) : (
+                              displayEntered
+                            )}
+                          </td>
+                          <td className="p-3 align-top text-center font-mono font-bold text-xs bg-blue-50/15 text-blue-900">
+                            {displayInside === "NA" ? (
+                              <span className="text-slate-400 font-mono font-semibold">NA</span>
+                            ) : (
+                              displayInside
+                            )}
+                          </td>
+                          <td className="p-3 align-top text-center font-mono font-bold text-xs bg-blue-50/15">
+                            {displayThird === "NA" ? (
+                              <span className="text-slate-400 font-mono font-semibold">NA</span>
+                            ) : effectiveFilter === "EXIT" ? (
+                              <span className="text-blue-900 font-mono font-bold">{displayThird}</span>
+                            ) : displayThird === 0 ? (
+                              <span className="text-emerald-700 font-mono font-bold">0</span>
+                            ) : (
+                              <span className="text-amber-800 font-mono font-bold">{displayThird}</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    }
+
                     return (
                       <tr key={index} className={isItemExcluded ? "bg-rose-50/40" : (isApproved && !isItemApproved ? "bg-red-50/40" : "")}>
                         <td className="p-3 align-top text-slate-800 font-mono font-bold text-xs">
@@ -419,10 +613,10 @@ function MaterialPassDetailViewModal({ meta, passData, onClose, onPrintQR, isPri
                             </span>
                           )}
                         </td>
-                        <td className="p-3 align-top text-slate-600 font-mono font-bold text-xs">
+                        <td className="p-3 align-top text-center text-slate-600 font-mono font-bold text-xs">
                           {hasReqQty ? item.quantity : "NA"}
                         </td>
-                        <td className="p-3 align-top text-slate-800 font-mono text-xs">
+                        <td className="p-3 align-top text-center text-slate-800 font-mono text-xs">
                           {item.unit || "NA"}
                         </td>
 
@@ -546,35 +740,13 @@ function MaterialPassDetailViewModal({ meta, passData, onClose, onPrintQR, isPri
         </div>
 
         {/* Footer */}
-        <div className="flex justify-between items-center gap-3 p-5 border-t border-slate-200 bg-white shrink-0">
+        <div className="flex justify-end items-center gap-3 p-5 border-t border-slate-200 bg-white shrink-0">
           <button
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl font-bold border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors text-sm"
+            className="px-5 py-2.5 rounded-xl font-bold border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors text-sm cursor-pointer"
           >
             Close
           </button>
-          {isApproved && !isRejected ? (
-            <button
-              onClick={onPrintQR}
-              disabled={isPrinting}
-              className="px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 bg-orange-600 text-white hover:bg-orange-700 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-            >
-              {isPrinting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <QrCode className="h-4 w-4" />
-              )}
-              Print Material Pass (QR)
-            </button>
-          ) : isRejected ? (
-            <span className="text-xs font-semibold text-rose-500 italic self-center">
-              Pass rejected — QR not available
-            </span>
-          ) : (
-            <span className="text-xs font-semibold text-slate-400 italic self-center">
-              QR available after CISF Assistant Commandant approval
-            </span>
-          )}
         </div>
       </div>
     </div>
@@ -591,6 +763,7 @@ export default function MaterialPassDetailsModal({
   const [activePassKey, setActivePassKey] = useState(null);
   // Tracks which pass key is currently generating/printing a QR (or null).
   const [printingKey, setPrintingKey] = useState(null);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
   // --- Document viewer state ---
   const [viewingDocUrl, setViewingDocUrl] = useState(null);
@@ -948,18 +1121,55 @@ export default function MaterialPassDetailsModal({
                     <span className="text-xs font-semibold text-slate-500">Valid Till</span>
                     <span className="text-sm font-semibold text-emerald-700 sm:text-right">
                       {(() => {
-                        const val = pass.validTo || pass.expiryDate || pass.validTillDate || pass.validTill;
-                        if (!val) return "-";
-                        if (typeof val === "string" && (val.includes("am") || val.includes("pm") || val.includes("AM") || val.includes("PM"))) {
-                          return val;
-                        }
-                        try {
-                          const d = new Date(val);
-                          if (!isNaN(d.getTime())) {
-                            return `${d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}, 11:59 PM`;
+                        const isExt = Boolean(pass.isExtended || pass.is_extended);
+                        const extTo = pass.extendedTo || pass.extended_to;
+                        const origExp = pass.originalExpiryDate || pass.expiryDate || pass.validTo;
+
+                        let targetDate = origExp;
+                        let isPassExtended = false;
+
+                        if (origExp) {
+                          const origD = new Date(origExp);
+                          origD.setHours(23, 59, 59, 999);
+                          if (origD.getTime() < Date.now()) {
+                            if (isExt && extTo) {
+                              targetDate = extTo;
+                              isPassExtended = true;
+                            }
+                          } else if (isExt && extTo) {
+                            targetDate = extTo;
+                            isPassExtended = true;
                           }
-                        } catch (_) {}
-                        return String(val);
+                        } else if (isExt && extTo) {
+                          targetDate = extTo;
+                          isPassExtended = true;
+                        }
+
+                        if (!targetDate) targetDate = pass.validTillDate || pass.validTill;
+                        if (!targetDate) return "-";
+
+                        let formatted = targetDate;
+                        if (typeof targetDate === "string" && (targetDate.includes("am") || targetDate.includes("pm") || targetDate.includes("AM") || targetDate.includes("PM"))) {
+                          formatted = targetDate;
+                        } else {
+                          try {
+                            const d = new Date(targetDate);
+                            if (!isNaN(d.getTime())) {
+                              formatted = `${d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}, 11:59 PM`;
+                            }
+                          } catch (_) {}
+                        }
+
+                        return (
+                          <span className="inline-flex items-center gap-1.5 justify-end flex-wrap">
+                            <span>{formatted}</span>
+                            {isPassExtended && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                Extended
+                              </span>
+                            )}
+                          </span>
+                        );
                       })()}
                     </span>
                   </div>
@@ -1028,18 +1238,28 @@ export default function MaterialPassDetailsModal({
                     <Package className="h-4 w-4" /> Material Details
                   </h4>
                   {isRequestCompleted && !isOverallRejected && (
-                    <button
-                      onClick={handlePrintQR}
-                      disabled={printingKey === "unified"}
-                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-orange-600 text-white hover:bg-orange-700 shadow-sm"
-                    >
-                      {printingKey === "unified" ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <QrCode className="h-3.5 w-3.5" />
-                      )}
-                      Print Material Pass (QR)
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setIsHistoryOpen(true)}
+                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-2xs cursor-pointer"
+                        title="View Material Movement History"
+                      >
+                        <History className="h-3.5 w-3.5 text-orange-600" />
+                        Movement history
+                      </button>
+                      <button
+                        onClick={handlePrintQR}
+                        disabled={printingKey === "unified"}
+                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-orange-600 text-white hover:bg-orange-700 shadow-sm"
+                      >
+                        {printingKey === "unified" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <QrCode className="h-3.5 w-3.5" />
+                        )}
+                        Print Material Pass (QR)
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -1190,6 +1410,17 @@ export default function MaterialPassDetailsModal({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Material Movement Audit Log Modal */}
+      {pass && (
+        <MaterialMovementHistoryModal
+          isOpen={isHistoryOpen}
+          onClose={() => setIsHistoryOpen(false)}
+          passRequestId={pass.id || pass.passId}
+          originType={pass.originType || "REGULAR"}
+          referenceNo={pass.referenceNo || pass.passNo || `REQ-${pass.id || pass.passId}`}
+        />
       )}
     </>
   );

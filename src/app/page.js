@@ -571,6 +571,9 @@ const LoginPage = () => {
         } else if (role === CISF_APPROVAL_ROLE && deptId === CISF_DEPT_ID) {
           // CISF Assistant Commandant → same Pass Approvals page
           router.push("/admin/pass-approvals");
+        } else if (deptId === CISF_DEPT_ID && (role === "gate" || role === "cisf gate")) {
+          // CISF Gate User → Material In / Out page
+          router.push("/admin/material-in-out");
         } else if (role === "fire safety officer" && deptId === MARINE_DEPT_ID) {
           // Marine Fire Safety Officer → directly to passes pending tab
           router.push("/traffic_approval/passes?tab=pending");

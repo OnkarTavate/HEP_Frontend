@@ -63,12 +63,14 @@ import {
   Container as CargoIcon,
   Wallet,
   Link2,
+  ArrowLeftRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 const AUTH_API = process.env.NEXT_PUBLIC_AUTH_API;
 const ADMIN_API = process.env.NEXT_PUBLIC_ADMIN_API;
+const AGENT_API = process.env.NEXT_PUBLIC_AGENT_API || "http://localhost:5001/api";
 
 function UserProfilePanel({
   user,
@@ -289,6 +291,30 @@ export default function TrafficLayout({ children }) {
   const [modalLoading, setModalLoading] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [gateRoleId, setGateRoleId] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchGateRole = async () => {
+      try {
+        const res = await axios.get(`${AGENT_API}/material-pass/gate-role`);
+        if (isMounted && res.data?.roleId) {
+          setGateRoleId(Number(res.data.roleId));
+        }
+      } catch {
+        try {
+          const res = await axios.get(`${ADMIN_API}/material-pass/gate-role`);
+          if (isMounted && res.data?.roleId) {
+            setGateRoleId(Number(res.data.roleId));
+          }
+        } catch (_) {}
+      }
+    };
+    fetchGateRole();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Read synchronously on first render — eliminates the setTimeout flicker
   const [sidebarExpanded, setSidebarExpanded] = useState(() => {
@@ -424,6 +450,12 @@ export default function TrafficLayout({ children }) {
       /* ---------- CISF WORKFLOW ---------- */
       const isCisfWorkflowRole = departmentId === 1 && roleId === 30;
 
+      /* ---------- CISF GATE WORKFLOW ---------- */
+      const isCisfGateRole =
+        departmentId === 1 &&
+        (normalizedRole === "gate" ||
+          (gateRoleId && roleId === Number(gateRoleId)));
+
       /*
        * ============================================================
        * NAME FALLBACK
@@ -475,6 +507,7 @@ export default function TrafficLayout({ children }) {
         isSafetyOfficerTraffic ||
         isMarineWorkflowRole ||
         isCisfWorkflowRole ||
+        isCisfGateRole ||
         isApprovalRoleByName ||
         isSafetyOfficerTrafficByName ||
         isMarineWorkflowRoleByName ||
@@ -604,7 +637,20 @@ export default function TrafficLayout({ children }) {
 
   if (!user) return <div className="p-12 text-center">Loading...</div>;
 
+  const userRoleId = Number(user?.roleId ?? user?.roleID ?? user?.role_id);
+  const userDeptId = Number(
+    user?.departmentId ?? user?.departmentID ?? user?.department_id
+  );
+  const userRoleNorm = String(user?.role || "").toLowerCase().trim();
+
+  const isCisfGateUser = Boolean(
+    userDeptId === 1 &&
+      (userRoleNorm === "gate" ||
+        (gateRoleId && userRoleId === Number(gateRoleId)))
+  );
+
   const isSpecialApprover =
+    !isCisfGateUser &&
     [
       "safety officer",
       "fire safety officer",
@@ -612,9 +658,17 @@ export default function TrafficLayout({ children }) {
       "dy conservator",
       "deputy conservator",
       "cisf.assistant commandant",
-    ].includes(user?.role?.toLowerCase());
+    ].includes(userRoleNorm);
 
-  const navigationItems = isSpecialApprover
+  const navigationItems = isCisfGateUser
+    ? [
+        {
+          name: "Material In / Out",
+          href: "/traffic_approval/material-in-out",
+          icon: ArrowLeftRight,
+        },
+      ]
+    : isSpecialApprover
     ? [
         {
           name: "Pass Approvals",
@@ -625,6 +679,11 @@ export default function TrafficLayout({ children }) {
           name: "Material Pass Approvals",
           href: "/traffic_approval/material-pass",
           icon: PackageCheck,
+        },
+        {
+          name: "Material Reports",
+          href: "/traffic_approval/material-reports",
+          icon: BarChart3,
         },
       ]
     : [
@@ -638,6 +697,11 @@ export default function TrafficLayout({ children }) {
           name: "Material Pass Approvals",
           href: "/traffic_approval/material-pass",
           icon: PackageCheck,
+        },
+        {
+          name: "Material Reports",
+          href: "/traffic_approval/material-reports",
+          icon: BarChart3,
         },
         {
           name: "Vendor Material Links",
@@ -878,6 +942,12 @@ export default function TrafficLayout({ children }) {
       return {
         eyebrow: "Traffic Department · Chennai Port",
         title: "Cargo Analytics",
+      };
+    }
+    if (pathname?.startsWith("/traffic_approval/material-in-out")) {
+      return {
+        eyebrow: "CISF Gate Control · Chennai Port",
+        title: "Material In / Out",
       };
     }
     return {

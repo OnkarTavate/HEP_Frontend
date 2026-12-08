@@ -63,12 +63,14 @@ import {
   CheckCircle,
   BarChart3,
   UserX,
+  ArrowLeftRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 const AUTH_API = process.env.NEXT_PUBLIC_AUTH_API;
 const ADMIN_API = process.env.NEXT_PUBLIC_ADMIN_API;
+const AGENT_API = process.env.NEXT_PUBLIC_AGENT_API || "http://localhost:5001/api";
 
 function UserProfileDetailRow({
   icon: Icon,
@@ -301,6 +303,30 @@ export default function AdminLayout({ children }) {
   const [modalLoading, setModalLoading] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [gateRoleId, setGateRoleId] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchGateRole = async () => {
+      try {
+        const res = await axios.get(`${AGENT_API}/material-pass/gate-role`);
+        if (isMounted && res.data?.roleId) {
+          setGateRoleId(Number(res.data.roleId));
+        }
+      } catch {
+        try {
+          const res = await axios.get(`${ADMIN_API}/material-pass/gate-role`);
+          if (isMounted && res.data?.roleId) {
+            setGateRoleId(Number(res.data.roleId));
+          }
+        } catch (_) {}
+      }
+    };
+    fetchGateRole();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -394,30 +420,47 @@ export default function AdminLayout({ children }) {
     if (storedUser) {
       try {
         const parsedUser = JSON.parse(storedUser);
-        // Access control: Admin OR Approval OR CISF Assistant Commandant
+        // Access control: Admin OR Approval OR CISF Assistant Commandant OR CISF Gate User
         const role = String(parsedUser.role || "").toLowerCase().trim();
         const deptName = String(parsedUser.departmentName || "").toLowerCase().trim();
         const deptId = Number(parsedUser.departmentId);
+        const parsedRoleId = Number(parsedUser.roleId ?? parsedUser.roleID ?? parsedUser.role_id);
         const isAdmin = role === "admin" || role === "administrator";
         const isApproval = role === "approval";
-        const isCisfAssistantCommandant = Boolean(
+        const isCisfGateUser = Boolean(
+          deptId === 1 &&
+          (role === "gate" || role === "cisf gate" || (gateRoleId && parsedRoleId === Number(gateRoleId)))
+        );
+        const isCisfAssistantCommandant = !isCisfGateUser && Boolean(
           role === "cisf.assistant commandant" ||
           role === "cisf assistant commandant" ||
           role.includes("cisf.assistant") ||
           (role.includes("cisf") && role.includes("commandant")) ||
-          (deptName.includes("cisf") && (role.includes("commandant") || role.includes("asst") || role.includes("cisf"))) ||
-          (deptId === 1 && (role.includes("commandant") || role.includes("cisf") || role.includes("assistant")))
+          (deptName.includes("cisf") && (role.includes("commandant") || role.includes("asst"))) ||
+          (deptId === 1 && (role.includes("commandant") || role.includes("assistant")))
         );
 
-        if (!isAdmin && !isApproval && !isCisfAssistantCommandant) {
+        if (!isAdmin && !isApproval && !isCisfAssistantCommandant && !isCisfGateUser) {
           router.push("/");
           return;
         }
 
-        if (isCisfAssistantCommandant) {
+        if (isCisfGateUser) {
+          const allowedGatePrefixes = [
+            "/admin/material-in-out",
+          ];
+          const isAllowed = allowedGatePrefixes.some(
+            (route) => pathname === route || pathname?.startsWith(route + "/")
+          );
+          if (!isAllowed && pathname?.startsWith("/admin")) {
+            router.push("/admin/material-in-out");
+            return;
+          }
+        } else if (isCisfAssistantCommandant) {
           const allowedCisfPrefixes = [
             "/admin/pass-approvals",
             "/admin/material-pass",
+            "/admin/material-reports",
           ];
           const isAllowed = allowedCisfPrefixes.some(
             (route) => pathname === route || pathname?.startsWith(route + "/")
@@ -625,21 +668,28 @@ export default function AdminLayout({ children }) {
   const userDeptId = Number(user?.departmentId);
   const userDeptName = String(user?.departmentName || "").toLowerCase().trim();
   const userRoleNorm = String(user?.role || "").toLowerCase().trim();
+  const userRoleId = Number(user?.roleId ?? user?.roleID ?? user?.role_id);
+
+  // CISF Gate User: strictly departmentId === 1 (CISF) and roleId === gateRoleId (or role === "gate")
+  const isCisfGateUser = Boolean(
+    userDeptId === 1 &&
+    (userRoleNorm === "gate" || (gateRoleId && userRoleId === Number(gateRoleId)))
+  );
 
   // CISF Assistant Commandant: strictly Pass Approvals and Material Approvals only
-  const isCisfAssistantCommandant = Boolean(
+  const isCisfAssistantCommandant = !isCisfGateUser && Boolean(
     userRoleNorm === "cisf.assistant commandant" ||
     userRoleNorm === "cisf assistant commandant" ||
     userRoleNorm.includes("cisf.assistant") ||
     (userRoleNorm.includes("cisf") && userRoleNorm.includes("commandant")) ||
-    (userDeptName.includes("cisf") && (userRoleNorm.includes("commandant") || userRoleNorm.includes("asst") || userRoleNorm.includes("cisf"))) ||
-    (userDeptId === 1 && (userRoleNorm.includes("commandant") || userRoleNorm.includes("cisf") || userRoleNorm.includes("assistant")))
+    (userDeptName.includes("cisf") && (userRoleNorm.includes("commandant") || userRoleNorm.includes("asst"))) ||
+    (userDeptId === 1 && (userRoleNorm.includes("commandant") || userRoleNorm.includes("assistant")))
   );
 
   // Departments allowed to see Bulk Pass (General Administration = 6, Traffic = 9–15)
   const BULK_PASS_DEPT_IDS = [6, 9, 10, 11, 12, 13, 14, 15];
   const canSeeBulkPass =
-    isAdmin || (!isCisfAssistantCommandant && BULK_PASS_DEPT_IDS.includes(Number(user?.departmentId)));
+    isAdmin || (!isCisfAssistantCommandant && !isCisfGateUser && BULK_PASS_DEPT_IDS.includes(Number(user?.departmentId)));
 
   const isSafetyOfficer =
     user?.role?.toLowerCase() === "safety officer" ||
@@ -658,16 +708,27 @@ export default function AdminLayout({ children }) {
 
   const baseConsoleHref = isAdmin
     ? "/admin"
-    : (isCisfAssistantCommandant || isSafetyOfficer || (isDepartmental && isCivilOrMechanicalDept))
-      ? "/admin/pass-approvals"
-      : "/admin/vendor_pass";
+    : isCisfGateUser
+      ? "/admin/material-in-out"
+      : (isCisfAssistantCommandant || isSafetyOfficer || (isDepartmental && isCivilOrMechanicalDept))
+        ? "/admin/pass-approvals"
+        : "/admin/vendor_pass";
 
   const consoleHref = baseConsoleHref;
 
-  const navigationItems = isCisfAssistantCommandant
+  const navigationItems = isCisfGateUser
+    ? [
+        {
+          name: "Material In / Out",
+          href: "/admin/material-in-out",
+          icon: ArrowLeftRight,
+        },
+      ]
+    : isCisfAssistantCommandant
     ? [
         { name: "Pass Approvals", href: "/admin/pass-approvals", icon: FileText },
         { name: "Material Approvals", href: "/admin/material-pass", icon: FileText },
+        { name: "Material Reports", href: "/admin/material-reports", icon: BarChart3 },
       ]
     : [
     ...(!isSafetyOfficer ? [{
@@ -696,6 +757,11 @@ export default function AdminLayout({ children }) {
       name: "Vendor Material Permit",
       href: "/admin/vendor-material-pass",
       icon: FileText,
+    }] : []),
+    ...(!isCisfGateUser ? [{
+      name: "Material Reports",
+      href: "/admin/material-reports",
+      icon: BarChart3,
     }] : []),
     ...((!isSafetyOfficer && !isDepartmental) || isAdmin ? [{ name: "All Passes", href: "/admin/all-passes", icon: FileText }] : []),
     ...(!isSafetyOfficer ? [{ name: "Bulk Pass", href: "/admin/bulk_pass", icon: Users }] : []),

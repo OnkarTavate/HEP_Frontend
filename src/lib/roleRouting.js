@@ -81,6 +81,11 @@ export function resolveHome(user) {
     return "/admin/pass-approvals";
   }
 
+  // 7b-2. CISF Gate User → admin material-in-out page
+  if (deptId === 1 && (role === "gate" || role === "cisf gate")) {
+    return "/admin/material-in-out";
+  }
+
   // 7c. Safety Officer (Traffic dept) → traffic approval passes pending tab
   if (role === "safety officer" && TRAFFIC_DEPT_IDS.includes(deptId)) {
     return "/traffic_approval/passes?tab=pending";
@@ -157,6 +162,7 @@ export function canAccess(portalKey, user) {
       if (role === "fire safety officer" && deptId === MARINE_DEPT_ID) return true;
       if (role === "dy. conservator" && deptId === MARINE_DEPT_ID) return true;
       if (role === "safety officer") return true;
+      if (deptId === 1 && (role === "gate" || role === "cisf gate")) return true;
       return false;
 
     case "atm_dashboard":
@@ -168,14 +174,15 @@ export function canAccess(portalKey, user) {
       return role === "atm" || role.includes("pass") || isAdmin;
 
     case "admin":
-      // Super Admin, Approval department user, or CISF Assistant Commandant
+      // Super Admin, Approval department user, CISF Assistant Commandant, or CISF Gate User
       return (
         isAdmin ||
         role === "approval" ||
         role === "cisf.assistant commandant" ||
         role === "cisf assistant commandant" ||
         (role.includes("cisf") && role.includes("commandant")) ||
-        (deptName.includes("cisf") && (role.includes("commandant") || role.includes("asst")))
+        (deptName.includes("cisf") && (role.includes("commandant") || role.includes("asst"))) ||
+        (deptId === 1 && (role === "gate" || role === "cisf gate"))
       );
 
     case "dashboard":

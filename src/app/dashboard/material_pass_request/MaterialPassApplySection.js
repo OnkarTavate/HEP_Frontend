@@ -72,13 +72,18 @@ const validateFile = (file, type = "pdf") => {
 };
 
 const ALLOWED_DEPARTMENTS = {
-  Traffic: "Traffic",
-  Marine: "Marine",
-  "Engineering Civil": "Civil",
-  "Engineering Mechanical": "Mechanical",
+  "Civil Engineering": "Civil Engineering",
+  "Engineering Civil": "Civil Engineering",
+  "Mechanical Engineering": "Mechanical Engineering",
+  "Engineering Mechanical": "Mechanical Engineering",
   Finance: "Finance",
   "General Administration": "General Administration",
+  Marine: "Marine",
+  Medical: "Medical",
+  Traffic: "Traffic",
 };
+
+const ALLOWED_DEPT_IDS = new Set([3, 4, 5, 6, 7, 8, 9]);
 
 const EXCLUDED_UNIT_NAMES = new Set([
   "milligram",
@@ -407,7 +412,7 @@ export default function MaterialPassApplySection({
     const maxValid = calculateValidTillDate(minValid, VALIDITY_MONTHS);
     if (!val) return maxValid;
     if (val > maxValid) {
-      toast.warning(`Valid Till date cannot exceed 6 months from Entry Date (max ${formatDisplayDate(maxValid)}).`);
+      toast.warning(`Valid Till date cannot exceed 2 years from Entry Date (max ${formatDisplayDate(maxValid)}).`);
       return maxValid;
     }
     if (val < minValid) {
@@ -430,7 +435,7 @@ export default function MaterialPassApplySection({
     const year = parseInt(rawDate.split("-")[0], 10);
     const maxYear = parseInt(maxValid.split("-")[0], 10);
 
-    // If year is typed beyond 6 months max year or full date exceeds max
+    // If year is typed beyond 2 years max year or full date exceeds max
     if ((!isNaN(year) && year > maxYear) || (rawDate.length === 10 && rawDate > maxValid)) {
       clampedDate = clampValidTillDate(rawDate, generalForm.entryDate);
     } else if (rawDate.length === 10 && rawDate < minValid) {
@@ -721,12 +726,20 @@ export default function MaterialPassApplySection({
               >
                 <option value="">Select Department</option>
                 {masterData.departments
-                  .filter((d) =>
-                    ALLOWED_DEPARTMENTS.hasOwnProperty(d.departmentName),
+                  .filter(
+                    (d) =>
+                      d.isActive !== false &&
+                      (ALLOWED_DEPT_IDS.has(Number(d.id)) ||
+                        ALLOWED_DEPARTMENTS.hasOwnProperty(d.departmentName)),
                   )
+                  .map((d) => ({
+                    id: d.id,
+                    name: ALLOWED_DEPARTMENTS[d.departmentName] || d.departmentName,
+                  }))
+                  .sort((a, b) => a.name.localeCompare(b.name))
                   .map((d) => (
                     <option key={d.id} value={d.id}>
-                      {ALLOWED_DEPARTMENTS[d.departmentName]}
+                      {d.name}
                     </option>
                   ))}
               </select>
@@ -987,7 +1000,7 @@ export default function MaterialPassApplySection({
 
               <p className="text-[10px] text-slate-400 px-1">
                 {generalForm.entryDate
-                  ? `Select any validity date up to 6 months from entry date (max ${formatDisplayDate(maxValidTillForCurrentEntry)}). Pass validity begins at 12:00 AM on entry date and ends at 11:59 PM on valid till date.`
+                  ? `Select any validity date up to 2 years from entry date (max ${formatDisplayDate(maxValidTillForCurrentEntry)}). Pass validity begins at 12:00 AM on entry date and ends at 11:59 PM on valid till date.`
                   : `Please select an entry date within ${MAX_ENTRY_DAYS_AHEAD} days from today.`}
               </p>
             </div>

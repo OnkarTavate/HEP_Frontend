@@ -201,7 +201,7 @@ function isValidDate(value) {
   );
 }
 
-function addSixMonths(value) {
+function addMaxValidity(value) {
   if (!isValidDate(value)) {
     return "";
   }
@@ -209,7 +209,7 @@ function addSixMonths(value) {
   const [year, month, day] = value.split("-").map(Number);
 
   const targetMonth = new Date(
-    Date.UTC(year, month - 1 + 6, 1)
+    Date.UTC(year, month - 1 + 24, 1)
   );
 
   const lastDay = new Date(
@@ -418,9 +418,9 @@ function validateForm(form, masters) {
       "End date must be on or after the start date.";
   } else if (
     validStart &&
-    form.validTo > addSixMonths(form.validFrom)
+    form.validTo > addMaxValidity(form.validFrom)
   ) {
-    errors.validTo = "Validity cannot exceed six months.";
+    errors.validTo = "Validity cannot exceed 2 years.";
   }
 
   if (form.referenceDocumentNo.trim().length > 60) {
@@ -532,7 +532,7 @@ function CreateLinkForm({ onCreated, isTrafficDeptUser = false }) {
   const vendorSelectsGates =
     form.gateSelectionMode === "VENDOR";
 
-  const maxValidTo = addSixMonths(form.validFrom);
+  const maxValidTo = addMaxValidity(form.validFrom);
 
   const disabled =
     submitting || loadingMasters || Boolean(mastersError);
@@ -1119,7 +1119,7 @@ function CreateLinkForm({ onCreated, isTrafficDeptUser = false }) {
               <SectionTitle
                 number="3"
                 title="Validity and reference"
-                description="The vendor can submit within this validity period, up to six months. Pass validity begins at 12:00 AM (midnight) on the starting date and ends at 11:59 PM on the ending date."
+                description="The vendor can submit within this validity period, up to 2 years. Pass validity begins at 12:00 AM (midnight) on the starting date and ends at 11:59 PM on the ending date."
               />
 
               <div className="grid gap-5 md:grid-cols-2">

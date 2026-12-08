@@ -30,7 +30,17 @@ import {
   Truck,
   X,
   XCircle,
+  History,
+  QrCode,
+  Eye,
+  LogIn,
+  LogOut,
+  CheckCircle2,
+  Package,
+  Recycle,
 } from "lucide-react";
+import MaterialMovementHistoryModal from "@/components/material-pass/MaterialMovementHistoryModal";
+import VendorMaterialCategoryModal from "@/components/material-pass/VendorMaterialCategoryModal";
 
 import {
   materialItemSchema,
@@ -923,6 +933,49 @@ export default function VendorMaterialApplyPage() {
   const [submittedRequest, setSubmittedRequest] = useState(null);
   const [editingRequestInfo, setEditingRequestInfo] = useState(null);
   const [latestSubmittedReq, setLatestSubmittedReq] = useState(null);
+  const [viewingCategory, setViewingCategory] = useState(null);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [printingQr, setPrintingQr] = useState(false);
+
+  const handlePrintVendorQr = async (reqId, refNo) => {
+    if (!reqId) return;
+    setPrintingQr(true);
+    toast.info("Generating vendor material pass QR...");
+    try {
+      const token = readToken();
+      const response = await axios.get(
+        `${LINK_URL}/${encodeURIComponent(token)}/requests/${reqId}/qr-pdf`,
+        { responseType: "blob" }
+      );
+      const pdfBlob = new Blob([response.data], { type: "application/pdf" });
+      const pdfUrl = URL.createObjectURL(pdfBlob);
+
+      const originalTitle = document.title;
+      document.title = refNo || "VendorMaterialPass";
+
+      const iframe = document.createElement("iframe");
+      iframe.title = refNo || "VendorMaterialPass";
+      iframe.style.display = "none";
+      iframe.src = pdfUrl;
+      document.body.appendChild(iframe);
+
+      iframe.onload = () => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        const restore = () => {
+          document.title = originalTitle;
+          window.removeEventListener("afterprint", restore);
+        };
+        window.addEventListener("afterprint", restore);
+        setTimeout(restore, 5000);
+      };
+    } catch (err) {
+      console.error("Print QR error:", err);
+      toast.error(err.response?.data?.message || "Failed to generate QR pass.");
+    } finally {
+      setPrintingQr(false);
+    }
+  };
 
   const submitLock = useRef(false);
   const formRef = useRef(null);
@@ -1256,6 +1309,17 @@ export default function VendorMaterialApplyPage() {
           if (rows.length > 0) {
             const req = rows[0];
             setLatestSubmittedReq(req);
+
+            if (req.status === "APPROVED") {
+              axios
+                .get(`${LINK_URL}/${encodeURIComponent(token)}/requests/${req.id}`)
+                .then((detRes) => {
+                  if (detRes.data?.data) {
+                    setLatestSubmittedReq(detRes.data.data);
+                  }
+                })
+                .catch((err) => console.error("Error refreshing approved request details:", err));
+            }
 
             if (req.status === "REVERTED") {
               setEditingRequestInfo({
@@ -1820,11 +1884,162 @@ export default function VendorMaterialApplyPage() {
           </section>
         )}
 
+        {latestSubmittedReq?.status === "APPROVED" && (
+          <section
+            role="status"
+            className="rounded-2xl border border-emerald-300 bg-emerald-50/95 p-6 text-emerald-950 shadow-sm"
+          >
+            <div className="flex items-start gap-4">
+              <div className="h-10 w-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 shrink-0 mt-0.5">
+                <ShieldCheck className="h-6 w-6" />
+              </div>
+              <div className="space-y-3 flex-1 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-200 text-emerald-900 border border-emerald-300">
+                      APPROVED MATERIAL PASS
+                    </span>
+                    <h3 className="text-base font-bold text-emerald-950 mt-1">
+                      Material Pass Request #{latestSubmittedReq.referenceNumber}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsHistoryOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-2xs transition-colors cursor-pointer"
+                      title="View Material Movement History"
+                    >
+                      <History className="h-4 w-4 text-orange-600" />
+                      Movement history
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePrintVendorQr(
+                          latestSubmittedReq.id,
+                          latestSubmittedReq.referenceNumber
+                        )
+                      }
+                      disabled={printingQr}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                      title="Print Material Pass QR"
+                    >
+                      {printingQr ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <QrCode className="h-4 w-4" />
+                      )}
+                      Print Pass (QR)
+                    </button>
+                  </div>
+                </div>
+
+                <p className="text-sm text-emerald-900 font-medium">
+                  Your material pass has been approved by the CISF Assistant Commandant. Carrier may now present this pass at authorized port gates.
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-white/70 p-3 rounded-xl border border-emerald-200/60 text-slate-700">
+                  <div>
+                    <span className="text-slate-400 block font-medium">Reference:</span>
+                    <span className="font-mono font-bold text-slate-900">{latestSubmittedReq.referenceNumber}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block font-medium">Carrier / Driver:</span>
+                    <span className="font-semibold text-slate-900">{latestSubmittedReq.personName || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block font-medium">Approved Materials:</span>
+                    <span className="font-bold text-slate-900">{(latestSubmittedReq.items || []).length} Items</span>
+                  </div>
+                </div>
+
+                {/* Material Categories: Returnable & Non-Returnable */}
+                {(() => {
+                  const allItems = latestSubmittedReq.items || [];
+                  const returnableItems = allItems.filter(
+                    (it) => it.materialType === "RETURNABLE"
+                  );
+                  const nonReturnableItems = allItems.filter(
+                    (it) => it.materialType === "NON_RETURNABLE"
+                  );
+                  const hasReturnable = returnableItems.length > 0;
+                  const hasNonReturnable = nonReturnableItems.length > 0;
+
+                  if (!hasReturnable && !hasNonReturnable) return null;
+
+                  return (
+                    <div className="mt-4 pt-4 border-t border-emerald-200/60">
+                      <span className="text-xs font-bold uppercase tracking-wider text-emerald-900 block mb-2.5">
+                        Material Categories
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {/* Returnable Items Card */}
+                        {hasReturnable && (
+                          <div
+                            onClick={() => setViewingCategory("RETURNABLE")}
+                            className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-emerald-200 hover:border-emerald-400 hover:shadow-md transition-all cursor-pointer group"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                                <Recycle className="h-5 w-5" />
+                              </div>
+                              <div>
+                                <h4 className="text-sm font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
+                                  Returnable Materials
+                                </h4>
+                                <p className="text-xs text-slate-500">
+                                  {returnableItems.length} {returnableItems.length === 1 ? "item" : "items"} listed
+                                </p>
+                              </div>
+                            </div>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-50 text-slate-700 group-hover:bg-emerald-50 group-hover:text-emerald-800 border border-slate-200 transition-colors">
+                              <Eye className="h-3.5 w-3.5" />
+                              View Items
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Non-Returnable Items Card */}
+                        {hasNonReturnable && (
+                          <div
+                            onClick={() => setViewingCategory("NON_RETURNABLE")}
+                            className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-emerald-200 hover:border-emerald-400 hover:shadow-md transition-all cursor-pointer group"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className="h-9 w-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-200 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+                                <Package className="h-5 w-5" />
+                              </div>
+                              <div>
+                                <h4 className="text-sm font-bold text-slate-900 group-hover:text-amber-700 transition-colors">
+                                  Non-Returnable Materials
+                                </h4>
+                                <p className="text-xs text-slate-500">
+                                  {nonReturnableItems.length} {nonReturnableItems.length === 1 ? "item" : "items"} listed
+                                </p>
+                              </div>
+                            </div>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-50 text-slate-700 group-hover:bg-amber-50 group-hover:text-amber-800 border border-slate-200 transition-colors">
+                              <Eye className="h-3.5 w-3.5" />
+                              View Items
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          </section>
+        )}
+
         {status === "ready" &&
           link &&
           !link.canSubmit &&
           !submittedRequest &&
           latestSubmittedReq?.status !== "REJECTED" &&
+          latestSubmittedReq?.status !== "APPROVED" &&
           latestSubmittedReq?.status !== "REVERTED" && (
             <section
               role="status"
@@ -2287,6 +2502,30 @@ export default function VendorMaterialApplyPage() {
               </div>
             </div>
           </section>
+        )}
+
+        {/* Vendor Movement Audit Log Modal */}
+        {latestSubmittedReq && (
+          <MaterialMovementHistoryModal
+            isOpen={isHistoryOpen}
+            onClose={() => setIsHistoryOpen(false)}
+            passRequestId={latestSubmittedReq.id}
+            token={readToken()}
+            originType="VENDOR"
+            referenceNo={latestSubmittedReq.referenceNumber}
+          />
+        )}
+
+        {/* Vendor Material Category Detail Modal */}
+        {latestSubmittedReq && viewingCategory && (
+          <VendorMaterialCategoryModal
+            isOpen={Boolean(viewingCategory)}
+            onClose={() => setViewingCategory(null)}
+            category={viewingCategory}
+            items={latestSubmittedReq.items || []}
+            referenceNo={latestSubmittedReq.referenceNumber}
+            isApproved={latestSubmittedReq.status === "APPROVED"}
+          />
         )}
       </div>
     </div>
