@@ -491,12 +491,29 @@ export function TransactionDrawer({ item, refund, onClose, onStatusUpdated }) {
   const [lastChecked, setLastChecked] = useState(null);
   const [reconciledStatus, setReconciledStatus] = useState(null);
   const [reconciledBalance, setReconciledBalance] = useState(null);
+  const [reconciliationState, setReconciliationState] = useState(null);
   const currentStatus = reconciledStatus || item?.status || "PENDING";
   useEscape(Boolean(item), onClose);
 
   if (!item) return null;
   const isPass = item.type === "PASS_PAYMENT";
   const walletPart = -item.amount;
+  const isUnresolvedGatewayOrder =
+    reconciliationState === "GATEWAY_ORDER_UNRESOLVED" ||
+    reconciliationState === "PROVIDER_UNAVAILABLE" ||
+    Boolean(item.unresolvedGatewayOrder) ||
+    (!item.gatewayOrderId && item.recordSource === "GATEWAY_ORDER") ||
+    item.gatewayErrorCode === "GATEWAY_TIMEOUT";
+
+  const formattedLastVerified =
+    lastChecked ||
+    (item.lastVerifiedAt
+      ? new Date(item.lastVerifiedAt).toLocaleTimeString("en-IN", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        })
+      : null);
 
   const handleReconcile = async () => {
     setReconciling(true);
@@ -510,6 +527,8 @@ export function TransactionDrawer({ item, refund, onClose, onStatusUpdated }) {
         { headers: token ? { Authorization: `Bearer ${token}` } : {} }
       );
       const data = res.data?.data;
+      const nextState = res.data?.reconciliationState || data?.reconciliationState || null;
+      if (nextState) setReconciliationState(nextState);
       setLastChecked(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
 
       if (data && data.status === "SUCCESS") {
@@ -529,14 +548,38 @@ export function TransactionDrawer({ item, refund, onClose, onStatusUpdated }) {
         if (onStatusUpdated) onStatusUpdated(data);
       } else {
         toast.info("Status: " + (data?.status || "PENDING"), {
-          description: data?.message || "No confirmed capture yet on gateway. If debited, please check again in 1–2 minutes.",
+          description: data?.message || "Payment is still pending confirmation from Razorpay.",
         });
       }
     } catch (err) {
-      console.error("Reconciliation error:", err);
-      toast.error("Recheck Failed", {
-        description: err.response?.data?.message || err.message || "Unable to reach verification service.",
-      });
+      const errPayload = err.response?.data;
+      const errData = errPayload?.data;
+      const recState = errPayload?.reconciliationState || errData?.reconciliationState || null;
+      setLastChecked(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+
+      if (recState) {
+        setReconciliationState(recState);
+      }
+
+      if (recState === "GATEWAY_ORDER_UNRESOLVED") {
+        toast.info("Gateway Order Verification Pending", {
+          description: errData?.message || "Payment setup is being verified with Razorpay. Please do not initiate another top-up.",
+        });
+      } else if (recState === "PROVIDER_UNAVAILABLE") {
+        toast.info("Verification Temporarily Unavailable", {
+          description: errData?.message || "Razorpay verification is temporarily unavailable. Please retry shortly.",
+        });
+      } else if (recState === "MANUAL_INTERVENTION_REQUIRED") {
+        setReconciledStatus("RECONCILIATION_REQUIRED");
+        toast.warning("Manual Verification Required", {
+          description: errData?.message || "This transaction requires manual verification. Do not initiate another top-up.",
+        });
+      } else {
+        console.error("Reconciliation error:", err);
+        toast.error("Recheck Failed", {
+          description: errPayload?.message || err.message || "Unable to reach verification service.",
+        });
+      }
     } finally {
       setReconciling(false);
     }
@@ -581,16 +624,22 @@ export function TransactionDrawer({ item, refund, onClose, onStatusUpdated }) {
               <div className="flex items-start gap-2.5">
                 <Clock className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
                 <div>
-                  <p className="font-bold">Payment Awaiting Confirmation</p>
+                  <p className="font-bold">
+                    {isUnresolvedGatewayOrder
+                      ? "Gateway Order Verification Pending"
+                      : "Payment Awaiting Confirmation"}
+                  </p>
                   <p className="text-xs text-amber-800/80 dark:text-amber-300/80 mt-1">
-                    Waiting for confirmation from Razorpay and your bank. If money was deducted while your connection was interrupted, click below to verify and credit your wallet.
+                    {isUnresolvedGatewayOrder
+                      ? "Payment setup is being verified with Razorpay. We have not yet received confirmation of the gateway order. Please do not initiate another top-up until verification is complete."
+                      : "Waiting for confirmation from Razorpay and your bank. Click below to verify payment status with Razorpay."}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center justify-between gap-2 pt-1 border-t border-amber-200/60 dark:border-amber-400/10">
                 <span className="text-[11px] font-semibold text-amber-700/70 dark:text-amber-400/60">
-                  {lastChecked ? `Checked at ${lastChecked}` : "Unverified callback"}
+                  {formattedLastVerified ? `Last verified at ${formattedLastVerified}` : "Not yet verified"}
                 </span>
                 <button
                   type="button"
@@ -604,11 +653,19 @@ export function TransactionDrawer({ item, refund, onClose, onStatusUpdated }) {
                     </>
                   ) : (
                     <>
-                      <RefreshCw className="h-3.5 w-3.5" /> Check Payment Status
+                      <RefreshCw className="h-3.5 w-3.5" /> {isUnresolvedGatewayOrder ? "Retry Verification" : "Check Payment Status"}
                     </>
                   )}
                 </button>
               </div>
+            </div>
+          )}
+          {currentStatus === "RECONCILIATION_REQUIRED" && (
+            <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
+              <p className="font-bold">Manual Verification Required</p>
+              <p className="text-xs text-amber-800/80 dark:text-amber-300/80 mt-1">
+                We could not automatically confirm this gateway order with Razorpay. Please do not initiate another top-up; our team is verifying this reference.
+              </p>
             </div>
           )}
           {currentStatus === "FAILED" && (

@@ -315,6 +315,22 @@ function WalletPage() {
     };
   }, [fetchActivity]);
 
+  // Low-frequency automatic background refresh while any activity item is PENDING
+  const hasPendingActivity = useMemo(
+    () => activityItems.some((a) => a.status === "PENDING"),
+    [activityItems]
+  );
+
+  useEffect(() => {
+    if (!hasPendingActivity) return;
+    const intervalId = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      fetchActivity();
+      fetchLiveBalance();
+    }, 15000);
+    return () => clearInterval(intervalId);
+  }, [hasPendingActivity, fetchActivity, fetchLiveBalance]);
+
   const amount = parseAmount(amountText);
   const amountError =
     amount === 0
