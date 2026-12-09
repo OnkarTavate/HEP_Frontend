@@ -4,16 +4,16 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 
-const HEARTBEAT_INTERVAL_MS = 60_000; // 60 seconds — must be less than server TTL (120 s)
+const HEARTBEAT_INTERVAL_MS = 5 * 60_000; // 5 minutes — must be less than server TTL (30 min)
 
 /**
- * Sends a POST /auth/heartbeat every 60 seconds while the tab is open.
- * The server slides the Redis TTL forward on each call (TTL = 120 s).
+ * Sends a POST /auth/heartbeat every 5 minutes while the tab is open.
+ * The server slides the Redis TTL forward on each call (TTL = 30 min = 1800 s).
  *
- * When the tab is closed:
+ * When the tab is closed / user is inactive:
  *   - Heartbeats stop.
- *   - Redis TTL expires after ~120 s.
- *   - The next login attempt finds no session and proceeds normally.
+ *   - Redis TTL expires after 30 min of inactivity.
+ *   - The session is automatically invalidated — no sendBeacon needed.
  *
  * If the server returns 401 (session expired / replaced):
  *   - Clears localStorage and redirects to login.
@@ -56,3 +56,5 @@ export function useSessionHeartbeat() {
     return () => clearInterval(intervalRef.current);
   }, [router]);
 }
+
+export default useSessionHeartbeat;

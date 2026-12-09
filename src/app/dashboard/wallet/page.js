@@ -60,7 +60,7 @@ import {
   RefundIcon,
 } from "@/components/wallet/WalletUI";
 import RefundRequestModal from "@/components/wallet/RefundRequestModal";
-import { parseHostedCheckoutParams, cleanHostedCheckoutUrl } from "@/lib/hostedCheckout";
+import { parseHostedCheckoutParams, cleanHostedCheckoutUrl, getWalletApiUrl } from "@/lib/hostedCheckout";
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -120,7 +120,7 @@ function WalletPage() {
   const [liveBalanceMinor, setLiveBalanceMinor] = useState(null);
   const [liveBalance, setLiveBalance] = useState(null);
   const balanceSeqRef = useRef(0);
-  const WALLET_API = process.env.NEXT_PUBLIC_WALLET_API || "http://localhost:5010/api";
+  const WALLET_API = getWalletApiUrl();
 
   const fetchLiveBalance = useCallback(async () => {
     const seq = ++balanceSeqRef.current;

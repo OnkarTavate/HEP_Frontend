@@ -7,6 +7,26 @@ const ALLOWED_ACTION_URL = "https://api.razorpay.com/v1/checkout/embedded";
 let isSubmittingCheckout = false;
 
 /**
+ * Returns the configured Wallet API base URL, defaulting to the same-origin
+ * Next.js proxy path `/api` so IP/remote browser clients never target their own localhost.
+ */
+export function getWalletApiUrl() {
+  return (process.env.NEXT_PUBLIC_WALLET_API || "/api").replace(/\/+$/, "");
+}
+
+/**
+ * Resolves a potentially relative API base path (e.g. `/api`) against `window.location.origin`
+ * so external gateway callback/cancel URLs are always absolute.
+ */
+export function resolveAbsoluteApiUrl(apiBase = getWalletApiUrl()) {
+  const clean = String(apiBase || "/api").replace(/\/+$/, "");
+  if (clean.startsWith("/") && typeof window !== "undefined" && window.location?.origin) {
+    return `${window.location.origin}${clean}`;
+  }
+  return clean;
+}
+
+/**
  * Programmatically constructs and submits a hidden HTML form to the Hosted Checkout gateway.
  * Mandated by HDFC CollectNow / Razorpay Embedded Checkout:
  * Action URL: POST https://api.razorpay.com/v1/checkout/embedded
@@ -41,16 +61,37 @@ export function submitHostedCheckout({ actionUrl, method = "POST", fields = {} }
     throw new Error("Invalid checkout endpoint: Action URL must be https://api.razorpay.com/v1/checkout/embedded");
   }
 
-  // 3. Field validation
+  // 3. Field validation & same-origin callback URL normalization
   if (!fields || typeof fields !== "object") {
     throw new Error("Hosted checkout requires a valid fields object");
   }
 
-  if (!fields.key_id || (!fields.key_id.startsWith("rzp_test_") && !fields.key_id.startsWith("rzp_live_"))) {
+  const effectiveFields = { ...fields };
+  const walletApiBase = getWalletApiUrl();
+  if (walletApiBase.startsWith("/") && typeof window !== "undefined" && window.location?.origin) {
+    const absApiBase = resolveAbsoluteApiUrl(walletApiBase);
+    const rewriteIfLocalDefault = (url, fallbackSuffix) => {
+      if (!url) return `${absApiBase}${fallbackSuffix}`;
+      try {
+        const parsed = new URL(String(url));
+        if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
+          return `${absApiBase}${parsed.pathname.replace(/^\/api/, "")}${parsed.search}`;
+        }
+      } catch (_) {}
+      return url;
+    };
+    effectiveFields.callback_url = rewriteIfLocalDefault(effectiveFields.callback_url, "/hosted-checkout/callback");
+    effectiveFields.cancel_url = rewriteIfLocalDefault(
+      effectiveFields.cancel_url,
+      `/hosted-checkout/cancel?order_id=${encodeURIComponent(effectiveFields.order_id || "")}`
+    );
+  }
+
+  if (!effectiveFields.key_id || (!effectiveFields.key_id.startsWith("rzp_test_") && !effectiveFields.key_id.startsWith("rzp_live_"))) {
     throw new Error("Invalid or missing Razorpay key_id in checkout fields");
   }
 
-  if (!fields.order_id || !fields.order_id.startsWith("order_")) {
+  if (!effectiveFields.order_id || !effectiveFields.order_id.startsWith("order_")) {
     throw new Error("Invalid or missing Razorpay order_id in checkout fields");
   }
 
@@ -67,7 +108,7 @@ export function submitHostedCheckout({ actionUrl, method = "POST", fields = {} }
   form.style.display = "none";
   form.style.visibility = "hidden";
 
-  Object.entries(fields).forEach(([key, value]) => {
+  Object.entries(effectiveFields).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
       const input = document.createElement("input");
       input.type = "hidden";

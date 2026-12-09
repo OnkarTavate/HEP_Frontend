@@ -2479,28 +2479,27 @@ export default function PassRequestPage() {
       const pdfUrl = URL.createObjectURL(pdfBlob);
 
       // ==========================================
-      // NEW LOGIC: Print seamlessly in the same tab
+      // Print via window.open — avoids the cross-origin SecurityError that
+      // occurs when calling iframe.contentWindow.print() on a blob: URL under
+      // a strict CSP (blob: is treated as a separate origin by the browser).
       // ==========================================
 
-      // 1. Create an invisible iframe
-      const iframe = document.createElement("iframe");
-      iframe.style.display = "none";
-      iframe.src = pdfUrl;
-
-      // 2. Append it to the document body
-      document.body.appendChild(iframe);
-
-      // 3. Wait for the PDF to load, then trigger the print dialog
-      iframe.onload = () => {
-        // Triggers the native browser print popup seamlessly
-        iframe.contentWindow.print();
-
-        // Clean up the DOM and memory after a minute
-        setTimeout(() => {
-          document.body.removeChild(iframe);
-          URL.revokeObjectURL(pdfUrl);
-        }, 60000);
-      };
+      const printWindow = window.open(pdfUrl);
+      if (printWindow) {
+        printWindow.addEventListener("load", () => {
+          printWindow.print();
+          // Clean up the blob URL after the user has had time to print
+          setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
+        });
+      } else {
+        // Pop-up blocked — fall back to a direct download so the user still
+        // gets the file even if the print dialog can't be opened.
+        const a = document.createElement("a");
+        a.href = pdfUrl;
+        a.download = "pass.pdf";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(pdfUrl), 10000);
+      }
     } catch (error) {
       let errorMessage = "Failed to generate QR pass.";
 
@@ -3981,18 +3980,25 @@ export default function PassRequestPage() {
       String(vehicleForm.passType),
     );
 
-    if (!(vehicleForm.rcDocument || vehicleForm.existingRcName)) {
+    const hasExistingRc = Boolean(vehicleForm.masterId && vehicleForm.existingRcName);
+    const hasExistingIns = Boolean(vehicleForm.masterId && vehicleForm.existingInsName);
+    const hasExistingFitness = Boolean(vehicleForm.masterId && vehicleForm.existingFitnessName);
+    const hasExistingPermit = Boolean(vehicleForm.masterId && vehicleForm.existingPermitName);
+    const hasExistingTax = Boolean(vehicleForm.masterId && vehicleForm.existingTaxName);
+    const hasExistingEmission = Boolean(vehicleForm.masterId && vehicleForm.existingEmissionName);
+
+    if (!(vehicleForm.rcDocument || hasExistingRc)) {
       vErrors.rcDocument = "RC/NOC document is mandatory";
     }
-    if (!(vehicleForm.insuranceDocument || vehicleForm.existingInsName)) {
+    if (!(vehicleForm.insuranceDocument || hasExistingIns)) {
       vErrors.insuranceDocument = "Insurance document is mandatory";
     }
-    if (!(vehicleForm.fitnessCert || vehicleForm.existingFitnessName)) {
+    if (!(vehicleForm.fitnessCert || hasExistingFitness)) {
       vErrors.fitnessCert = "Fitness Certificate is mandatory";
     }
     if (
       isMonthlyYearly &&
-      !(vehicleForm.permit || vehicleForm.existingPermitName)
+      !(vehicleForm.permit || hasExistingPermit)
     ) {
       vErrors.permit = "Permit Document is mandatory for Monthly/Yearly passes";
     }
@@ -4001,19 +4007,19 @@ export default function PassRequestPage() {
         String(vehicleForm.passType),
       )
     ) {
-      if (!(vehicleForm.permit || vehicleForm.existingPermitName)) {
+      if (!(vehicleForm.permit || hasExistingPermit)) {
         return toast.error(
           "Permit Document is mandatory for Monthly/Yearly passes.",
         );
       }
 
       if (isMonthlyYearly) {
-        if (!(vehicleForm.taxDoc || vehicleForm.existingTaxName)) {
+        if (!(vehicleForm.taxDoc || hasExistingTax)) {
           vErrors.taxDoc =
             "Tax document is mandatory for Monthly/Yearly passes.";
         }
 
-        if (!(vehicleForm.emissionCert || vehicleForm.existingEmissionName)) {
+        if (!(vehicleForm.emissionCert || hasExistingEmission)) {
           vErrors.emissionCert =
             "Emission Certificate is mandatory for Monthly/Yearly passes.";
         }
@@ -4491,6 +4497,7 @@ export default function PassRequestPage() {
 
         return {
           rateId: 1,
+          masterPersonId: p.masterId ? parseInt(p.masterId, 10) : null,
           hepTypeId: parseInt(p.hepType, 10) || 2,
           name: p.name,
           aadharNo: primaryIdNo,
@@ -4553,6 +4560,7 @@ export default function PassRequestPage() {
 
         return {
           rateId: 2,
+          masterVehicleId: v.masterId ? parseInt(v.masterId, 10) : null,
           vehicleTypeId: parseInt(v.type, 10) || 1,
           registrationNo: v.regNo,
           qrPassReference: v.cardNumber,
@@ -5694,10 +5702,21 @@ export default function PassRequestPage() {
     vehicleVerificationRequestIdRef.current += 1;
 
     // Registration number changed:
-    // old VAHAN verification is no longer valid.
+    // old VAHAN verification and old master attachments are no longer valid for this new number.
     setVehicleForm((prev) => ({
       ...prev,
       regNo: value,
+      masterId: "",
+      existingPassRequestId: null,
+      existingRcName: "",
+      existingInsName: "",
+      existingPermitName: "",
+      existingFitnessName: "",
+      existingReqName: "",
+      existingTaxName: "",
+      existingEmissionName: "",
+      existingSparkArresterName: "",
+      existingTwistLockName: "",
 
       // Clear old VAHAN dates immediately
       insuranceExpiry: "",
@@ -8853,7 +8872,7 @@ export default function PassRequestPage() {
                     <label className="text-xs font-bold text-slate-700 uppercase">
                       Photographs <span className="text-red-500">*</span>
                     </label>
-
++
                     <div className="mb-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {/* Always available — replacing the uploaded photo must

@@ -40,7 +40,7 @@ import {
   REFUND_STATUS,
 } from "@/lib/walletMock";
 import { downloadTaxInvoice } from "@/lib/walletDocs";
-import { submitHostedCheckout } from "@/lib/hostedCheckout";
+import { submitHostedCheckout, getWalletApiUrl, resolveAbsoluteApiUrl } from "@/lib/hostedCheckout";
 
 export const CARD = "rounded-3xl bg-white dark:bg-[#1f232d] ring-1 ring-stone-200/70 dark:ring-white/5 shadow-sm";
 
@@ -235,7 +235,7 @@ export function TopUpGatewayModal({ amount, defaultMethod, onClose, onDone }) {
         return;
       }
 
-      const WALLET_API = process.env.NEXT_PUBLIC_WALLET_API || "http://localhost:5010/api";
+      const WALLET_API = getWalletApiUrl();
       const topupKey = `TOPUP-FRONTEND-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
 
       const initRes = await axios.post(
@@ -279,8 +279,8 @@ export function TopUpGatewayModal({ amount, defaultMethod, onClose, onDone }) {
             "prefill[name]": prefillName,
             "prefill[email]": prefillEmail,
             "prefill[contact]": prefillContact,
-            callback_url: `${WALLET_API}/hosted-checkout/callback`,
-            cancel_url: `${WALLET_API}/hosted-checkout/cancel?order_id=${encodeURIComponent(orderData.razorpayOrderId)}`,
+            callback_url: `${resolveAbsoluteApiUrl(WALLET_API)}/hosted-checkout/callback`,
+            cancel_url: `${resolveAbsoluteApiUrl(WALLET_API)}/hosted-checkout/cancel?order_id=${encodeURIComponent(orderData.razorpayOrderId)}`,
             "notes[apacs_order_id]": String(orderData.orderId || ""),
             "notes[reference_no]": orderData.referenceNo,
             "notes[order_type]": "WALLET_TOPUP",
@@ -519,7 +519,7 @@ export function TransactionDrawer({ item, refund, onClose, onStatusUpdated }) {
     setReconciling(true);
     try {
       const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") || localStorage.getItem("token") : null;
-      const WALLET_API = process.env.NEXT_PUBLIC_WALLET_API || "http://localhost:5010/api";
+      const WALLET_API = getWalletApiUrl();
       const targetRef = item.referenceNo || item.id;
       const res = await axios.post(
         `${WALLET_API}/wallet/topups/${targetRef}/reconcile`,

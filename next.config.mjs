@@ -1,26 +1,37 @@
 /** @type {import('next').NextConfig} */
 
 const isDev = process.env.NODE_ENV === "development";
+// Check if running on HTTPS (production domain) vs HTTP (local network)
+const isHttps =
+  process.env.USE_HTTPS === "true" ||
+  (process.env.NODE_ENV === "production" &&
+    process.env.USE_HTTPS !== "false" &&
+    process.env.DISABLE_HTTPS_UPGRADE !== "true");
+
+// Use 0.0.0.0 or localhost depending on environment
+// This allows the frontend to work on both localhost and IP addresses
+const backendHost = process.env.BACKEND_HOST || "localhost";
 
 // In development, the frontend (port 3000) calls backend services on different
 // ports (5001, 5005, 5006) and needs ws:// for Next.js HMR.  In production
 // everything should go through the same origin via a reverse proxy.
 const connectSrc = isDev
   ? [
-      "'self'",
-      "http://localhost:5001",
-      "http://localhost:5005",
-      "http://localhost:5006",
-      "http://localhost:5007", 
-      "http://localhost:5008", 
-      "http://localhost:5009", 
-      "http://localhost:5010", 
-      "http://localhost:5011",
-      "http://localhost:5013",
-      "http://localhost:7000",
-      "ws://localhost:*",     // Next.js HMR websocket
-      "wss://localhost:*",
-    ].join(" ")
+    "'self'",
+    `http://${backendHost}:5001`,
+    `http://${backendHost}:5005`,
+    `http://${backendHost}:5006`,
+    `http://${backendHost}:5007`,
+    `http://${backendHost}:5008`,
+    `http://${backendHost}:5009`,
+    `http://${backendHost}:5010`,
+    `http://${backendHost}:5011`,
+    `http://${backendHost}:5013`,
+    `http://${backendHost}:7000`,
+    "http://localhost:*",
+    "ws://localhost:*",     // Next.js HMR websocket
+    "wss://localhost:*",
+  ].join(" ")
   : "'self'";
 
 const razorpayMode = (process.env.NEXT_PUBLIC_RAZORPAY_MODE || process.env.RAZORPAY_MODE || "").trim().toLowerCase();
@@ -36,7 +47,7 @@ const nextConfig = {
     NEXT_PUBLIC_RAZORPAY_MODE: razorpayMode,
   },
   outputFileTracingRoot: process.cwd(),
-  allowedDevOrigins: ['10.184.3.133', '14.139.180.47','apacs.bosschn.in','10.184.3.129', '127.0.0.1'],
+  allowedDevOrigins: ['10.184.3.133', '14.139.180.47', 'apacs.chennaiport.gov.in', '127.0.0.1'],
 
   // Remove the "X-Powered-By: Next.js" header from all responses
   poweredByHeader: false,
@@ -57,135 +68,194 @@ const nextConfig = {
       // ── Auth service (port 5006) ──────────────────────────────────────
       {
         source: "/api/auth/:path*",
-        destination: "http://localhost:5006/api/auth/:path*",
+        destination: `http://${backendHost}:5006/api/auth/:path*`,
+      },
+      {
+        source: "/api/admin/payments/:path*",
+        destination: `http://${backendHost}:5010/api/admin/payments/:path*`,
       },
       {
         source: "/api/admin/:path*",
-        destination: "http://localhost:5006/api/admin/:path*",
+        destination: `http://${backendHost}:5006/api/admin/:path*`,
       },
 
       // ── QR service (port 5007) ───────────────────────────────────────
       {
         source: "/api/qr/:path*",
-        destination: "http://localhost:5007/api/qr/:path*",
+        destination: `http://${backendHost}:5007/api/qr/:path*`,
       },
 
       // ── Approval-admin service (port 5005) ───────────────────────────
       {
         source: "/api/user/:path*",
-        destination: "http://localhost:5005/api/user/:path*",
+        destination: `http://${backendHost}:5005/api/user/:path*`,
       },
       {
         source: "/api/blacklist/:path*",
-        destination: "http://localhost:5005/api/blacklist/:path*",
+        destination: `http://${backendHost}:5005/api/blacklist/:path*`,
       },
       {
         source: "/api/overstay/:path*",
-        destination: "http://localhost:5005/api/overstay/:path*",
+        destination: `http://${backendHost}:5005/api/overstay/:path*`,
       },
       {
         source: "/api/pass-fee-master/:path*",
-        destination: "http://localhost:5005/api/pass-fee-master/:path*",
+        destination: `http://${backendHost}:5005/api/pass-fee-master/:path*`,
       },
       {
         source: "/api/hep-rate/:path*",
-        destination: "http://localhost:5005/api/hep-rate/:path*",
+        destination: `http://${backendHost}:5005/api/hep-rate/:path*`,
       },
       {
         source: "/api/bulk-pass/queue",
-        destination: "http://localhost:5005/api/bulk-pass/queue",
+        destination: `http://${backendHost}:5005/api/bulk-pass/queue`,
       },
       {
         source: "/api/bulk-pass/:id/approve",
-        destination: "http://localhost:5005/api/bulk-pass/:id/approve",
+        destination: `http://${backendHost}:5005/api/bulk-pass/:id/approve`,
       },
       {
         source: "/api/bulk-pass/:id/reject",
-        destination: "http://localhost:5005/api/bulk-pass/:id/reject",
+        destination: `http://${backendHost}:5005/api/bulk-pass/:id/reject`,
       },
       {
         source: "/api/bulk-pass/:id/return",
-        destination: "http://localhost:5005/api/bulk-pass/:id/return",
+        destination: `http://${backendHost}:5005/api/bulk-pass/:id/return`,
+      },
+      {
+        source: "/api/bulk-pass/:batchId/persons/approve-all",
+        destination:
+          `http://${backendHost}:5005/api/bulk-pass/:batchId/persons/approve-all`,
       },
       {
         source: "/api/bulk-pass/:batchId/persons/:personId/approve",
         destination:
-          "http://localhost:5005/api/bulk-pass/:batchId/persons/:personId/approve",
+          `http://${backendHost}:5005/api/bulk-pass/:batchId/persons/:personId/approve`,
       },
       {
         source: "/api/bulk-pass/:batchId/persons/:personId/reject",
         destination:
-          "http://localhost:5005/api/bulk-pass/:batchId/persons/:personId/reject",
+          `http://${backendHost}:5005/api/bulk-pass/:batchId/persons/:personId/reject`,
+      },
+      {
+        source: "/api/bulk-pass/:batchId/persons/:personId/undo",
+        destination:
+          `http://${backendHost}:5005/api/bulk-pass/:batchId/persons/:personId/undo`,
       },
       {
         source: "/api/bulk-pass/:id/finalize",
-        destination: "http://localhost:5005/api/bulk-pass/:id/finalize",
+        destination: `http://${backendHost}:5005/api/bulk-pass/:id/finalize`,
+      },
+      {
+        source: "/api/bulk-pass/:id/resend-pass",
+        destination:
+          `http://${backendHost}:5005/api/bulk-pass/:id/resend-pass`,
       },
       {
         source: "/api/pass-request/agent-pass-request-action",
         destination:
-          "http://localhost:5005/api/pass-request/agent-pass-request-action",
+          `http://${backendHost}:5005/api/pass-request/agent-pass-request-action`,
       },
 
       // ── IPORTMAN service (port 5008) ──────────────────────────────────
       {
         source: "/api/cargo",
-        destination: "http://localhost:5008/api/cargo",
+        destination: `http://${backendHost}:5008/api/cargo`,
       },
       {
         source: "/api/cargo/:path*",
-        destination: "http://localhost:5008/api/cargo/:path*",
+        destination: `http://${backendHost}:5008/api/cargo/:path*`,
       },
       {
         source: "/api/operator",
-        destination: "http://localhost:5008/api/operator",
+        destination: `http://${backendHost}:5008/api/operator`,
       },
       {
         source: "/api/operator/:path*",
-        destination: "http://localhost:5008/api/operator/:path*",
+        destination: `http://${backendHost}:5008/api/operator/:path*`,
       },
       // ── TOS service (port 5009) ───────────────────────────────────
       {
         source: "/api/tos",
-        destination: "http://localhost:5009/api/tos",
+        destination: `http://${backendHost}:5009/api/tos`,
       },
       {
         source: "/api/tos/:path*",
-        destination: "http://localhost:5009/api/tos/:path*",
+        destination: `http://${backendHost}:5009/api/tos/:path*`,
       },
       // ── Customs service (port 5011) ───────────────────────────────────
       {
         source: "/api/customs",
-        destination: "http://localhost:5011/api/customs",
+        destination: `http://${backendHost}:5011/api/customs`,
       },
       {
         source: "/api/customs/:path*",
-        destination: "http://localhost:5011/api/customs/:path*",
+        destination: `http://${backendHost}:5011/api/customs/:path*`,
+      },
+      // ── Face Verify service (port 5012) ───────────────────────────────
+      {
+        source: "/api/face/:path*",
+        destination: `http://${backendHost}:5012/api/face/:path*`,
+      },
+      {
+        source: "/api/test-face-verify",
+        destination: `http://${backendHost}:5012/api/test-face-verify`,
+      },
+      // ── Wallet & Payment service (port 5010) ──────────────────────────
+      {
+        source: "/api/wallet/:path*",
+        destination: `http://${backendHost}:5010/api/wallet/:path*`,
+      },
+      {
+        source: "/api/pass-payments/:path*",
+        destination: `http://${backendHost}:5010/api/pass-payments/:path*`,
+      },
+      {
+        source: "/api/payments",
+        destination: `http://${backendHost}:5010/api/payments`,
+      },
+      {
+        source: "/api/payments/:path*",
+        destination: `http://${backendHost}:5010/api/payments/:path*`,
+      },
+      {
+        source: "/api/refunds",
+        destination: `http://${backendHost}:5010/api/refunds`,
+      },
+      {
+        source: "/api/refunds/:path*",
+        destination: `http://${backendHost}:5010/api/refunds/:path*`,
+      },
+      {
+        source: "/api/hosted-checkout/:path*",
+        destination: `http://${backendHost}:5010/api/hosted-checkout/:path*`,
       },
       {
         source: "/api/payment/:path*",
-        destination: "http://localhost:5010/api/payment/:path*",
+        destination: `http://${backendHost}:5010/api/payment/:path*`,
       },
       // ── Face verification service (port 5013) ─────────────────────────
       {
         source: "/api/face/:path*",
-        destination: "http://localhost:5013/api/face/:path*",
+        destination: `http://${backendHost}:5013/api/face/:path*`,
       },
       // ── API Metrics / Data Providers service (port 7000) ─────────────
       {
         source: "/api/providers/:path*",
-        destination: "http://localhost:7000/api/providers/:path*",
+        destination: `http://${backendHost}:7000/api/providers/:path*`,
       },
       // ── User / Agent service (port 5001) — catch-all ─────────────────
       {
         source: "/api/:path*",
-        destination: "http://localhost:5001/api/:path*",
+        destination: `http://${backendHost}:5001/api/:path*`,
       },
+
+      // ── Static uploads served by user_service ─────────────────────────
 
       // ── Static uploads served by user_service ─────────────────────────
       {
         source: "/uploads/:path*",
-        destination: "http://localhost:5001/uploads/:path*",
+        destination: `http://${backendHost}:5001/uploads/:path*`,
       },
     ];
   },
@@ -263,7 +333,7 @@ const nextConfig = {
               "base-uri 'self'",
               "form-action 'self' https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com",
               "frame-ancestors 'none'",
-              ...(forceHttps ? ["upgrade-insecure-requests"] : []),
+              // ...(forceHttps ? ["upgrade-insecure-requests"] : []),
             ].join("; "),
           },
           // VAPT Vuln #14 – Permissions-Policy
@@ -281,8 +351,8 @@ const nextConfig = {
           },
           // VAPT Vuln #16 – Cross-Origin-Resource-Policy
           { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
-          // Bonus: Cross-Origin-Opener-Policy
-          { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+          // Bonus: Cross-Origin-Opener-Policy (only when using HTTPS)
+          ...(isHttps ? [{ key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" }] : []),
         ],
       },
     ];

@@ -43,7 +43,13 @@ import {
 } from "@/lib/walletMock";
 import { downloadTaxInvoice, downloadQrSheet } from "@/lib/walletDocs";
 import { CARD, GatewayMethodPicker, validityLabel, urgency } from "@/components/wallet/WalletUI";
-import { submitHostedCheckout, parseHostedCheckoutParams, cleanHostedCheckoutUrl } from "@/lib/hostedCheckout";
+import {
+  submitHostedCheckout,
+  parseHostedCheckoutParams,
+  cleanHostedCheckoutUrl,
+  getWalletApiUrl,
+  resolveAbsoluteApiUrl,
+} from "@/lib/hostedCheckout";
 
 function affordableIds(passes, availableMinor) {
   if (availableMinor == null) return passes.slice(0, 1).map((p) => p.id);
@@ -74,7 +80,7 @@ function PayApprovedPassesContent() {
   const targetEntityType = searchParams?.get("entityType");
   const targetEntityId = searchParams?.get("entityId");
 
-  const WALLET_API = process.env.NEXT_PUBLIC_WALLET_API || "http://localhost:5010/api";
+  const WALLET_API = getWalletApiUrl();
   const [balanceStatus, setBalanceStatus] = useState("loading"); // "loading" | "success" | "error"
   const [liveBalanceMinor, setLiveBalanceMinor] = useState(null);
   const [liveBalance, setLiveBalance] = useState(null);
@@ -410,8 +416,8 @@ function PayApprovedPassesContent() {
                   order_id: razorpayOrderId,
                   name: "APACS Port Access Payment",
                   description: `Pass payment for ${selectedPasses.length} pass(es)`,
-                  callback_url: `${WALLET_API}/hosted-checkout/callback`,
-                  cancel_url: `${WALLET_API}/hosted-checkout/cancel?order_id=${encodeURIComponent(razorpayOrderId)}`,
+                  callback_url: `${resolveAbsoluteApiUrl(WALLET_API)}/hosted-checkout/callback`,
+                  cancel_url: `${resolveAbsoluteApiUrl(WALLET_API)}/hosted-checkout/cancel?order_id=${encodeURIComponent(razorpayOrderId)}`,
                   "notes[order_type]": "PASS_PAYMENT",
                 },
               });

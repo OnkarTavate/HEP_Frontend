@@ -63,7 +63,7 @@ export default function TrafficManagerLogin() {
         if (TRAFFIC_MANAGER_ROLES.includes(role)) {
           router.push("/traffic_manager");
         }
-      } catch {}
+      } catch { }
     }
   }, [router]);
   const captchaTimerRef = useRef(null);
@@ -152,7 +152,7 @@ export default function TrafficManagerLogin() {
         // accessToken, refreshToken, isPasswordChanged (brain.md §5.1).
         // role, roleId, departmentId, departmentName live exclusively in the JWT payload.
         let decoded = {};
-        try { decoded = jwtDecode(accessToken); } catch {}
+        try { decoded = jwtDecode(accessToken); } catch { }
 
         const role = decoded.role || "";
         const roleLower = role.toLowerCase().trim();
@@ -510,7 +510,7 @@ export default function TrafficManagerLogin() {
             onClick={() => router.push("/")}
             style={{ background: "none", border: "none", color: "#475569", fontSize: 12, cursor: "pointer", textDecoration: "underline" }}
           >
-            ? Back to main login
+            ← Back to main login
           </button>
         </div>
       </div>
