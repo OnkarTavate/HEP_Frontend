@@ -1153,13 +1153,20 @@ function Checkbox({ checked, indeterminate, onChange, label, asSpan, disabled })
 
 function MethodCard({ active, onSelect, icon: Icon, title, badge, children }) {
   return (
-    <button
-      type="button"
+    <div
       role="radio"
       aria-checked={active}
+      tabIndex={0}
       onClick={onSelect}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
       className={cn(
-        "relative rounded-2xl p-4 text-left ring-1 transition-all",
+        "relative cursor-pointer rounded-2xl p-4 text-left ring-1 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500",
         active ? "ring-2 ring-amber-400 bg-amber-50/70 dark:bg-amber-500/[0.06]" : "ring-stone-200 dark:ring-white/10 hover:ring-stone-300",
       )}
     >
@@ -1178,7 +1185,7 @@ function MethodCard({ active, onSelect, icon: Icon, title, badge, children }) {
         </span>
       )}
       {children}
-    </button>
+    </div>
   );
 }
 

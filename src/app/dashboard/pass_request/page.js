@@ -1160,7 +1160,7 @@ export default function PassRequestPage() {
   // ];
 
   const getPassStatus = (entity) => {
-    return String(
+    const raw = String(
       entity?.passStatus ??
       entity?.pass_status ??
       entity?.passstatus ??
@@ -1168,23 +1168,40 @@ export default function PassRequestPage() {
     )
       .trim()
       .toUpperCase();
+
+    const workflowStatus = String(entity?.status || "")
+      .trim()
+      .toUpperCase();
+
+    if (
+      (raw === "ACTIVE" || raw === "DISABLED") &&
+      workflowStatus === "APPROVED" &&
+      entity?.dateTo
+    ) {
+      const to = new Date(entity.dateTo);
+      if (!isNaN(to.getTime()) && to.getTime() < new Date().getTime()) {
+        return "EXPIRED";
+      }
+    }
+
+    return raw;
   };
 
   const isPassDisabled = (entity) => {
     return getPassStatus(entity) === "DISABLED";
   };
 
+  const isPassExpired = (entity) => {
+    return getPassStatus(entity) === "EXPIRED";
+  };
+
   const isCurrentlyActive = (entity) => {
     if (!entity?.dateFrom || !entity?.dateTo) return false;
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
+    const nowMs = new Date().getTime();
     const from = new Date(entity.dateFrom);
-    from.setHours(0, 0, 0, 0);
-
     const to = new Date(entity.dateTo);
-    to.setHours(23, 59, 59, 999);
+    if (isNaN(from.getTime()) || isNaN(to.getTime())) return false;
 
     const workflowStatus = String(entity?.status || "")
       .trim()
@@ -1195,8 +1212,8 @@ export default function PassRequestPage() {
     return (
       workflowStatus === "APPROVED" &&
       passStatus === "ACTIVE" &&
-      today >= from &&
-      today <= to
+      nowMs >= from.getTime() &&
+      nowMs <= to.getTime()
     );
   };
 
@@ -1322,7 +1339,7 @@ export default function PassRequestPage() {
       return false;
     }
 
-    if (isPassDisabled(v)) return false;
+    if (isPassDisabled(v) || isPassExpired(v)) return false;
 
     // MANDATORY FINANCIAL GATE: Entity must be approved AND fully paid before QR issuance (or verified legacy account)
     const isPaid = String(v.paymentStatus || "").toUpperCase() === "PAID";
@@ -1330,8 +1347,9 @@ export default function PassRequestPage() {
     if (!isPaid && !isLegacyVerified) return false;
 
     return (
-      String(v.status || "").toLowerCase() === "approved" ||
-      isPassApprovedAndActive(v)
+      String(v.status || "").toLowerCase() === "approved" &&
+      getPassStatus(v) === "ACTIVE" &&
+      isCurrentlyActive(v)
     );
   };
 
@@ -1353,7 +1371,7 @@ export default function PassRequestPage() {
       return false;
     }
 
-    if (isPassDisabled(p)) return false;
+    if (isPassDisabled(p) || isPassExpired(p)) return false;
 
     // MANDATORY FINANCIAL GATE: Entity must be approved AND fully paid before QR issuance (or verified legacy account)
     const isPaid = String(p.paymentStatus || "").toUpperCase() === "PAID";
@@ -1361,9 +1379,76 @@ export default function PassRequestPage() {
     if (!isPaid && !isLegacyVerified) return false;
 
     return (
-      String(p.status || "").toLowerCase() === "approved" ||
-      isPassApprovedAndActive(p)
+      String(p.status || "").toLowerCase() === "approved" &&
+      getPassStatus(p) === "ACTIVE" &&
+      isCurrentlyActive(p)
     );
+  };
+
+  const renderPassAction = (entity, type) => {
+    if (isPassExpired(entity)) {
+      return (
+        <button
+          type="button"
+          disabled
+          onClick={(e) => e.stopPropagation()}
+          title="Pass expired — QR printing disabled"
+          className="bg-slate-100 text-slate-400 border border-slate-200 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider cursor-not-allowed whitespace-nowrap inline-flex items-center justify-center"
+        >
+          Expired
+        </button>
+      );
+    }
+
+    if (isPassDisabled(entity)) {
+      return (
+        <button
+          type="button"
+          disabled
+          onClick={(e) => e.stopPropagation()}
+          title="Pass disabled — QR printing unavailable"
+          className="bg-slate-100 text-slate-400 border border-slate-200 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider cursor-not-allowed whitespace-nowrap inline-flex items-center justify-center"
+        >
+          Disabled
+        </button>
+      );
+    }
+
+    const canPrint =
+      type === "person" ? canPrintPersonQR(entity) : canPrintVehicleQR(entity);
+    if (canPrint) {
+      return (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handlePrintQR(entity, type);
+          }}
+          className="bg-orange-100 text-orange-700 hover:bg-orange-200 border border-orange-200 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors shadow-sm whitespace-nowrap inline-flex items-center justify-center"
+        >
+          Print QR
+        </button>
+      );
+    }
+
+    const isApproved = String(entity?.status || "").toLowerCase() === "approved";
+    const isSettled =
+      String(entity?.paymentStatus || "").toUpperCase() === "PAID" ||
+      entity?.qrEntitlement === "LEGACY_ACCOUNT_VERIFIED";
+
+    if (isApproved && !isSettled) {
+      return (
+        <Link
+          href={`/dashboard/wallet/pay?passRequestId=${selectedPassDetails?.id || entity.passRequestId}&entityType=${type}&entityId=${entity.id}`}
+          onClick={(e) => e.stopPropagation()}
+          className="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors shadow-sm whitespace-nowrap inline-flex items-center justify-center gap-1"
+        >
+          Pay Now
+        </Link>
+      );
+    }
+
+    return <span className="text-xs text-slate-400">-</span>;
   };
 
   const handleDisablePass = async () => {
@@ -10927,30 +11012,7 @@ export default function PassRequestPage() {
                                   )}
                                 </td>
                                 <td className="p-3 text-center whitespace-nowrap">
-                                  {canPrintPersonQR(p) ? (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handlePrintQR(p, "person");
-                                      }}
-                                      className="bg-orange-100 text-orange-700 hover:bg-orange-200 border border-orange-200 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors shadow-sm whitespace-nowrap inline-flex items-center justify-center"
-                                    >
-                                      Print QR
-                                    </button>
-                                  ) : String(p.status || "").toLowerCase() === "approved" ? (
-                                    <Link
-                                      href={`/dashboard/wallet/pay?passRequestId=${selectedPassDetails?.id || p.passRequestId}&entityType=person&entityId=${p.id}`}
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors shadow-sm whitespace-nowrap inline-flex items-center justify-center gap-1"
-                                    >
-                                      Pay Now
-                                    </Link>
-                                  ) : (
-                                    <span className="text-xs text-slate-400">
-                                      -
-                                    </span>
-                                  )}
+                                  {renderPassAction(p, "person")}
                                 </td>
                               </tr>
                             );
@@ -11301,30 +11363,7 @@ export default function PassRequestPage() {
                                   )}
                                 </td>
                                 <td className="p-3 text-center whitespace-nowrap">
-                                  {canPrintVehicleQR(v) ? (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handlePrintQR(v, "vehicle");
-                                      }}
-                                      className="bg-orange-100 text-orange-700 hover:bg-orange-200 border border-orange-200 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors shadow-sm whitespace-nowrap inline-flex items-center justify-center"
-                                    >
-                                      Print QR
-                                    </button>
-                                  ) : String(v.status || "").toLowerCase() === "approved" ? (
-                                    <Link
-                                      href={`/dashboard/wallet/pay?passRequestId=${selectedPassDetails?.id || v.passRequestId}&entityType=vehicle&entityId=${v.id}`}
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors shadow-sm whitespace-nowrap inline-flex items-center justify-center gap-1"
-                                    >
-                                      Pay Now
-                                    </Link>
-                                  ) : (
-                                    <span className="text-xs text-slate-400">
-                                      -
-                                    </span>
-                                  )}
+                                  {renderPassAction(v, "vehicle")}
                                 </td>
                               </tr>
                             );
@@ -11548,9 +11587,11 @@ export default function PassRequestPage() {
                   <div className="flex items-center gap-4">
                     <span
                       className={`px-3 py-1 rounded-full text-xs font-bold
-                        ${isPassDisabled(entityModal.data)
-                          ? "bg-red-100 text-red-700"
-                          : "bg-green-100 text-green-700"
+                        ${getPassStatus(entityModal.data) === "ACTIVE"
+                          ? "bg-green-100 text-green-700"
+                          : getPassStatus(entityModal.data) === "INACTIVE"
+                            ? "bg-slate-100 text-slate-600"
+                            : "bg-red-100 text-red-700"
                         }`}
                     >
                       {getPassStatus(entityModal.data)}
