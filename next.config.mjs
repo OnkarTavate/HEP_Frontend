@@ -156,6 +156,16 @@ const nextConfig = {
         destination:
           `http://${backendHost}:5005/api/pass-request/agent-pass-request-action`,
       },
+      {
+        source: "/api/material-pass/material-pass-requests",
+        destination:
+          `http://${backendHost}:5005/api/material-pass/material-pass-requests`,
+      },
+      {
+        source: "/api/material-pass/material-pass-request-action",
+        destination:
+          `http://${backendHost}:5005/api/material-pass/material-pass-request-action`,
+      },
 
       // ── IPORTMAN service (port 5008) ──────────────────────────────────
       {
