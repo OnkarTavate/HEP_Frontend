@@ -35,19 +35,20 @@ import {
   FileText,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  getIstTodayDateStr,
+  extractDateOnly,
+  getDefaultDateFrom,
+  lockDateFromToSixAm,
+  lockDateToToFiveFiftyNine,
+  formatDateTimeSixAmDisplay,
+  calculatePassDateTo,
+} from "@/lib/passDateHelpers";
 
 const AGENT_API = process.env.NEXT_PUBLIC_AGENT_API;
 const QR_API = process.env.NEXT_PUBLIC_QR_API || "http://localhost:5007/api";
 
-const getCurrentDateTime = () => {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  const hh = String(now.getHours()).padStart(2, "0");
-  const min = String(now.getMinutes()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
-};
+const getCurrentDateTime = getDefaultDateFrom;
 
 const getLabelById = (arr, val, key = "label") => {
   if (!val) return "";
@@ -822,16 +823,8 @@ export default function VendorPassApprovedPage() {
         hepType: String(entity.hepTypeId || "2"),
         passType: passTypeId,
         passPeriod: String(entity.passPeriod || "1"),
-        dateFrom: entity.dateFrom
-          ? (String(entity.dateFrom).includes("T")
-              ? String(entity.dateFrom).split("T")[0]
-              : String(entity.dateFrom)) + "T00:00"
-          : "",
-        dateTo: entity.dateTo
-          ? (String(entity.dateTo).includes("T")
-              ? String(entity.dateTo).split("T")[0]
-              : String(entity.dateTo)) + "T05:59"
-          : "",
+        dateFrom: entity.dateFrom ? lockDateFromToSixAm(entity.dateFrom) : "",
+        dateTo: entity.dateTo ? lockDateToToFiveFiftyNine(entity.dateTo) : "",
         amount: entity.amount || "",
         nationality: nationalityId,
         country: entity.countryId
@@ -933,8 +926,8 @@ export default function VendorPassApprovedPage() {
         rcValidity: toDateOnly(entity.rcValidity),
         passType: passTypeId,
         passPeriod: String(entity.passPeriod || "1"),
-        dateFrom: entity.dateFrom ? toDateOnly(entity.dateFrom) + "T00:00" : "",
-        dateTo: entity.dateTo ? toDateOnly(entity.dateTo) + "T05:59" : "",
+        dateFrom: entity.dateFrom ? lockDateFromToSixAm(entity.dateFrom) : "",
+        dateTo: entity.dateTo ? lockDateToToFiveFiftyNine(entity.dateTo) : "",
         amount: entity.amount || "",
         rcDocument: null,
         insuranceDocument: null,
@@ -3247,18 +3240,74 @@ export default function VendorPassApprovedPage() {
                         </div>
                       </td>
                       <td className="p-3 border-r border-slate-200">
-                        <input
-                          type="datetime-local"
-                          value={personForm.dateFrom}
-                          min={getCurrentDateTime()}
-                          onChange={(e) =>
-                            setPersonForm({
-                              ...personForm,
-                              dateFrom: e.target.value,
-                            })
-                          }
-                          className="w-full h-10 border border-slate-300 rounded-lg text-sm px-3 outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
-                        />
+                        <div className="relative flex items-center">
+                          <input
+                            type="text"
+                            readOnly
+                            placeholder="DD/MM/YYYY, 06:00 AM"
+                            value={formatDateTimeSixAmDisplay(personForm.dateFrom)}
+                            onClick={() => {
+                              const picker = document.getElementById(
+                                "vendor-approved-person-datefrom-picker",
+                              );
+                              if (picker && typeof picker.showPicker === "function") {
+                                picker.showPicker();
+                              } else if (picker) {
+                                picker.focus();
+                                picker.click();
+                              }
+                            }}
+                            title="Start time is fixed to 06:00 AM IST; click to pick start date"
+                            className="w-full h-10 bg-white border border-slate-300 rounded-lg text-sm px-3 pr-10 outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all font-medium text-slate-800 cursor-pointer"
+                          />
+                          <div className="absolute right-2 flex items-center">
+                            <input
+                              type="date"
+                              id="vendor-approved-person-datefrom-picker"
+                              tabIndex={-1}
+                              value={extractDateOnly(personForm.dateFrom)}
+                              min={getIstTodayDateStr()}
+                              max={(() => {
+                                const todayStr = getIstTodayDateStr();
+                                const maxStr = extractDateOnly(passData?.validUpto);
+                                return maxStr && maxStr >= todayStr ? maxStr : undefined;
+                              })()}
+                              onChange={(e) => {
+                                if (!e.target.value) return;
+                                const nextDateFrom = lockDateFromToSixAm(e.target.value);
+                                setPersonForm((prev) => ({
+                                  ...prev,
+                                  dateFrom: nextDateFrom,
+                                  dateTo:
+                                    calculatePassDateTo(
+                                      nextDateFrom,
+                                      prev.passPeriod,
+                                      prev.passType,
+                                    ) || prev.dateTo,
+                                }));
+                              }}
+                              className="sr-only"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const picker = document.getElementById(
+                                  "vendor-approved-person-datefrom-picker",
+                                );
+                                if (picker && typeof picker.showPicker === "function") {
+                                  picker.showPicker();
+                                } else if (picker) {
+                                  picker.focus();
+                                  picker.click();
+                                }
+                              }}
+                              className="p-1.5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                              title="Choose Start Date (time locked to 06:00 AM)"
+                            >
+                              <Calendar className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
                       </td>
                       <td className="p-3 border-r border-slate-200 flex items-center gap-2">
                         <input
@@ -3597,18 +3646,74 @@ export default function VendorPassApprovedPage() {
                         </div>
                       </td>
                       <td className="p-3 border-r border-slate-200">
-                        <input
-                          type="datetime-local"
-                          value={vehicleForm.dateFrom}
-                          min={getCurrentDateTime()}
-                          onChange={(e) =>
-                            setVehicleForm({
-                              ...vehicleForm,
-                              dateFrom: e.target.value,
-                            })
-                          }
-                          className="w-full h-10 border border-slate-300 rounded-lg text-sm px-3 outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
-                        />
+                        <div className="relative flex items-center">
+                          <input
+                            type="text"
+                            readOnly
+                            placeholder="DD/MM/YYYY, 06:00 AM"
+                            value={formatDateTimeSixAmDisplay(vehicleForm.dateFrom)}
+                            onClick={() => {
+                              const picker = document.getElementById(
+                                "vendor-approved-vehicle-datefrom-picker",
+                              );
+                              if (picker && typeof picker.showPicker === "function") {
+                                picker.showPicker();
+                              } else if (picker) {
+                                picker.focus();
+                                picker.click();
+                              }
+                            }}
+                            title="Start time is fixed to 06:00 AM IST; click to pick start date"
+                            className="w-full h-10 bg-white border border-slate-300 rounded-lg text-sm px-3 pr-10 outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all font-medium text-slate-800 cursor-pointer"
+                          />
+                          <div className="absolute right-2 flex items-center">
+                            <input
+                              type="date"
+                              id="vendor-approved-vehicle-datefrom-picker"
+                              tabIndex={-1}
+                              value={extractDateOnly(vehicleForm.dateFrom)}
+                              min={getIstTodayDateStr()}
+                              max={(() => {
+                                const todayStr = getIstTodayDateStr();
+                                const maxStr = extractDateOnly(passData?.validUpto);
+                                return maxStr && maxStr >= todayStr ? maxStr : undefined;
+                              })()}
+                              onChange={(e) => {
+                                if (!e.target.value) return;
+                                const nextDateFrom = lockDateFromToSixAm(e.target.value);
+                                setVehicleForm((prev) => ({
+                                  ...prev,
+                                  dateFrom: nextDateFrom,
+                                  dateTo:
+                                    calculatePassDateTo(
+                                      nextDateFrom,
+                                      prev.passPeriod,
+                                      prev.passType,
+                                    ) || prev.dateTo,
+                                }));
+                              }}
+                              className="sr-only"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const picker = document.getElementById(
+                                  "vendor-approved-vehicle-datefrom-picker",
+                                );
+                                if (picker && typeof picker.showPicker === "function") {
+                                  picker.showPicker();
+                                } else if (picker) {
+                                  picker.focus();
+                                  picker.click();
+                                }
+                              }}
+                              className="p-1.5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                              title="Choose Start Date (time locked to 06:00 AM)"
+                            >
+                              <Calendar className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
                       </td>
                       <td className="p-3 border-r border-slate-200">
                         <input

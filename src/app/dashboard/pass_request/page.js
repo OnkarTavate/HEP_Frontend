@@ -54,6 +54,15 @@ import {
   getPassRequestCategory,
   getItemCategoryTag,
 } from "@/utils/passCategoryHelper";
+import {
+  PASS_EXPIRY_TIME,
+  getIstTodayDateStr,
+  extractDateOnly,
+  getDefaultDateFrom,
+  lockDateFromToSixAm,
+  lockDateToToFiveFiftyNine,
+  calculatePassDateTo,
+} from "@/lib/passDateHelpers";
 
 const isOilDockArea = (val) => {
   if (!val) return false;
@@ -182,19 +191,8 @@ const formatDateTimeDisplayToISO = (displayStr) => {
   return `${isoDate}T00:00`;
 };
 
-const getCurrentDateTime = () => {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  const hh = String(now.getHours()).padStart(2, "0");
-  const min = String(now.getMinutes()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
-};
-
-// All passes — daily, monthly, yearly — must expire at 05:59 AM on the
-// computed end date, regardless of the time selected for dateFrom.
-const PASS_EXPIRY_TIME = "05:59";
+const getCurrentDateTime = getDefaultDateFrom;
+const calculateDateTo = calculatePassDateTo;
 
 /* ════════════════════════════════════════════════════════════════════════
    Charges for Harbour Entry Permit (HEP)
@@ -297,38 +295,6 @@ const resolveEffectiveHepRates = (feeMaster) => {
     VEHICLE: buildRate("VEHICLE"),
     CARGO: buildRate("CARGO"),
   };
-};
-
-const calculateDateTo = (fromDate, period, type) => {
-  if (!fromDate || !period) return "";
-
-  const [datePart] = String(fromDate).split("T");
-  const [year, month, day] = datePart.split("-").map(Number);
-  if (!year || !month || !day) return "";
-
-  const d = new Date(year, month - 1, day); // local midnight — no UTC shift
-  if (isNaN(d.getTime())) return "";
-
-  const p = parseInt(period, 10);
-
-  if (type === "DAILY" || type === "1" || type === 1) {
-    d.setDate(d.getDate() + p); // +1 day for 1-day pass ✅
-  } else if (type === "MONTHLY" || type === "2" || type === 2) {
-    d.setMonth(d.getMonth() + p); // +1 month, same day ✅
-  } else if (
-    type === "YEARLY" ||
-    type === "ANNUAL" ||
-    type === "3" ||
-    type === 3
-  ) {
-    d.setFullYear(d.getFullYear() + p); // +1 year, same day ✅
-  }
-
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  // All passes expire at 05:59 AM on the computed end date.
-  return `${yyyy}-${mm}-${dd}T${PASS_EXPIRY_TIME}`;
 };
 
 const formatDateGB = (dateInput) => {
@@ -1174,7 +1140,7 @@ export default function PassRequestPage() {
       .toUpperCase();
 
     if (
-      (raw === "ACTIVE" || raw === "DISABLED") &&
+      (raw === "ACTIVE" || raw === "INACTIVE" || raw === "DISABLED") &&
       workflowStatus === "APPROVED" &&
       entity?.dateTo
     ) {
@@ -1348,8 +1314,8 @@ export default function PassRequestPage() {
 
     return (
       String(v.status || "").toLowerCase() === "approved" &&
-      getPassStatus(v) === "ACTIVE" &&
-      isCurrentlyActive(v)
+      ["ACTIVE", "INACTIVE"].includes(getPassStatus(v)) &&
+      Boolean(v?.dateFrom && v?.dateTo)
     );
   };
 
@@ -1380,8 +1346,8 @@ export default function PassRequestPage() {
 
     return (
       String(p.status || "").toLowerCase() === "approved" &&
-      getPassStatus(p) === "ACTIVE" &&
-      isCurrentlyActive(p)
+      ["ACTIVE", "INACTIVE"].includes(getPassStatus(p)) &&
+      Boolean(p?.dateFrom && p?.dateTo)
     );
   };
 
@@ -2104,52 +2070,6 @@ export default function PassRequestPage() {
     effectiveHepRates,
   ]);
 
-  // Live running time: update dateFrom every 30s while person modal is open
-  useEffect(() => {
-    // if (!modals.person) return;
-    if (
-      !modals.person ||
-      editingPersonIndex !== null ||
-      editingRevertedEntity?.type === "person"
-    ) {
-      return;
-    }
-
-    const interval = setInterval(() => {
-      if (personActivePass) return;
-      const now = getCurrentDateTime();
-      setPersonForm((prev) => {
-        const newDateTo = calculateDateTo(now, prev.passPeriod, prev.passType);
-        return { ...prev, dateFrom: now, dateTo: newDateTo };
-      });
-    }, 30000);
-
-    return () => clearInterval(interval);
-  }, [modals.person, editingPersonIndex, editingRevertedEntity, personActivePass]);
-
-  // Live running time: update dateFrom every 30s while vehicle modal is open
-  useEffect(() => {
-    // if (!modals.vehicle) return;
-    if (
-      !modals.vehicle ||
-      editingVehicleIndex !== null ||
-      editingRevertedEntity?.type === "vehicle"
-    ) {
-      return;
-    }
-
-    const interval = setInterval(() => {
-      if (vehicleActivePass) return;
-      const now = getCurrentDateTime();
-      setVehicleForm((prev) => {
-        const newDateTo = calculateDateTo(now, prev.passPeriod, prev.passType);
-        return { ...prev, dateFrom: now, dateTo: newDateTo };
-      });
-    }, 30000);
-
-    return () => clearInterval(interval);
-  }, [modals.vehicle, editingVehicleIndex, editingRevertedEntity, vehicleActivePass]);
-
   useEffect(() => {
     const natObj = (masterData.nationalities || []).find(
       (n) => String(n.id || n.value) === String(personForm.nationality),
@@ -2754,9 +2674,12 @@ export default function PassRequestPage() {
           : String(data.dob)
         : "";
 
-      const dateFromValue = data.dateFrom
-        ? new Date(data.dateFrom).toISOString().slice(0, 16)
-        : getCurrentDateTime();
+      const todayStr = getIstTodayDateStr();
+      const masterDateOnly = extractDateOnly(data.dateFrom);
+      const dateFromValue =
+        masterDateOnly && masterDateOnly >= todayStr
+          ? lockDateFromToSixAm(masterDateOnly)
+          : getDefaultDateFrom();
 
       const dateToValue = calculateDateTo(
         dateFromValue,
@@ -2814,9 +2737,7 @@ export default function PassRequestPage() {
         // 🚀 FIX: Pre-fill pass type and dates so UI reacts correctly
         passType: passTypeVal,
         passPeriod: data.passPeriod ? String(data.passPeriod) : "1",
-        dateFrom: data.dateFrom
-          ? new Date(data.dateFrom).toISOString().slice(0, 16)
-          : getCurrentDateTime(),
+        dateFrom: dateFromValue,
         dateTo: dateToValue,
 
         // Map Existing Files
@@ -2900,9 +2821,12 @@ export default function PassRequestPage() {
             ? "3"
             : "1";
       console.log("MASTER VEHICLE DATA918", JSON.stringify(data, null, 2));
-      const dateFromValue = data.dateFrom
-        ? new Date(data.dateFrom).toISOString().slice(0, 16)
-        : getCurrentDateTime();
+      const todayStr = getIstTodayDateStr();
+      const masterDateOnly = extractDateOnly(data.dateFrom);
+      const dateFromValue =
+        masterDateOnly && masterDateOnly >= todayStr
+          ? lockDateFromToSixAm(masterDateOnly)
+          : getDefaultDateFrom();
 
       const dateToValue = calculateDateTo(
         dateFromValue,
@@ -2928,9 +2852,7 @@ export default function PassRequestPage() {
         // 🚀 FIX: Pre-fill pass type and dates
         passType: passTypeVal,
         passPeriod: data.passPeriod ? String(data.passPeriod) : "1",
-        dateFrom: data.dateFrom
-          ? new Date(data.dateFrom).toISOString().slice(0, 16)
-          : getCurrentDateTime(),
+        dateFrom: dateFromValue,
         dateTo: dateToValue,
 
         // Map Existing Files
@@ -5308,16 +5230,8 @@ export default function PassRequestPage() {
         hepType: resolvedHepType,
         passType: passTypeId,
         passPeriod: entity.passPeriod || "1",
-        dateFrom: entity.dateFrom
-          ? (entity.dateFrom.includes("T")
-            ? entity.dateFrom.split("T")[0]
-            : entity.dateFrom) + "T00:00"
-          : "",
-        dateTo: entity.dateTo
-          ? (entity.dateTo.includes("T")
-            ? entity.dateTo.split("T")[0]
-            : entity.dateTo) + "T00:00"
-          : "",
+        dateFrom: entity.dateFrom ? lockDateFromToSixAm(entity.dateFrom) : "",
+        dateTo: entity.dateTo ? lockDateToToFiveFiftyNine(entity.dateTo) : "",
         amount: entity.amount || "",
         nationality: nationalityId,
         country: resolvedCountry,
@@ -5439,16 +5353,8 @@ export default function PassRequestPage() {
         rcValidity: entity.rcValidity ? entity.rcValidity.split("T")[0] : "",
         passType: passTypeId,
         passPeriod: entity.passPeriod || "",
-        dateFrom: entity.dateFrom
-          ? (entity.dateFrom.includes("T")
-            ? entity.dateFrom.split("T")[0]
-            : entity.dateFrom) + "T00:00"
-          : "",
-        dateTo: entity.dateTo
-          ? (entity.dateTo.includes("T")
-            ? entity.dateTo.split("T")[0]
-            : entity.dateTo) + "T00:00"
-          : "",
+        dateFrom: entity.dateFrom ? lockDateFromToSixAm(entity.dateFrom) : "",
+        dateTo: entity.dateTo ? lockDateToToFiveFiftyNine(entity.dateTo) : "",
         amount: entity.amount || "",
 
         // Preserve newly uploaded files
@@ -9356,23 +9262,50 @@ export default function PassRequestPage() {
                         <div className="relative flex items-center">
                           <input
                             type="text"
-                            placeholder="DD/MM/YYYY, hh:mm AM/PM"
+                            readOnly
+                            placeholder="DD/MM/YYYY, 06:00 AM"
                             value={formatDateTimeISOToDisplay(
                               personForm.dateFrom,
                             )}
-                            onChange={(e) => {
-                              const iso = formatDateTimeDisplayToISO(
-                                e.target.value,
+                            onClick={() => {
+                              const picker = document.getElementById(
+                                "dateFrom-person-hidden-picker",
                               );
-                              if (iso) {
+                              if (picker && typeof picker.showPicker === "function") {
+                                picker.showPicker();
+                              } else if (picker) {
+                                picker.focus();
+                                picker.click();
+                              }
+                            }}
+                            title="Start time is fixed to 06:00 AM IST; click to pick start date"
+                            className="w-full h-10 bg-white border border-slate-300 rounded-lg text-sm px-3 pr-10 outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all font-medium text-slate-800 cursor-pointer"
+                          />
+                          <div className="absolute right-2 flex items-center">
+                            <input
+                              type="date"
+                              id="dateFrom-person-hidden-picker"
+                              tabIndex={-1}
+                              value={extractDateOnly(personForm.dateFrom)}
+                              min={
+                                extractDateOnly(
+                                  personActivePass?.earliestNewDateFrom,
+                                ) || getIstTodayDateStr()
+                              }
+                              onChange={(e) => {
+                                if (!e.target.value) return;
+                                const nextIso = lockDateFromToSixAm(e.target.value);
                                 if (
                                   personActivePass?.dateTo &&
-                                  new Date(iso) <= new Date(personActivePass.dateTo)
+                                  new Date(`${nextIso}:00+05:30`) <=
+                                    new Date(personActivePass.dateTo)
                                 ) {
                                   toast.error(
                                     `Date restricted: active pass valid until ${personActivePass.displayDateTo}. Start date adjusted.`
                                   );
-                                  const clamped = personActivePass.earliestNewDateFrom;
+                                  const clamped = lockDateFromToSixAm(
+                                    personActivePass.earliestNewDateFrom,
+                                  );
                                   setPersonForm((prev) => ({
                                     ...prev,
                                     dateFrom: clamped,
@@ -9381,29 +9314,8 @@ export default function PassRequestPage() {
                                 }
                                 setPersonForm((prev) => ({
                                   ...prev,
-                                  dateFrom: iso,
+                                  dateFrom: nextIso,
                                 }));
-                              }
-                            }}
-                            className="w-full h-10 border border-slate-300 rounded-lg text-sm px-3 pr-10 outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all font-medium text-slate-800"
-                          />
-                          <div className="absolute right-2 flex items-center">
-                            <input
-                              type="datetime-local"
-                              id="dateFrom-person-hidden-picker"
-                              tabIndex={-1}
-                              value={personForm.dateFrom || ""}
-                              min={
-                                personActivePass?.earliestNewDateFrom ||
-                                getCurrentDateTime()
-                              }
-                              onChange={(e) => {
-                                if (e.target.value) {
-                                  setPersonForm((prev) => ({
-                                    ...prev,
-                                    dateFrom: e.target.value,
-                                  }));
-                                }
                               }}
                               className="sr-only"
                             />
@@ -9424,7 +9336,7 @@ export default function PassRequestPage() {
                                 }
                               }}
                               className="p-1.5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                              title="Choose Date & Time from calendar"
+                              title="Choose Start Date (time locked to 06:00 AM)"
                             >
                               <Calendar className="h-4 w-4" />
                             </button>
@@ -10238,23 +10150,50 @@ export default function PassRequestPage() {
                         <div className="relative flex items-center">
                           <input
                             type="text"
-                            placeholder="DD/MM/YYYY, hh:mm AM/PM"
+                            readOnly
+                            placeholder="DD/MM/YYYY, 06:00 AM"
                             value={formatDateTimeISOToDisplay(
                               vehicleForm.dateFrom,
                             )}
-                            onChange={(e) => {
-                              const iso = formatDateTimeDisplayToISO(
-                                e.target.value,
+                            onClick={() => {
+                              const picker = document.getElementById(
+                                "dateFrom-vehicle-hidden-picker",
                               );
-                              if (iso) {
+                              if (picker && typeof picker.showPicker === "function") {
+                                picker.showPicker();
+                              } else if (picker) {
+                                picker.focus();
+                                picker.click();
+                              }
+                            }}
+                            title="Start time is fixed to 06:00 AM IST; click to pick start date"
+                            className="w-full h-10 bg-white border border-slate-300 rounded-lg text-sm px-3 pr-10 outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all font-medium text-slate-800 cursor-pointer"
+                          />
+                          <div className="absolute right-2 flex items-center">
+                            <input
+                              type="date"
+                              id="dateFrom-vehicle-hidden-picker"
+                              tabIndex={-1}
+                              value={extractDateOnly(vehicleForm.dateFrom)}
+                              min={
+                                extractDateOnly(
+                                  vehicleActivePass?.earliestNewDateFrom,
+                                ) || getIstTodayDateStr()
+                              }
+                              onChange={(e) => {
+                                if (!e.target.value) return;
+                                const nextIso = lockDateFromToSixAm(e.target.value);
                                 if (
                                   vehicleActivePass?.dateTo &&
-                                  new Date(iso) <= new Date(vehicleActivePass.dateTo)
+                                  new Date(`${nextIso}:00+05:30`) <=
+                                    new Date(vehicleActivePass.dateTo)
                                 ) {
                                   toast.error(
                                     `Date restricted: active pass valid until ${vehicleActivePass.displayDateTo}. Start date adjusted.`
                                   );
-                                  const clamped = vehicleActivePass.earliestNewDateFrom;
+                                  const clamped = lockDateFromToSixAm(
+                                    vehicleActivePass.earliestNewDateFrom,
+                                  );
                                   setVehicleForm((prev) => ({
                                     ...prev,
                                     dateFrom: clamped,
@@ -10263,29 +10202,8 @@ export default function PassRequestPage() {
                                 }
                                 setVehicleForm((prev) => ({
                                   ...prev,
-                                  dateFrom: iso,
+                                  dateFrom: nextIso,
                                 }));
-                              }
-                            }}
-                            className="w-full h-10 border border-slate-300 rounded-lg text-sm px-3 pr-10 outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all font-medium text-slate-800"
-                          />
-                          <div className="absolute right-2 flex items-center">
-                            <input
-                              type="datetime-local"
-                              id="dateFrom-vehicle-hidden-picker"
-                              tabIndex={-1}
-                              value={vehicleForm.dateFrom || ""}
-                              min={
-                                vehicleActivePass?.earliestNewDateFrom ||
-                                getCurrentDateTime()
-                              }
-                              onChange={(e) => {
-                                if (e.target.value) {
-                                  setVehicleForm((prev) => ({
-                                    ...prev,
-                                    dateFrom: e.target.value,
-                                  }));
-                                }
                               }}
                               className="sr-only"
                             />
@@ -10306,7 +10224,7 @@ export default function PassRequestPage() {
                                 }
                               }}
                               className="p-1.5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
-                              title="Choose Date & Time from calendar"
+                              title="Choose Start Date (time locked to 06:00 AM)"
                             >
                               <Calendar className="h-4 w-4" />
                             </button>
