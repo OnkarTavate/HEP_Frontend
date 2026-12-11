@@ -262,7 +262,7 @@ function MaterialPassDetailViewModal({ meta, passData, onClose, onPrintQR, isPri
     setExpandedRemarks((prev) => ({ ...prev, [i]: !prev[i] }));
 
   const Icon = meta.icon;
-  const isReturnablePass = meta.key === "RETURNABLE";
+  const isReturnablePass = String(meta.key || "").toUpperCase() === "RETURNABLE";
   const effectiveFilter = isReturnablePass ? movementFilter : "ENTRY";
 
   const materials = (passData.materials || [])
