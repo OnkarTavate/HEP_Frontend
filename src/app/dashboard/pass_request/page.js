@@ -1211,6 +1211,33 @@ export default function PassRequestPage() {
   //   );
   // };
 
+  const isRevertedFromExpiredConversion = (entity) => {
+    if (!entity || isOilDockArea(entity.accessAreaId || entity.accessArea)) {
+      return false;
+    }
+    const essState = String(entity.essentialWorkflowState || "")
+      .trim()
+      .toUpperCase();
+    if (
+      essState === "EXPIRED_PERSON_ESSENTIAL" ||
+      essState === "EXPIRED_VEHICLE_ESSENTIAL"
+    ) {
+      return true;
+    }
+    const convStatus = String(entity.conversionStatus || "")
+      .trim()
+      .toUpperCase();
+    if (convStatus === "EXPIRED") return true;
+    if (
+      convStatus === "APPROVED" &&
+      entity.conversionEndDate &&
+      !isEntityConversionActive(entity)
+    ) {
+      return true;
+    }
+    return false;
+  };
+
   const isPassApprovedAndActive = (entity) => {
     const passType = String(entity?.passType || "")
       .trim()
@@ -1218,14 +1245,17 @@ export default function PassRequestPage() {
 
     const vehicleTypeId = Number(entity?.vehicleTypeId);
 
-    const essentialWorkflowState = String(entity?.essentialWorkflowState || "")
-      .trim()
-      .toUpperCase();
+    const essentialWorkflowState = isRevertedFromExpiredConversion(entity)
+      ? ""
+      : String(entity?.essentialWorkflowState || "")
+          .trim()
+          .toUpperCase();
 
     const isEssentialVehicle =
-      essentialWorkflowState.endsWith("_ESSENTIAL") ||
-      (entity?.essentialDepartmentId !== null &&
-        entity?.essentialDepartmentId !== undefined);
+      !isRevertedFromExpiredConversion(entity) &&
+      (essentialWorkflowState.endsWith("_ESSENTIAL") ||
+        (entity?.essentialDepartmentId !== null &&
+          entity?.essentialDepartmentId !== undefined));
 
     // ------------------------------------------------------------
     // ESSENTIAL OIL DOCK
@@ -1269,6 +1299,21 @@ export default function PassRequestPage() {
     );
   };
 
+  const isEligibleForEssentialConversion = (entity) => {
+    if (!entity) return false;
+    if (!isPassApprovedAndActive(entity)) return false;
+    if (isEntityConversionPending(entity) || isEntityConversionActive(entity)) {
+      return false;
+    }
+    const isAlreadyEssential =
+      !isRevertedFromExpiredConversion(entity) &&
+      (Boolean(entity.essentialWorkflowState) ||
+        (entity.essentialDepartmentId !== null &&
+          entity.essentialDepartmentId !== undefined) ||
+        isOilDockArea(entity.accessAreaId || entity.accessArea));
+    return !isAlreadyEssential;
+  };
+
   const canPrintVehicleQR = (v) => {
     if (!v) return false;
     const passType = String(v.passType || "")
@@ -1291,13 +1336,16 @@ export default function PassRequestPage() {
     }
 
     // Essential vehicles check
-    const essentialWorkflowState = String(v.essentialWorkflowState || "")
-      .trim()
-      .toUpperCase();
+    const essentialWorkflowState = isRevertedFromExpiredConversion(v)
+      ? ""
+      : String(v.essentialWorkflowState || "")
+          .trim()
+          .toUpperCase();
     const isEssentialVehicle =
-      essentialWorkflowState.endsWith("_ESSENTIAL") ||
-      (v.essentialDepartmentId !== null &&
-        v.essentialDepartmentId !== undefined);
+      !isRevertedFromExpiredConversion(v) &&
+      (essentialWorkflowState.endsWith("_ESSENTIAL") ||
+        (v.essentialDepartmentId !== null &&
+          v.essentialDepartmentId !== undefined));
     if (
       isEssentialVehicle &&
       essentialWorkflowState !== "COMPLETED_ESSENTIAL"
@@ -1321,13 +1369,16 @@ export default function PassRequestPage() {
 
   const canPrintPersonQR = (p) => {
     if (!p) return false;
-    const essentialWorkflowState = String(p.essentialWorkflowState || "")
-      .trim()
-      .toUpperCase();
+    const essentialWorkflowState = isRevertedFromExpiredConversion(p)
+      ? ""
+      : String(p.essentialWorkflowState || "")
+          .trim()
+          .toUpperCase();
     const isEssentialPerson =
-      essentialWorkflowState.endsWith("_ESSENTIAL") ||
-      (p.essentialDepartmentId !== null &&
-        p.essentialDepartmentId !== undefined);
+      !isRevertedFromExpiredConversion(p) &&
+      (essentialWorkflowState.endsWith("_ESSENTIAL") ||
+        (p.essentialDepartmentId !== null &&
+          p.essentialDepartmentId !== undefined));
     if (
       isEssentialPerson &&
       essentialWorkflowState !== "COMPLETED_ESSENTIAL" &&
@@ -7103,15 +7154,15 @@ export default function PassRequestPage() {
 
                       const unpaidApprovedPersons = (pass.persons || []).filter(
                         (p) => String(p.status || "").toLowerCase() === "approved" &&
-                               String(p.paymentStatus || "").toUpperCase() !== "PAID" &&
-                               p.qrEntitlement !== "LEGACY_ACCOUNT_VERIFIED" &&
-                               isEntityValid(p)
+                          String(p.paymentStatus || "").toUpperCase() !== "PAID" &&
+                          p.qrEntitlement !== "LEGACY_ACCOUNT_VERIFIED" &&
+                          isEntityValid(p)
                       ).length;
                       const unpaidApprovedVehicles = (pass.vehicles || []).filter(
                         (v) => String(v.status || "").toLowerCase() === "approved" &&
-                               String(v.paymentStatus || "").toUpperCase() !== "PAID" &&
-                               v.qrEntitlement !== "LEGACY_ACCOUNT_VERIFIED" &&
-                               isEntityValid(v)
+                          String(v.paymentStatus || "").toUpperCase() !== "PAID" &&
+                          v.qrEntitlement !== "LEGACY_ACCOUNT_VERIFIED" &&
+                          isEntityValid(v)
                       ).length;
                       const totalUnpaidApproved = unpaidApprovedPersons + unpaidApprovedVehicles;
 
@@ -7167,7 +7218,7 @@ export default function PassRequestPage() {
                                 )}
                                 {hasActiveConversion && (
                                   <span className="self-start px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                    ⚡ ESSENTIAL PASS ACTIVE
+                                    ⚡ ESSENTIAL PASS
                                   </span>
                                 )}
                               </div>
@@ -8863,7 +8914,7 @@ export default function PassRequestPage() {
                     <label className="text-xs font-bold text-slate-700 uppercase">
                       Photographs <span className="text-red-500">*</span>
                     </label>
-+
+                    +
                     <div className="mb-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {/* Always available — replacing the uploaded photo must
@@ -9298,7 +9349,7 @@ export default function PassRequestPage() {
                                 if (
                                   personActivePass?.dateTo &&
                                   new Date(`${nextIso}:00+05:30`) <=
-                                    new Date(personActivePass.dateTo)
+                                  new Date(personActivePass.dateTo)
                                 ) {
                                   toast.error(
                                     `Date restricted: active pass valid until ${personActivePass.displayDateTo}. Start date adjusted.`
@@ -10038,7 +10089,7 @@ export default function PassRequestPage() {
                       <span className="font-bold underline">{vehicleActivePass.displayDateTo}</span>.                      A new pass can only be applied starting from{" "}
                       <span className="font-bold underline">
                         {formatDateTimeISOToDisplay(vehicleActivePass.earliestNewDateFrom)}
-                      </span>. 
+                      </span>.
                     </p>
                   </div>
                 </div>
@@ -10186,7 +10237,7 @@ export default function PassRequestPage() {
                                 if (
                                   vehicleActivePass?.dateTo &&
                                   new Date(`${nextIso}:00+05:30`) <=
-                                    new Date(vehicleActivePass.dateTo)
+                                  new Date(vehicleActivePass.dateTo)
                                 ) {
                                   toast.error(
                                     `Date restricted: active pass valid until ${vehicleActivePass.displayDateTo}. Start date adjusted.`
@@ -10674,22 +10725,7 @@ export default function PassRequestPage() {
                             {(() => {
                               const eligiblePersons = (
                                 selectedPassDetails.persons || []
-                              ).filter(
-                                (p) =>
-                                  (isPassApprovedAndActive(p) ||
-                                    String(p.status || "").toLowerCase() ===
-                                    "approved") &&
-                                  !isEntityConversionPending(p) &&
-                                  !isEntityConversionActive(p) &&
-                                  !(
-                                    Boolean(p.essentialWorkflowState) ||
-                                    (p.essentialDepartmentId !== null &&
-                                      p.essentialDepartmentId !== undefined) ||
-                                    isOilDockArea(
-                                      p.accessAreaId || p.accessArea,
-                                    )
-                                  ),
-                              );
+                              ).filter(isEligibleForEssentialConversion);
                               return (
                                 <input
                                   type="checkbox"
@@ -10773,12 +10809,7 @@ export default function PassRequestPage() {
                                 p.essentialDepartmentId !== undefined) ||
                               isOilDockArea(p.accessAreaId || p.accessArea) ||
                               isConversionActive;
-                            const isEligible =
-                              (isPassApprovedAndActive(p) ||
-                                String(p.status || "").toLowerCase() ===
-                                "approved") &&
-                              !isPendingConversion &&
-                              !isAlreadyEssential;
+                            const isEligible = isEligibleForEssentialConversion(p);
                             const isChecked = selectedConversionPersons.some(
                               (item) => item.id === p.id,
                             );
@@ -10867,7 +10898,18 @@ export default function PassRequestPage() {
                                       className="w-4 h-4 rounded border-slate-300 bg-slate-100 opacity-30 cursor-not-allowed"
                                     />
                                   ) : (
-                                    <span className="text-slate-300">-</span>
+                                    <span
+                                      className="text-slate-300"
+                                      title={
+                                        isPassExpired(p)
+                                          ? "Expired pass cannot be converted"
+                                          : isPassDisabled(p)
+                                            ? "Disabled pass cannot be converted"
+                                            : "Only active ordinary passes can be converted"
+                                      }
+                                    >
+                                      -
+                                    </span>
                                   )}
                                 </td>
                                 <td className="p-3 text-xs font-mono font-bold text-[#0a1e4d] whitespace-nowrap">
@@ -10905,19 +10947,19 @@ export default function PassRequestPage() {
                                     <span
                                       className={`px-2 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${String(p.status || "").toUpperCase() ===
                                         "APPROVED"
-                                          ? String(p.paymentStatus || "").toUpperCase() === "PAID"
-                                            ? "bg-emerald-100 text-emerald-700 border border-emerald-300"
-                                            : "bg-amber-100 text-amber-800 border border-amber-300"
+                                        ? String(p.paymentStatus || "").toUpperCase() === "PAID"
+                                          ? "bg-emerald-100 text-emerald-700 border border-emerald-300"
+                                          : "bg-amber-100 text-amber-800 border border-amber-300"
+                                        : String(
+                                          p.status || "",
+                                        ).toUpperCase() === "REJECTED"
+                                          ? "bg-red-100 text-red-700"
                                           : String(
-                                                p.status || "",
-                                              ).toUpperCase() === "REJECTED"
-                                            ? "bg-red-100 text-red-700"
-                                            : String(
-                                                  p.status || "",
-                                                ).toUpperCase() === "REVERTED"
-                                              ? "bg-amber-100 text-amber-700"
-                                              : "bg-blue-100 text-blue-700"
-                                      }`}
+                                            p.status || "",
+                                          ).toUpperCase() === "REVERTED"
+                                            ? "bg-amber-100 text-amber-700"
+                                            : "bg-blue-100 text-blue-700"
+                                        }`}
                                     >
                                       {String(p.status || "").toUpperCase() === "APPROVED"
                                         ? String(p.paymentStatus || "").toUpperCase() === "PAID"
@@ -10983,22 +11025,7 @@ export default function PassRequestPage() {
                             {(() => {
                               const eligibleVehicles = (
                                 selectedPassDetails.vehicles || []
-                              ).filter(
-                                (v) =>
-                                  (isPassApprovedAndActive(v) ||
-                                    String(v.status || "").toLowerCase() ===
-                                    "approved") &&
-                                  !isEntityConversionPending(v) &&
-                                  !isEntityConversionActive(v) &&
-                                  !(
-                                    Boolean(v.essentialWorkflowState) ||
-                                    (v.essentialDepartmentId !== null &&
-                                      v.essentialDepartmentId !== undefined) ||
-                                    isOilDockArea(
-                                      v.accessAreaId || v.accessArea,
-                                    )
-                                  ),
-                              );
+                              ).filter(isEligibleForEssentialConversion);
                               return (
                                 <input
                                   type="checkbox"
@@ -11083,12 +11110,7 @@ export default function PassRequestPage() {
                                 v.essentialDepartmentId !== undefined) ||
                               isOilDockArea(v.accessAreaId || v.accessArea) ||
                               isConversionActive;
-                            const isEligible =
-                              (isPassApprovedAndActive(v) ||
-                                String(v.status || "").toLowerCase() ===
-                                "approved") &&
-                              !isPendingConversion &&
-                              !isAlreadyEssential;
+                            const isEligible = isEligibleForEssentialConversion(v);
                             const isChecked = selectedConversionVehicles.some(
                               (item) => item.id === v.id,
                             );
@@ -11179,7 +11201,18 @@ export default function PassRequestPage() {
                                       className="w-4 h-4 rounded border-slate-300 bg-slate-100 opacity-30 cursor-not-allowed"
                                     />
                                   ) : (
-                                    <span className="text-slate-300">-</span>
+                                    <span
+                                      className="text-slate-300"
+                                      title={
+                                        isPassExpired(v)
+                                          ? "Expired pass cannot be converted"
+                                          : isPassDisabled(v)
+                                            ? "Disabled pass cannot be converted"
+                                            : "Only active ordinary passes can be converted"
+                                      }
+                                    >
+                                      -
+                                    </span>
                                   )}
                                 </td>
                                 <td className="p-3 text-xs font-mono font-bold text-[#0a1e4d] whitespace-nowrap">
@@ -11256,17 +11289,16 @@ export default function PassRequestPage() {
                                       const isPaid = String(v.paymentStatus || "").toUpperCase() === "PAID";
                                       return (
                                         <span
-                                          className={`px-2 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${
-                                            rawStatus === "APPROVED"
-                                              ? isPaid
-                                                ? "bg-emerald-100 text-emerald-700 border border-emerald-300"
-                                                : "bg-amber-100 text-amber-800 border border-amber-300"
-                                              : rawStatus === "REJECTED"
-                                                ? "bg-red-100 text-red-700"
-                                                : rawStatus === "REVERTED"
-                                                  ? "bg-amber-100 text-amber-700"
-                                                  : "bg-blue-100 text-blue-700"
-                                          }`}
+                                          className={`px-2 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${rawStatus === "APPROVED"
+                                            ? isPaid
+                                              ? "bg-emerald-100 text-emerald-700 border border-emerald-300"
+                                              : "bg-amber-100 text-amber-800 border border-amber-300"
+                                            : rawStatus === "REJECTED"
+                                              ? "bg-red-100 text-red-700"
+                                              : rawStatus === "REVERTED"
+                                                ? "bg-amber-100 text-amber-700"
+                                                : "bg-blue-100 text-blue-700"
+                                            }`}
                                         >
                                           {rawStatus === "APPROVED"
                                             ? isPaid
@@ -12447,22 +12479,22 @@ export default function PassRequestPage() {
                       <div
                         key={person.id}
                         className={`p-4 rounded-xl border-2 transition-all ${person.status === "reverted"
-                            ? "bg-white border-amber-300"
-                            : "bg-green-50 border-green-300"
+                          ? "bg-white border-amber-300"
+                          : "bg-green-50 border-green-300"
                           }`}
                       >
                         <div className="flex items-start justify-between mb-3">
                           <div className="flex items-center gap-3">
                             <div
                               className={`w-10 h-10 rounded-full flex items-center justify-center ${person.status === "reverted"
-                                  ? "bg-amber-100"
-                                  : "bg-green-100"
+                                ? "bg-amber-100"
+                                : "bg-green-100"
                                 }`}
                             >
                               <User
                                 className={`h-5 w-5 ${person.status === "reverted"
-                                    ? "text-amber-600"
-                                    : "text-green-600"
+                                  ? "text-amber-600"
+                                  : "text-green-600"
                                   }`}
                               />
                             </div>
@@ -12489,8 +12521,8 @@ export default function PassRequestPage() {
                           </div>
                           <span
                             className={`px-2 py-1 rounded-full text-xs font-semibold ${person.status === "updated"
-                                ? "bg-green-100 text-green-700"
-                                : "bg-amber-100 text-amber-700"
+                              ? "bg-green-100 text-green-700"
+                              : "bg-amber-100 text-amber-700"
                               }`}
                           >
                             {person.status === "updated"
@@ -12587,10 +12619,10 @@ export default function PassRequestPage() {
                                   )
                               }
                               className={`w-full py-2 rounded-lg text-sm font-semibold transition-colors flex items-center justify-center gap-2 ${person.status === "updated"
-                                  ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                                  : person.conversionStatus === "REVERTED"
-                                    ? "bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
-                                    : "bg-amber-500 hover:bg-amber-600 text-white"
+                                ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                                : person.conversionStatus === "REVERTED"
+                                  ? "bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
+                                  : "bg-amber-500 hover:bg-amber-600 text-white"
                                 }`}
                             >
                               {person.conversionStatus === "REVERTED" ? (
@@ -12626,22 +12658,22 @@ export default function PassRequestPage() {
                       <div
                         key={vehicle.id}
                         className={`p-4 rounded-xl border-2 transition-all ${vehicle.status === "updated"
-                            ? "bg-green-50 border-green-300"
-                            : "bg-white border-amber-300"
+                          ? "bg-green-50 border-green-300"
+                          : "bg-white border-amber-300"
                           }`}
                       >
                         <div className="flex items-start justify-between mb-3">
                           <div className="flex items-center gap-3">
                             <div
                               className={`w-10 h-10 rounded-full flex items-center justify-center ${vehicle.status === "updated"
-                                  ? "bg-green-100"
-                                  : "bg-amber-100"
+                                ? "bg-green-100"
+                                : "bg-amber-100"
                                 }`}
                             >
                               <Car
                                 className={`h-5 w-5 ${vehicle.status === "updated"
-                                    ? "text-green-600"
-                                    : "text-amber-600"
+                                  ? "text-green-600"
+                                  : "text-amber-600"
                                   }`}
                               />
                             </div>
@@ -12671,8 +12703,8 @@ export default function PassRequestPage() {
                           </div>
                           <span
                             className={`px-2 py-1 rounded-full text-xs font-semibold ${vehicle.status === "updated"
-                                ? "bg-green-100 text-green-700"
-                                : "bg-amber-100 text-amber-700"
+                              ? "bg-green-100 text-green-700"
+                              : "bg-amber-100 text-amber-700"
                               }`}
                           >
                             {vehicle.status === "updated"
@@ -12772,10 +12804,10 @@ export default function PassRequestPage() {
                                   )
                               }
                               className={`w-full py-2 rounded-lg text-sm font-semibold transition-colors flex items-center justify-center gap-2 ${vehicle.status === "updated"
-                                  ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                                  : vehicle.conversionStatus === "REVERTED"
-                                    ? "bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
-                                    : "bg-amber-500 hover:bg-amber-600 text-white"
+                                ? "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                                : vehicle.conversionStatus === "REVERTED"
+                                  ? "bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
+                                  : "bg-amber-500 hover:bg-amber-600 text-white"
                                 }`}
                             >
                               {vehicle.conversionStatus === "REVERTED" ? (
@@ -12831,9 +12863,9 @@ export default function PassRequestPage() {
                   revertedVehicles.some((v) => v.status !== "updated")
                 }
                 className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center gap-2 ${revertedPersons.some((p) => p.status !== "updated") ||
-                    revertedVehicles.some((v) => v.status !== "updated")
-                    ? "bg-slate-300 text-slate-500 cursor-not-allowed"
-                    : "bg-amber-500 hover:bg-amber-600 text-white"
+                  revertedVehicles.some((v) => v.status !== "updated")
+                  ? "bg-slate-300 text-slate-500 cursor-not-allowed"
+                  : "bg-amber-500 hover:bg-amber-600 text-white"
                   }`}
               >
                 <Send className="h-4 w-4" />

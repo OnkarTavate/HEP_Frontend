@@ -1352,6 +1352,12 @@ export default function AdminPassApprovalsPage() {
               conversionWorkflowState: person.conversionWorkflowState || null,
               conversionDepartmentId: person.conversionDepartmentId || null,
               conversionRequisitionFilePath: person.conversionRequisitionFilePath || null,
+              conversionUpdatedAt: person.conversionUpdatedAt || null,
+              submittedAt:
+                person.submittedAt ||
+                person.createdAt ||
+                person.updatedAt ||
+                new Date().toISOString(),
               createdAt:
                 person.createdAt ||
                 person.updatedAt ||
@@ -1457,6 +1463,10 @@ export default function AdminPassApprovalsPage() {
                   existing.conversionRequisitionFilePath ||
                   person.conversionRequisitionFilePath ||
                   null,
+                conversionUpdatedAt:
+                  existing.conversionUpdatedAt ||
+                  person.conversionUpdatedAt ||
+                  null,
                 companyName:
                   existing.companyName || request.companyName || null,
                 entityName: existing.entityName || request.entityName || null,
@@ -1512,7 +1522,19 @@ export default function AdminPassApprovalsPage() {
             }
           }
 
-          newRequests = Array.from(requestMap.values());
+          newRequests = Array.from(requestMap.values()).sort((a, b) => {
+            const getTs = (r) =>
+              new Date(
+                r?.conversionUpdatedAt ||
+                  r?.submittedAt ||
+                  r?.updatedAt ||
+                  r?.createdAt ||
+                  0,
+              ).getTime();
+            return requestSortOrder === "ASC"
+              ? getTs(a) - getTs(b)
+              : getTs(b) - getTs(a);
+          });
 
           const vehicleCounts = vehicleResponse.data?.counts || {
             total: 0,
@@ -1675,7 +1697,19 @@ export default function AdminPassApprovalsPage() {
             }
           }
 
-          newRequests = Array.from(requestMap.values());
+          newRequests = Array.from(requestMap.values()).sort((a, b) => {
+            const getTs = (r) =>
+              new Date(
+                r?.conversionUpdatedAt ||
+                  r?.submittedAt ||
+                  r?.updatedAt ||
+                  r?.createdAt ||
+                  0,
+              ).getTime();
+            return requestSortOrder === "ASC"
+              ? getTs(a) - getTs(b)
+              : getTs(b) - getTs(a);
+          });
 
           newMeta = {
             ...newMeta,
