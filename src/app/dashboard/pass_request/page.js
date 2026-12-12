@@ -12,6 +12,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import Select from "react-select";
 import { extractAadharFromPdf } from "@/lib/extractAadharFromPdf";
+import { printPdfSameTab, resolvePassPrintFilename } from "@/lib/printPdfSameTab";
 import {
   Wallet,
   Info,
@@ -1690,11 +1691,16 @@ export default function PassRequestPage() {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchMasterData = async () => {
       try {
         const token = localStorage.getItem("accessToken");
-        const config = { headers: { Authorization: `Bearer ${token}` } };
+        const config = {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        };
 
+        let deptFailed = false;
         const [
           natRes,
           passRes,
@@ -1728,8 +1734,21 @@ export default function PassRequestPage() {
             .catch(() => ({ data: [] })),
           axios
             .get(`${ADMIN_API}/user/departments`, config)
-            .catch(() => ({ data: [] })),
+            .catch((err) => {
+              if (!axios.isCancel(err)) {
+                deptFailed = true;
+              }
+              return { data: [] };
+            }),
         ]);
+
+        if (controller.signal.aborted) return;
+
+        setDepartmentConfigError(
+          deptFailed
+            ? "Unable to load department list from Approval Admin Service."
+            : null,
+        );
 
         const extractArray = (res) =>
           Array.isArray(res?.data?.data)
@@ -1779,6 +1798,7 @@ export default function PassRequestPage() {
       }
     };
     fetchMasterData();
+    return () => controller.abort();
   }, []);
 
   // --- FETCH LOGGED-IN AGENT PROFILE ---
@@ -1921,36 +1941,97 @@ export default function PassRequestPage() {
   };
 
   const [feeMaster, setFeeMaster] = useState(null); // { INDIVIDUAL: {...}, VEHICLE: {...}, CARGO: {...} }
+  const [feeConfigError, setFeeConfigError] = useState(null);
+  const [departmentConfigError, setDepartmentConfigError] = useState(null);
+  const [adminConfigRetrying, setAdminConfigRetrying] = useState(false);
   const effectiveHepRates = useMemo(
     () => resolveEffectiveHepRates(feeMaster),
     [feeMaster],
   );
 
-  useEffect(() => {
-    const fetchFeeMaster = async () => {
-      try {
-        const token =
-          typeof window !== "undefined"
-            ? localStorage.getItem("accessToken")
-            : null;
-        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const loadFeeMaster = async (signal, retriesLeft = 1) => {
+    try {
+      const token =
+        typeof window !== "undefined"
+          ? localStorage.getItem("accessToken")
+          : null;
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-        const res = await axios.get(`${ADMIN_API}/hep-rate`, { headers });
-        const feesByCategory = {};
-        (res.data?.data || []).forEach((row) => {
-          const category = String(row.category || "").toUpperCase();
-          feesByCategory[category] = {
-            daily: parseFloat(row.daily_rate),
-            monthly: parseFloat(row.monthly_rate),
-            yearly: parseFloat(row.yearly_rate),
-          };
-        });
-        setFeeMaster(feesByCategory);
-      } catch (err) {
-        toast.error("Failed to load fee configuration. Please refresh.");
+      const res = await axios.get(`${ADMIN_API}/hep-rate`, {
+        headers,
+        ...(signal ? { signal } : {}),
+      });
+      if (signal?.aborted) return;
+
+      const feesByCategory = {};
+      (res.data?.data || []).forEach((row) => {
+        const category = String(row.category || "").toUpperCase();
+        feesByCategory[category] = {
+          daily: parseFloat(row.daily_rate),
+          monthly: parseFloat(row.monthly_rate),
+          yearly: parseFloat(row.yearly_rate),
+        };
+      });
+      setFeeMaster(feesByCategory);
+      setFeeConfigError(null);
+      toast.dismiss("fee-config-error");
+    } catch (err) {
+      if (axios.isCancel(err) || signal?.aborted) return;
+      if (retriesLeft > 0) {
+        await new Promise((r) => setTimeout(r, 1000));
+        if (!signal?.aborted) {
+          return loadFeeMaster(signal, retriesLeft - 1);
+        }
+        return;
       }
-    };
-    fetchFeeMaster();
+      setFeeMaster(null);
+      setFeeConfigError(
+        "Failed to load fee configuration from Approval Admin Service. Please retry.",
+      );
+      toast.error("Failed to load fee configuration. Please refresh.", {
+        toastId: "fee-config-error",
+      });
+    }
+  };
+
+  const retryAdminConfiguration = async () => {
+    setAdminConfigRetrying(true);
+    try {
+      const token =
+        typeof window !== "undefined"
+          ? localStorage.getItem("accessToken")
+          : null;
+      const config = token
+        ? { headers: { Authorization: `Bearer ${token}` } }
+        : {};
+      await Promise.all([
+        loadFeeMaster(null, 0),
+        axios
+          .get(`${ADMIN_API}/user/departments`, config)
+          .then((res) => {
+            const arr = Array.isArray(res?.data?.data)
+              ? res.data.data
+              : Array.isArray(res?.data)
+                ? res.data
+                : [];
+            setMasterData((prev) => ({ ...prev, departments: arr }));
+            setDepartmentConfigError(null);
+          })
+          .catch(() => {
+            setDepartmentConfigError(
+              "Unable to load department list from Approval Admin Service.",
+            );
+          }),
+      ]);
+    } finally {
+      setAdminConfigRetrying(false);
+    }
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadFeeMaster(controller.signal, 1);
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -2530,32 +2611,18 @@ export default function PassRequestPage() {
         },
       );
 
-      // Create a URL for the downloaded PDF blob
-      const pdfBlob = new Blob([response.data], { type: "application/pdf" });
-      const pdfUrl = URL.createObjectURL(pdfBlob);
+      const fallbackPassNo =
+        entity?.personPassNo ||
+        entity?.vehiclePassNo ||
+        entity?.passNo ||
+        selectedPassDetails?.referenceNo ||
+        "pass";
+      const passFilenameBase = resolvePassPrintFilename(
+        response.headers,
+        fallbackPassNo,
+      );
 
-      // ==========================================
-      // Print via window.open — avoids the cross-origin SecurityError that
-      // occurs when calling iframe.contentWindow.print() on a blob: URL under
-      // a strict CSP (blob: is treated as a separate origin by the browser).
-      // ==========================================
-
-      const printWindow = window.open(pdfUrl);
-      if (printWindow) {
-        printWindow.addEventListener("load", () => {
-          printWindow.print();
-          // Clean up the blob URL after the user has had time to print
-          setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
-        });
-      } else {
-        // Pop-up blocked — fall back to a direct download so the user still
-        // gets the file even if the print dialog can't be opened.
-        const a = document.createElement("a");
-        a.href = pdfUrl;
-        a.download = "pass.pdf";
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(pdfUrl), 10000);
-      }
+      await printPdfSameTab(response.data, passFilenameBase);
     } catch (error) {
       let errorMessage = "Failed to generate QR pass.";
 
@@ -6243,6 +6310,28 @@ export default function PassRequestPage() {
                         Renew / Update License Now
                       </button>
                     </div>
+                  </div>
+                )}
+                {(feeConfigError || departmentConfigError) && (
+                  <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="text-sm text-red-800">
+                      <p className="font-bold">
+                        Backend Configuration Unavailable
+                      </p>
+                      <p className="text-xs mt-0.5">
+                        {feeConfigError || departmentConfigError} Apply Pass
+                        submission requires live fee and department
+                        configuration.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={retryAdminConfiguration}
+                      disabled={adminConfigRetrying}
+                      className="px-4 py-2 rounded-lg bg-red-600 text-white text-xs font-bold hover:bg-red-700 disabled:opacity-50 shrink-0"
+                    >
+                      {adminConfigRetrying ? "Retrying..." : "Retry"}
+                    </button>
                   </div>
                 )}
               <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
