@@ -26,9 +26,9 @@ export function cellText(value, column) {
   return String(value);
 }
 
-const GOOD = /^(approved|completed|paid|passed|issued|active|yes|in|waived|exception_approved)$/i;
-const BAD = /^(rejected|failed|revoked|blacklisted|inactive|expired|no|exception_rejected|cancelled)$/i;
-const WAIT = /^(pending|submitted|under_review|vendor_submitted|link_sent|notified|pending_blacklist|unblacklist_requested|draft|reverted)$/i;
+const GOOD = /^(ok|approved|completed|paid|passed|issued|active|yes|in|waived|exception_approved)$/i;
+const BAD = /^(unit_corrected|too_heavy|net_mismatch|rejected|failed|revoked|blacklisted|inactive|expired|no|exception_rejected|cancelled)$/i;
+const WAIT = /^(very_low_weight|weight_missing|pending|submitted|under_review|vendor_submitted|link_sent|notified|pending_blacklist|unblacklist_requested|draft|reverted|returned)$/i;
 
 export function statusTone(value) {
   const v = String(value || "").trim().replace(/\s+/g, "_");

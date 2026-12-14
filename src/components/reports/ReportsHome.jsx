@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { BookOpen, DoorOpen, History, IdCard, IndianRupee, LayoutGrid, ShieldAlert, Star } from "lucide-react";
+import { BookOpen, DoorOpen, History, IdCard, IndianRupee, LayoutGrid, Scale, ShieldAlert, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CATEGORY_INFO, RECENT_REPORTS_KEY, REPORT_CATEGORIES, STARRED_REPORTS_KEY, getReport, reports } from "@/lib/reports";
 import { fetchCatalog } from "./api";
@@ -11,7 +11,7 @@ import { DotPattern, ShineBorder } from "@/components/magicui/effects";
 import ReportTile, { CATEGORY_STYLE, reportIcons } from "./ReportTile";
 import useStoredValue, { parseArray } from "./useStoredValue";
 
-const CATEGORY_ICONS = { Passes: IdCard, Gate: DoorOpen, Finance: IndianRupee, Security: ShieldAlert, Masters: BookOpen };
+const CATEGORY_ICONS = { Passes: IdCard, Gate: DoorOpen, Cargo: Scale, Finance: IndianRupee, Security: ShieldAlert, Masters: BookOpen };
 const GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 
 // IST date and shift; rendered after hydration (the server has no clock).

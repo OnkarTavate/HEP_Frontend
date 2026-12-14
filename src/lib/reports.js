@@ -1,6 +1,6 @@
 // Static catalogue of reports (titles for instant render). Columns, filters and
 // access rules come from the API: GET /api/reports/:slug/meta and /catalog.
-export const REPORT_CATEGORIES = ["Passes", "Gate", "Finance", "Security", "Masters"];
+export const REPORT_CATEGORIES = ["Passes", "Gate", "Cargo", "Finance", "Security", "Masters"];
 
 export const reports = [
   {
@@ -34,6 +34,12 @@ export const reports = [
     description: "Members of bulk pass batches with approval status and approver.",
   },
   {
+    slug: "vvip-pass-report",
+    title: "VVIP Pass Report",
+    category: "Passes",
+    description: "VVIP visits with guests, vehicles, department, purpose and approval.",
+  },
+  {
     slug: "card-inventory-summary",
     title: "QR Pass Inventory Summary",
     category: "Passes",
@@ -56,6 +62,30 @@ export const reports = [
     title: "Material Movement Report",
     category: "Gate",
     description: "Material passes moving in and out, with items, weight and pieces.",
+  },
+  {
+    slug: "weighbridge-report",
+    title: "Weighbridge Report",
+    category: "Cargo",
+    description: "Every weighbridge ticket: vehicle, cargo, client, and gross, tare and net weight.",
+  },
+  {
+    slug: "weighbridge-summary",
+    title: "Weighbridge Summary",
+    category: "Cargo",
+    description: "Total weighments and tonnes by weighbridge, client, cargo, vehicle, day or month.",
+  },
+  {
+    slug: "container-movement-report",
+    title: "Container Movement Report",
+    category: "Cargo",
+    description: "Every container through the terminal gates: trailer, shipping line, gate-in, gate-out and time inside.",
+  },
+  {
+    slug: "container-movement-summary",
+    title: "Container Movement Summary",
+    category: "Cargo",
+    description: "Container and TEU totals by shipping line, terminal, destination, size, day or month.",
   },
   {
     slug: "revenue-report",
@@ -102,6 +132,10 @@ export const TRAFFIC_REPORT_SLUGS = [
   "blacklisting-report",
   "gate-wise-in-out-summary",
   "gate-lane-wise-in-out-summary",
+  "weighbridge-report",
+  "weighbridge-summary",
+  "container-movement-report",
+  "container-movement-summary",
 ];
 
 export const RECENT_REPORTS_KEY = "reports-recently-used-v1";
@@ -126,6 +160,7 @@ export function rememberReport(slug) {
 export const CATEGORY_INFO = {
   Passes: { title: "Passes & approvals", blurb: "Who got a pass, who approved it, and how each shift performed." },
   Gate: { title: "Gate & movement", blurb: "What happened at the gates: verifications, and material moving in and out." },
+  Cargo: { title: "Cargo & weighbridge", blurb: "Vehicles weighed, tonnes handled, and containers through the terminal gates." },
   Finance: { title: "Fees & penalties", blurb: "Money collected for passes, and penalties levied, paid and outstanding." },
   Security: { title: "Security", blurb: "Blacklist actions on people, drivers, vehicles and companies." },
   Masters: { title: "Registers", blurb: "Registered companies and vehicles, with document validity." },

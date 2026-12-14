@@ -7,11 +7,16 @@ import {
   ClipboardCheck,
   ClipboardList,
   ClockArrowUp,
+  Container,
+  Crown,
   FileWarning,
   IdCard,
   QrCode,
+  Scale,
+  Ship,
   Star,
   Users,
+  Weight,
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -32,6 +37,11 @@ export const reportIcons = {
   "bulk-pass-report": ClipboardList,
   "blacklisting-report": FileWarning,
   "material-movement-report": ClipboardCheck,
+  "vvip-pass-report": Crown,
+  "weighbridge-report": Scale,
+  "weighbridge-summary": Weight,
+  "container-movement-report": Container,
+  "container-movement-summary": Ship,
 };
 
 /** One colour per category, used for tabs, icons, accents and links. */
@@ -53,6 +63,15 @@ export const CATEGORY_STYLE = {
     hover: "hover:border-violet-300 hover:shadow-violet-500/10 dark:hover:border-violet-500/40",
     tab: "bg-violet-600 text-white border-violet-600",
     dot: "bg-violet-500",
+  },
+  Cargo: {
+    icon: "bg-cyan-50 text-cyan-700 ring-cyan-100 dark:bg-cyan-500/10 dark:text-cyan-300 dark:ring-cyan-500/20",
+    hex: "#06b6d4",
+    bar: "bg-cyan-500",
+    link: "text-cyan-700 dark:text-cyan-300",
+    hover: "hover:border-cyan-300 hover:shadow-cyan-500/10 dark:hover:border-cyan-500/40",
+    tab: "bg-cyan-600 text-white border-cyan-600",
+    dot: "bg-cyan-500",
   },
   Finance: {
     icon: "bg-emerald-50 text-emerald-600 ring-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/20",

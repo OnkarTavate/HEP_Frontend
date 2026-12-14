@@ -240,6 +240,8 @@ export default function ReportViewer({ slug, basePath }) {
         </p>
       )}
 
+      {!error && result?.alerts?.map((a) => <ReportAlert key={a.key} alert={a} slug={slug} basePath={basePath} applied={applied} />)}
+
       {error ? (
         <ErrorPanel error={error} onRetry={() => setReloadKey((k) => k + 1)} />
       ) : (
@@ -314,6 +316,33 @@ export default function ReportViewer({ slug, basePath }) {
         />
       )}
     </Shell>
+  );
+}
+
+const ALERT_STYLE = {
+  critical: { box: "border-rose-300 bg-rose-50 text-rose-950 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-100", icon: "text-rose-600", button: "bg-rose-600 hover:bg-rose-700" },
+  warning: { box: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100", icon: "text-amber-600", button: "bg-amber-700 hover:bg-amber-800" },
+};
+
+/** Data problem found in the current rows, with a link to the rows themselves. */
+function ReportAlert({ alert, slug, basePath, applied }) {
+  const style = ALERT_STYLE[alert.severity] || ALERT_STYLE.warning;
+  const showing = alert.report === slug && Object.entries(alert.filter).every(([k, v]) => applied?.[k] === v);
+  // Keep the current dates and filters, so the list matches the count shown here.
+  const query = new URLSearchParams(compact({ ...applied, groupBy: undefined, ...alert.filter })).toString();
+  return (
+    <div role="alert" className={cn("rp-enter flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-4 py-3 text-sm", style.box)}>
+      <AlertTriangle className={cn("h-5 w-5 shrink-0", style.icon)} />
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">{alert.title}</p>
+        <p className="text-[13px]">{alert.text}</p>
+      </div>
+      {!showing && (
+        <Link href={`${basePath}/${alert.report}?${query}`} className={cn("shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-white transition", style.button)}>
+          Show {alert.count === 1 ? "ticket" : "tickets"}
+        </Link>
+      )}
+    </div>
   );
 }
 
