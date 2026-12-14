@@ -1,90 +1,134 @@
-// Reports shown here must have a working backend route and real database query.
+// Static catalogue of reports (titles for instant render). Columns, filters and
+// access rules come from the API: GET /api/reports/:slug/meta and /catalog.
+export const REPORT_CATEGORIES = ["Passes", "Gate", "Finance", "Security", "Masters"];
+
 export const reports = [
   {
-    slug: "card-penalty-report",
-    title: "Pass Penalty Report",
-    description: "Blacklist and overstay penalties associated with passes.",
-    implemented: true,
-  },
-  {
-    slug: "registered-users",
-    title: "Registered Users",
-    description: "Company and user account information.",
-    implemented: true,
+    slug: "all-pass-issuance-report",
+    title: "All Pass Issuance Report",
+    category: "Passes",
+    description: "Every person, driver and vehicle pass — regular and vendor — with holder, company, approval and QR details.",
   },
   {
     slug: "type-of-pass-issued",
     title: "Type of Pass Issued",
-    description: "Pass issuance grouped by pass type.",
-    implemented: true,
-  },
-  {
-    slug: "revenue-report",
-    title: "Revenue Report",
-    description: "Revenue generated from issued person and vehicle passes.",
-    implemented: true,
+    category: "Passes",
+    description: "Pass issuance by holder type (person, driver, vehicle) and request type.",
   },
   {
     slug: "pass-approval-report",
     title: "Pass Approval Report",
-    description: "Approval status across person and vehicle pass requests.",
-    implemented: true,
-  },
-  {
-    slug: "gate-wise-in-out-summary",
-    title: "Gate In/Out Summary",
-    description: "Available QR scan activity summarized by gate.",
-    implemented: true,
-  },
-  {
-    slug: "gate-lane-wise-in-out-summary",
-    title: "Gate Lane-wise In/Out Summary",
-    description: "Available QR scan activity summarized by gate lane.",
-    implemented: true,
-  },
-  {
-    slug: "card-inventory-summary",
-    title: "QR Pass Inventory Summary",
-    description: "Issued, pending, and revoked QR passes by holder type.",
-    implemented: true,
-  },
-  {
-    slug: "all-pass-issuance-report",
-    title: "All Pass Issuance Report",
-    description: "Combined issuance report for all supported pass types.",
-    implemented: true,
+    category: "Passes",
+    description: "Approval status across pass requests, with the approving officer.",
   },
   {
     slug: "shift-wise-approval-rejection",
-    title: "Shift-Wise Daily Approval and Rejection Report",
-    description: "Daily pass decisions grouped by employee and derived work shift.",
-    implemented: true,
-  },
-  {
-    slug: "vehicle-master",
-    title: "Vehicle Report",
-    description: "Vehicle registration, type, insurance, RC validity, and RC document details.",
-    implemented: true,
+    title: "Shift-wise Daily Approval and Rejection Report",
+    category: "Passes",
+    description: "Approvals and rejections per officer, per day and per shift.",
   },
   {
     slug: "bulk-pass-report",
     title: "Bulk Pass Report",
-    description: "Bulk person, driver, and vehicle pass records.",
-    implemented: true,
+    category: "Passes",
+    description: "Members of bulk pass batches with approval status and approver.",
   },
   {
-    slug: "blacklisting-report",
-    title: "Blacklisting Report",
-    description: "Blacklisted persons and vehicles with action date and time.",
-    implemented: true,
+    slug: "card-inventory-summary",
+    title: "QR Pass Inventory Summary",
+    category: "Passes",
+    description: "Issued, pending and revoked QR passes by holder type and source.",
+  },
+  {
+    slug: "gate-wise-in-out-summary",
+    title: "Gate-wise Verification Summary",
+    category: "Gate",
+    description: "Passed, failed and pending verifications at each gate.",
+  },
+  {
+    slug: "gate-lane-wise-in-out-summary",
+    title: "Gate Lane-wise Verification Summary",
+    category: "Gate",
+    description: "Verification outcomes for every lane of every gate.",
   },
   {
     slug: "material-movement-report",
     title: "Material Movement Report",
-    description: "Material pass movements with scan date and time.",
-    implemented: true,
+    category: "Gate",
+    description: "Material passes moving in and out, with items, weight and pieces.",
+  },
+  {
+    slug: "revenue-report",
+    title: "Revenue Report",
+    category: "Finance",
+    description: "Pass revenue with totals, grouped by day, month, company, duration or payment type.",
+  },
+  {
+    slug: "card-penalty-report",
+    title: "Pass Penalty Report",
+    category: "Finance",
+    description: "Blacklist penalties and overstay charges — levied, collected and outstanding.",
+  },
+  {
+    slug: "blacklisting-report",
+    title: "Blacklisting Report",
+    category: "Security",
+    description: "Blacklist and un-blacklist actions with who acted and when.",
+  },
+  {
+    slug: "registered-users",
+    title: "Registered Users",
+    category: "Masters",
+    description: "Registered company accounts with type, contact and approval status.",
+  },
+  {
+    slug: "vehicle-master",
+    title: "Vehicle Report",
+    category: "Masters",
+    description: "Vehicles with type, company, insurance and RC validity, and the RC copy.",
   },
 ];
 
-export const getReport = (slug) =>
-  reports.find((report) => report.slug === slug);
+export const getReport = (slug) => reports.find((report) => report.slug === slug);
+
+/** Reports available to Traffic Department officers (mirrors authorizeReports on the API). */
+export const TRAFFIC_REPORT_SLUGS = [
+  "all-pass-issuance-report",
+  "pass-approval-report",
+  "shift-wise-approval-rejection",
+  "vehicle-master",
+  "bulk-pass-report",
+  "material-movement-report",
+  "blacklisting-report",
+  "gate-wise-in-out-summary",
+  "gate-lane-wise-in-out-summary",
+];
+
+export const RECENT_REPORTS_KEY = "reports-recently-used-v1";
+
+export function readRecentReports() {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(RECENT_REPORTS_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed.filter((s) => getReport(s)) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberReport(slug) {
+  if (typeof window === "undefined" || !getReport(slug)) return;
+  const next = [slug, ...readRecentReports().filter((s) => s !== slug)].slice(0, 4);
+  localStorage.setItem(RECENT_REPORTS_KEY, JSON.stringify(next));
+}
+
+/** Landing-page sections, in plain words. */
+export const CATEGORY_INFO = {
+  Passes: { title: "Passes & approvals", blurb: "Who got a pass, who approved it, and how each shift performed." },
+  Gate: { title: "Gate & movement", blurb: "What happened at the gates: verifications, and material moving in and out." },
+  Finance: { title: "Fees & penalties", blurb: "Money collected for passes, and penalties levied, paid and outstanding." },
+  Security: { title: "Security", blurb: "Blacklist actions on people, drivers, vehicles and companies." },
+  Masters: { title: "Registers", blurb: "Registered companies and vehicles, with document validity." },
+};
+
+export const STARRED_REPORTS_KEY = "reports-starred-v1";

@@ -914,6 +914,70 @@
   pointer-events: none;
 }
 
+/* Reports module: entrances, row reveal, loading bar, empty-state float */
+@keyframes rp-enter {
+  from { opacity: 0; transform: translateY(10px) scale(0.995); }
+  to { opacity: 1; transform: none; }
+}
+.rp-enter {
+  animation: rp-enter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--rp-delay, 0ms);
+}
+@keyframes rp-row {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.rp-row {
+  animation: rp-row 0.32s ease-out both;
+  animation-delay: calc(min(var(--rp-i, 0), 20) * 16ms);
+}
+@keyframes rp-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(260%); }
+}
+.rp-progress {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 20;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rp-progress::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, #f97316, #fbbf24, transparent);
+  animation: rp-progress 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes rp-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.rp-bob { animation: rp-bob 3.2s ease-in-out infinite; }
+@keyframes rp-pulse-ring {
+  from { transform: scale(0.85); opacity: 0.55; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+.rp-pulse-ring { animation: rp-pulse-ring 2.4s ease-out infinite; }
+
+@keyframes rp-pop {
+  0% { transform: scale(0.6); }
+  55% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+.rp-pop { animation: rp-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Magic UI Shine Border (components/magicui/effects.jsx) */
+@keyframes mu-shine {
+  0% { background-position: 0% 0%; }
+  50% { background-position: 100% 100%; }
+  100% { background-position: 0% 0%; }
+}
+.mu-shine { animation: mu-shine var(--mu-duration, 8s) linear infinite; }
+
 /* Accessibility */
 @media (prefers-reduced-motion: reduce) {
 
@@ -926,6 +990,13 @@
     scroll-behavior: auto !important;
   }
 
+  .rp-enter,
+  .rp-pop,
+  .mu-shine,
+  .rp-row,
+  .rp-bob,
+  .rp-pulse-ring,
+  .rp-progress::after,
   .bp-reveal,
   .bp-pop,
   .bp-skeleton::after,

@@ -351,11 +351,13 @@ export default function NotificationPanel({ role = "approver" }) {
         variant="ghost"
         size="icon"
         title="Notifications"
-        className="relative bg-white dark:bg-white/5 dark:border dark:border-white/10 shadow-sm rounded-full hover:bg-stone-50 dark:hover:bg-white/10 active:scale-95 transition-all duration-150"
+        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+        aria-expanded={isOpen}
+        className={`relative h-9 w-9 rounded-full border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-colors duration-150 hover:bg-slate-50 active:scale-95 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 ${isOpen ? "bg-slate-100 dark:bg-white/10" : ""}`}
       >
-        <Bell className="h-5 w-5 text-stone-600 dark:text-stone-300" />
+        <Bell className="h-4 w-4 text-slate-600 dark:text-stone-300" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-extrabold text-white ring-2 ring-white dark:ring-stone-900 animate-pulse">
+          <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold tabular-nums text-white ring-2 ring-white animate-in zoom-in-50 duration-200 dark:ring-slate-900">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}

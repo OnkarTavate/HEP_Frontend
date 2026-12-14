@@ -1,7 +1,18 @@
-import RoleReportsPage from "@/components/reports/RoleReportsPage";
-
-const TRAFFIC_REPORTS = ["all-pass-issuance-report", "pass-approval-report", "shift-wise-approval-rejection", "vehicle-master", "bulk-pass-report", "material-movement-report", "blacklisting-report", "gate-wise-in-out-summary", "gate-lane-wise-in-out-summary"];
+import { Suspense } from "react";
+import ReportsHome from "@/components/reports/ReportsHome";
+import { TRAFFIC_REPORT_SLUGS } from "@/lib/reports";
 
 export default function TrafficReportsPage() {
-  return <RoleReportsPage title="DTM / SDM Reports" description="Operational and approval reports relevant to Traffic Department officers." reportSlugs={TRAFFIC_REPORTS} basePath="/traffic_approval/reports" />;
+  return (
+    <Suspense fallback={null}>
+      <ReportsHome
+        portal="Traffic"
+        portalHref="/traffic_approval"
+        title="Reports"
+        description="Pass approvals, shift performance, vehicles and gate activity for DTM / SDM officers."
+        reportSlugs={TRAFFIC_REPORT_SLUGS}
+        basePath="/traffic_approval/reports"
+      />
+    </Suspense>
+  );
 }

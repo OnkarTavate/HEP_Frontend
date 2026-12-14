@@ -1,10 +1,14 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { renderReportPage } from "@/app/admin/reports/[reportType]/page";
+import ReportViewer from "@/components/reports/ReportViewer";
+import { TRAFFIC_REPORT_SLUGS } from "@/lib/reports";
 
-const ALLOWED_REPORTS = new Set(["all-pass-issuance-report", "pass-approval-report", "shift-wise-approval-rejection", "vehicle-master", "bulk-pass-report", "material-movement-report", "blacklisting-report", "gate-wise-in-out-summary", "gate-lane-wise-in-out-summary"]);
-
-export default async function TrafficReportPage(props) {
-  const { reportType } = await props.params;
-  if (!ALLOWED_REPORTS.has(reportType)) notFound();
-  return renderReportPage(props, "/traffic_approval/reports");
+export default async function TrafficReportPage({ params }) {
+  const { reportType } = await params;
+  if (!TRAFFIC_REPORT_SLUGS.includes(reportType)) notFound();
+  return (
+    <Suspense fallback={null}>
+      <ReportViewer slug={reportType} basePath="/traffic_approval/reports" />
+    </Suspense>
+  );
 }

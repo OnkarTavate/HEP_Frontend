@@ -1,8 +1,16 @@
-import RoleReportsPage from "@/components/reports/RoleReportsPage";
-import { reports } from "@/lib/reports";
-
-const ATM_REPORTS = reports.map((report) => report.slug);
+import { Suspense } from "react";
+import ReportsHome from "@/components/reports/ReportsHome";
 
 export default function ATMOperationalReportsPage() {
-  return <RoleReportsPage title="ATM Reports" description="View and search all available APACS operational reports." reportSlugs={ATM_REPORTS} basePath="/atm_dashboard/operational-reports" />;
+  return (
+    <Suspense fallback={null}>
+      <ReportsHome
+        portal="ATM"
+        portalHref="/atm_dashboard"
+        title="Operational reports"
+        description="Every APACS report: passes, approvals, gate activity, fees, security and registers."
+        basePath="/atm_dashboard/operational-reports"
+      />
+    </Suspense>
+  );
 }

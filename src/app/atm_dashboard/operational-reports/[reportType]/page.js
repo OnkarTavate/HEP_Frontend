@@ -1,9 +1,14 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { renderReportPage } from "@/app/admin/reports/[reportType]/page";
+import ReportViewer from "@/components/reports/ReportViewer";
 import { getReport } from "@/lib/reports";
 
-export default async function ATMReportPage(props) {
-  const { reportType } = await props.params;
+export default async function ATMReportPage({ params }) {
+  const { reportType } = await params;
   if (!getReport(reportType)) notFound();
-  return renderReportPage(props, "/atm_dashboard/operational-reports");
+  return (
+    <Suspense fallback={null}>
+      <ReportViewer slug={reportType} basePath="/atm_dashboard/operational-reports" />
+    </Suspense>
+  );
 }

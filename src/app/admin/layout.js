@@ -10,7 +10,7 @@ import { enforceRouteGuard, resolveHome } from "@/lib/roleRouting";
 import NotificationPanel from "@/components/NotificationPanel";
 import NavUnreadBadge from "@/components/NavUnreadBadge";
 import { useNotificationCounts, unreadForHref } from "@/lib/notificationCounts";
-import GlowingBorderButton, { LiveClock } from "@/components/ui/GlowingBorderButton";
+import { LiveClock } from "@/components/ui/GlowingBorderButton";
 
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -155,30 +155,31 @@ function UserProfilePanel({
     <div className="relative" ref={panelRef}>
       <button
         onClick={() => setOpen((p) => !p)}
-        className="flex items-center gap-2.5 rounded-2xl px-3 py-2 bg-black/90 hover:bg-black text-white dark:bg-white/5 dark:hover:bg-white/10 dark:border dark:border-white/10 shadow-md transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-orange-500/40 active:scale-95 cursor-pointer"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={cn(
+          "flex h-10 items-center gap-2.5 rounded-full py-1 pl-1 pr-1 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/60 sm:pr-3 cursor-pointer",
+          open ? "bg-slate-100 dark:bg-white/10" : "hover:bg-slate-100 dark:hover:bg-white/10",
+        )}
       >
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-[#1f1f1f] text-base font-extrabold shrink-0 shadow-md ring-2 ring-amber-300/30">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-[12px] font-extrabold text-[#0b1631]">
           {initials}
         </span>
-        <span className="hidden sm:flex flex-col text-left leading-tight min-w-0 pr-1">
-          <span className="text-sm font-extrabold truncate max-w-[140px] text-white">
-            {displayName}
-          </span>
-          <span className="text-[10px] uppercase tracking-wider text-orange-400 font-bold truncate">
-            {role}
-          </span>
+        <span className="hidden min-w-0 flex-col text-left leading-tight sm:flex">
+          <span className="max-w-[140px] truncate text-[13px] font-bold text-slate-900 dark:text-white">{displayName}</span>
+          <span className="truncate text-[11px] font-medium text-slate-500 dark:text-stone-400">{role}</span>
         </span>
         <ChevronDown
           className={cn(
-            "h-4 w-4 text-stone-400 transition-transform duration-200 hidden sm:block",
+            "hidden h-4 w-4 text-slate-400 transition-transform duration-200 sm:block",
             open && "rotate-180",
           )}
         />
       </button>
 
       {open && (
-        <div className="absolute right-0 top-[calc(100%+10px)] z-[9999] w-80 rounded-3xl bg-white dark:bg-[#1f232d] shadow-[0_8px_40px_rgba(0,0,0,0.18)] ring-1 ring-stone-200/70 dark:ring-white/10 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-          <div className="bg-gradient-to-r from-[#1f1f1f] via-[#2a2520] to-[#3a2f1f] px-5 py-4 relative overflow-hidden">
+        <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-[9999] w-80 origin-top-right overflow-hidden rounded-2xl bg-white shadow-[0_12px_40px_-8px_rgba(15,23,42,0.25)] ring-1 ring-slate-200 animate-in fade-in zoom-in-95 slide-in-from-top-1 duration-150 dark:bg-[#1f232d] dark:ring-white/10">
+          <div className="bg-[#0b1631] px-5 py-4 relative overflow-hidden">
             <svg
               aria-hidden
               viewBox="0 0 320 80"
@@ -191,7 +192,7 @@ function UserProfilePanel({
               />
             </svg>
             <div className="relative flex items-center gap-3">
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-[#1f1f1f] text-xl font-extrabold shrink-0 shadow-lg ring-2 ring-amber-300/30">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-[#0b1631] text-lg font-extrabold shrink-0">
                 {initials}
               </span>
               <div className="min-w-0 flex-1 text-left">
@@ -855,9 +856,25 @@ export default function AdminLayout({ children }) {
     </div>
   );
 
-  // Sidebar — collapses to a 24-wide icon column or expands to a 64-wide
-  // labeled column. The mobile slide-over always uses the expanded variant
-  // so nav labels are visible in the drawer.
+  const istHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+  const greeting = istHour < 12 ? "Good morning" : istHour < 17 ? "Good afternoon" : "Good evening";
+  const currentModule =
+    [...navigationItems]
+      .sort((a, b) => b.href.length - a.href.length)
+      .find((item) => pathname === item.href || pathname?.startsWith(`${item.href}/`))?.name || "Admin Console";
+
+  // Sidebar — 248px labelled column or 68px icon rail. The mobile slide-over
+  // always uses the labelled variant. Brand and Help stay pinned; the menu
+  // between them scrolls on its own when the screen is short.
+  const navItemClass = (active, expanded) =>
+    cn(
+      "group/nav relative flex items-center rounded-lg transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70",
+      expanded ? "h-10 gap-3 px-3 text-[13.5px] font-medium w-full" : "h-10 w-10 justify-center",
+      active
+        ? "bg-white/[0.09] text-white"
+        : "text-slate-300/90 hover:bg-white/[0.05] hover:text-white",
+    );
+
   const renderIconSidebar = ({
     onNavigate,
     expanded = sidebarExpanded,
@@ -865,141 +882,102 @@ export default function AdminLayout({ children }) {
   }) => (
     <div
       className={cn(
-        "h-full flex flex-col justify-between bg-slate-900 dark:bg-[#0d1117] border-r border-white/[0.06] transition-all duration-300",
-        expanded ? "items-stretch px-4 pt-7 pb-6 w-full" : "items-center pt-7 pb-6 w-full px-2",
+        "h-full w-full flex flex-col bg-[#0b1631] dark:bg-[#0b1220] border-r border-white/[0.06]",
+        expanded ? "px-3" : "px-[14px] items-center",
       )}
     >
-      <div
-        className={cn(
-          "flex flex-col",
-          expanded ? "items-stretch gap-6" : "items-center gap-5",
-        )}
-      >
-        {/* Brand row */}
-        <div
-          className={cn(
-            "flex items-center",
-            expanded ? "justify-between" : "justify-center",
-          )}
+      {/* Brand row */}
+      <div className={cn("flex h-16 shrink-0 items-center", expanded ? "justify-between px-1" : "justify-center")}>
+        <Link
+          href={consoleHref}
+          className="flex items-center gap-2.5 min-w-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70"
+          onClick={onNavigate}
+          title="APACS Admin Console"
         >
-          <Link
-            href={consoleHref}
-            className="flex items-center gap-3 group min-w-0"
-            onClick={onNavigate}
-          >
-            {/* Ship icon — always visible & same size */}
-            <span className="flex items-center justify-center w-11 h-11 rounded-xl bg-amber-500 text-slate-950 shadow-lg shrink-0 group-hover:scale-105 transition-transform duration-200">
-              <Ship className="h-6 w-6" strokeWidth={2.5} />
-            </span>
-            {expanded && (
-              <span className="flex flex-col leading-snug min-w-0">
-                <span
-                  className="font-extrabold text-white text-[17px] tracking-tight truncate"
-                  style={{ fontFamily: "var(--font-heading)", letterSpacing: "-0.024em" }}
-                >
-                  APACS
-                </span>
-                <span className="text-[10px] uppercase tracking-[0.14em] text-amber-400 font-bold mt-0.5">
-                  Admin System
-                </span>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-amber-400 to-orange-500 text-[#0b1631] shadow-sm shadow-orange-500/30">
+            <Ship className="h-[18px] w-[18px]" strokeWidth={2.4} />
+          </span>
+          {expanded && (
+            <span className="flex flex-col leading-none min-w-0">
+              <span className="font-extrabold text-white text-[15px] tracking-tight" style={{ fontFamily: "var(--font-heading)" }}>
+                APACS
               </span>
-            )}
-          </Link>
-
-          {/* Collapse toggle — visible pill when expanded */}
-          {showCollapseToggle && expanded && (
-            <button
-              onClick={toggleSidebar}
-              title="Collapse sidebar"
-              className="hidden lg:flex items-center justify-center w-7 h-7 rounded-lg bg-white/10 text-slate-300 hover:bg-amber-500 hover:text-slate-950 active:scale-95 transition-all duration-200 shrink-0 ml-1"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
+              <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Admin System</span>
+            </span>
           )}
-        </div>
-
-        {/* Section label (only when expanded) */}
-        {expanded && (
-          <p className="px-1 text-[10px] font-bold text-slate-500 uppercase tracking-[0.14em]">
-            Navigation
-          </p>
+        </Link>
+        {showCollapseToggle && expanded && (
+          <button
+            onClick={toggleSidebar}
+            title="Collapse sidebar"
+            aria-label="Collapse sidebar"
+            className="hidden lg:flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
         )}
-
-        {/* Nav items */}
-        <div
-          className={cn(
-            "flex flex-col",
-            expanded ? "items-stretch gap-1.5" : "items-center gap-2.5",
-          )}
-        >
-          {navigationItems.map((item) => {
-            const isActive =
-              pathname === item.href ||
-              (item.href === "/admin/reports" && pathname?.startsWith("/admin/reports/"));
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                title={item.name}
-                onClick={onNavigate}
-                className={cn(
-                  "flex items-center rounded-xl transition-all duration-200 active:scale-[0.97]",
-                  expanded
-                    ? "gap-3 px-3.5 py-3 text-[15px] font-semibold w-full"
-                    : "justify-center w-11 h-12",
-                  isActive
-                    ? "bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/30"
-                    : expanded
-                      ? "text-slate-300 hover:text-white hover:bg-white/8"
-                      : "text-slate-300 hover:text-amber-400 hover:bg-white/10",
-                )}
-              >
-                <item.icon
-                  className="shrink-0 h-5 w-5"
-                  strokeWidth={isActive ? 2.5 : 2}
-                />
-                {expanded && (
-                  <span className="flex-1 truncate" style={{ letterSpacing: "-0.01em" }}>{item.name}</span>
-                )}
-                <NavUnreadBadge count={unreadForHref(unreadCounts, item.href)} expanded={expanded} />
-              </Link>
-            );
-          })}
-        </div>
       </div>
 
-      {/* Bottom: Help + Expand trigger (when collapsed) */}
-      <div
+      {expanded && (
+        <p className="mt-3 mb-2 px-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-slate-500">Navigation</p>
+      )}
+
+      {/* Menu */}
+      <nav
+        aria-label="Admin navigation"
         className={cn(
-          "flex flex-col",
-          expanded ? "items-stretch gap-2" : "items-center gap-3.5",
+          "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          expanded ? "items-stretch" : "items-center mt-3",
         )}
       >
-        {/* Expand button — only shown in collapsed mode as a clear affordance */}
+        {navigationItems.map((item) => {
+          const isActive =
+            pathname === item.href ||
+            (item.href === "/admin/reports" && pathname?.startsWith("/admin/reports/"));
+          return (
+            <Link
+              key={item.name}
+              href={item.href}
+              title={item.name}
+              aria-current={isActive ? "page" : undefined}
+              onClick={onNavigate}
+              className={navItemClass(isActive, expanded)}
+            >
+              {isActive && (
+                <span
+                  aria-hidden
+                  className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-orange-500"
+                />
+              )}
+              <item.icon
+                className={cn(
+                  "h-[18px] w-[18px] shrink-0 transition-colors",
+                  isActive ? "text-orange-400" : "text-slate-400 group-hover/nav:text-slate-200",
+                )}
+                strokeWidth={isActive ? 2.3 : 2}
+              />
+              {expanded && <span className="min-w-0 flex-1 truncate">{item.name}</span>}
+              <NavUnreadBadge count={unreadForHref(unreadCounts, item.href)} expanded={expanded} />
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Bottom: expand (collapsed only) + Help */}
+      <div className={cn("flex shrink-0 flex-col gap-0.5 border-t border-white/[0.06] py-3", expanded ? "items-stretch" : "items-center w-full")}>
         {showCollapseToggle && !expanded && (
           <button
             onClick={toggleSidebar}
             title="Expand sidebar"
-            className="hidden lg:flex items-center justify-center w-11 h-11 rounded-xl bg-white/10 text-slate-200 hover:bg-amber-500 hover:text-slate-950 active:scale-95 transition-all duration-200 shadow-sm"
+            aria-label="Expand sidebar"
+            className={navItemClass(false, false)}
           >
-            <ChevronRight className="h-5 w-5" strokeWidth={2.5} />
+            <ChevronRight className="h-[18px] w-[18px]" />
           </button>
         )}
-
-        <button
-          title="Help / Logs"
-          className={cn(
-            "flex items-center rounded-xl text-slate-400 hover:bg-amber-500 hover:text-slate-950 active:scale-[0.97] transition-all duration-200 font-semibold",
-            expanded
-              ? "gap-3 px-3.5 py-3 text-[15px] w-full bg-white/6"
-              : "justify-center w-11 h-12 bg-white/6",
-          )}
-        >
-          <HelpCircle
-            className="shrink-0 h-5 w-5"
-            strokeWidth={2}
-          />
-          {expanded && <span className="flex-1 text-left tracking-tight">Help / Logs</span>}
+        <button title="Help / Logs" className={navItemClass(false, expanded)}>
+          <HelpCircle className="h-[18px] w-[18px] shrink-0 text-slate-400 group-hover/nav:text-slate-200" />
+          {expanded && <span className="flex-1 text-left">Help / Logs</span>}
         </button>
       </div>
     </div>
@@ -1017,11 +995,11 @@ export default function AdminLayout({ children }) {
       {/* Full-viewport shell — no outer padding, no max-width cap, no rounded
           corners on edges. Contains the sidebar + main column. */}
       <div className="w-full h-full bg-slate-50 dark:bg-[#11131e] flex overflow-hidden transition-colors duration-300">
-        {/* Desktop icon sidebar — 240px expanded, 60px collapsed */}
+        {/* Desktop sidebar — 248px expanded, 68px collapsed */}
         <aside
           className={cn(
             "hidden lg:flex flex-shrink-0 relative transition-[width] duration-300 ease-in-out",
-            sidebarExpanded ? "w-[240px]" : "w-[60px]",
+            sidebarExpanded ? "w-[248px]" : "w-[68px]",
           )}
         >
           {renderIconSidebar({})}
@@ -1031,7 +1009,7 @@ export default function AdminLayout({ children }) {
         <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
           <SheetContent
             side="left"
-            className="w-72 p-0 bg-slate-900 dark:bg-slate-950 border-slate-800 dark:border-white/5"
+            className="w-72 p-0 bg-[#0b1631] dark:bg-[#0b1220] border-white/[0.06]"
           >
             <SheetTitle className="sr-only">
               Admin Navigation Sidebar
@@ -1050,86 +1028,71 @@ export default function AdminLayout({ children }) {
         {/* Main content area — fills remaining viewport, never overflows */}
         <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
           {/* Top header */}
-          <header className="px-4 sm:px-5 lg:px-6 py-3 flex items-center justify-between gap-3 shrink-0 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl border-b border-slate-200/60 dark:border-white/[0.06] transition-all duration-300 relative z-40" style={{boxShadow:'0 1px 0 rgba(15,23,42,0.04)'}}>
-            <div className="flex items-center gap-3 min-w-0">
+          <header className="relative z-40 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-xl sm:px-5 lg:px-6 dark:border-white/[0.06] dark:bg-slate-900/80">
+            <div className="flex min-w-0 items-center gap-3">
               {/* Mobile menu trigger */}
               <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
                 <SheetTrigger asChild className="lg:hidden">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="hover:bg-white dark:hover:bg-white/10 rounded-full text-slate-800 dark:text-stone-200"
-                  >
-                    <Menu className="h-5 w-5 text-[#1f1f1f] dark:text-stone-200" />
+                  <Button variant="ghost" size="icon" aria-label="Open navigation" className="h-9 w-9 rounded-lg text-slate-700 hover:bg-slate-100 dark:text-stone-200 dark:hover:bg-white/10">
+                    <Menu className="h-5 w-5" />
                   </Button>
                 </SheetTrigger>
               </Sheet>
 
               <div className="min-w-0">
-                <h1 className="text-lg font-bold text-[#0f172a] dark:text-stone-100 truncate tracking-tight" style={{fontFamily:"var(--font-heading)", letterSpacing:'-0.024em'}}>
-                  Hi, {user?.username ? user.username.split("@")[0] : "Admin"}!
+                <h1 className="truncate text-[15px] font-bold leading-5 tracking-tight text-[#0a1e4d] dark:text-stone-100" style={{ fontFamily: "var(--font-heading)" }}>
+                  {greeting}, {user?.username ? user.username.split("@")[0] : "Admin"}
                 </h1>
-                <p className="text-stone-400 dark:text-stone-500 text-[11px] mt-0.5 hidden sm:block font-medium tracking-wide uppercase">
-                  {navigationItems.find((item) => item.href === pathname)
-                    ?.name || "Admin Console"}
-                </p>
+                <p className="hidden truncate text-[12px] font-medium leading-4 text-slate-500 sm:block dark:text-stone-400">{currentModule}</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <GlowingBorderButton
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              {/* Live status + clock */}
+              <button
+                type="button"
                 onClick={() => {
                   toast.success("Admin Console Active", {
                     description: `Superuser node online • Synced at ${new Date().toLocaleTimeString("en-IN")}`,
                   });
                 }}
-                title="Admin Console Active — Click to verify status"
-                color="rose"
-                borderWidth="p-[3px]"
-                className="hidden sm:inline-flex"
-                innerClassName="px-3 sm:px-3.5 py-1.5 gap-2.5"
+                title="System live — click to verify status"
+                className="hidden h-9 items-center gap-2.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-colors hover:border-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/60 sm:inline-flex dark:border-white/10 dark:bg-white/5 dark:text-stone-300 dark:hover:bg-white/10"
               >
                 <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                 </span>
-                <span className="text-xs font-extrabold tracking-widest uppercase text-rose-400">
-                  LIVE
-                </span>
-                <span className="w-px h-3.5 bg-white/20 hidden md:inline" />
-                <span className="hidden md:inline text-xs font-medium text-stone-300">
+                <span className="font-bold text-emerald-700 dark:text-emerald-400">Live</span>
+                <span className="hidden h-3.5 w-px bg-slate-200 md:inline dark:bg-white/10" />
+                <span className="hidden md:inline">
                   {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
                 </span>
-                <span className="w-px h-3.5 bg-white/20" />
-                <span className="text-xs sm:text-sm font-mono font-bold tracking-wider text-rose-100/95 px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07]">
+                <span className="h-3.5 w-px bg-slate-200 dark:bg-white/10" />
+                <span className="font-mono text-[12px] font-bold tabular-nums text-slate-800 dark:text-stone-100">
                   <LiveClock />
                 </span>
-              </GlowingBorderButton>
-              {/* Search pill */}
-
+              </button>
 
               {/* Theme toggle */}
-              <Button
+              <button
+                type="button"
                 onClick={toggleDarkMode}
-                variant="ghost"
-                size="icon"
-                title={
-                  darkMode ? "Switch to light mode" : "Switch to dark mode"
-                }
-                className="relative bg-white dark:bg-white/5 dark:border dark:border-white/10 shadow-sm rounded-full hover:bg-stone-50 dark:hover:bg-white/10 active:scale-95 transition-all duration-200"
+                title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+                aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-colors hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/60 active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-amber-300 dark:hover:bg-white/10"
               >
-                {darkMode ? (
-                  <Sun className="h-5 w-5 text-amber-300" />
-                ) : (
-                  <Moon className="h-5 w-5 text-stone-600" />
-                )}
-              </Button>
+                <span key={darkMode ? "sun" : "moon"} className="animate-in fade-in spin-in-45 duration-300">
+                  {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                </span>
+              </button>
 
-              {/* Notification */}
+              {/* Notifications */}
               <NotificationPanel role="approver" />
 
-              {/* User name card (moved here from the sidebar bottom).
-                  Clicking opens a menu with Change Password / Sign Out. */}
+              <span className="mx-0.5 hidden h-6 w-px bg-slate-200 sm:block dark:bg-white/10" aria-hidden />
+
+              {/* Profile menu: Change Password / Sign Out */}
               <UserProfilePanel
                 user={user}
                 departmentName="Admin Console"

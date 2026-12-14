@@ -124,17 +124,16 @@ export default function FinanceDashboard() {
       if (kpi?.data?.success) setStats(kpi.data);
 
       setChartLoading(true);
-      const rev = await axios.get(AGENT_API + "/reports/revenue-report", { headers: h }).catch(() => null);
-      if (rev?.data) {
-        const rows = Array.isArray(rev.data) ? rev.data : rev.data.data || [];
+      // Last six calendar months of approved revenue, grouped by month on the server.
+      const today = new Date();
+      const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+      const sixMonthsAgo = ymd(new Date(today.getFullYear(), today.getMonth() - 5, 1));
+      const range = { fromDate: sixMonthsAgo, toDate: ymd(today) };
+      const rev = await axios.get(AGENT_API + "/reports/revenue-report", { headers: h, params: { ...range, groupBy: "month", limit: 12 } }).catch(() => null);
+      if (rev?.data?.success) {
         const map = {};
-        rows.forEach((r) => {
-          let k = r.month;
-          if (!k) {
-            const d = new Date(r.createdAt || r.date || "");
-            if (!isNaN(d.getTime())) k = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0");
-          }
-          if (k) map[k] = (map[k]||0) + num(r.total_revenue ?? r.netAmount ?? 0);
+        (rev.data.data || []).forEach((r) => {
+          if (r.groupLabel) map[r.groupLabel] = num(r.approvedAmount ?? 0);
         });
         const result = [];
         for (let i = 5; i >= 0; i--) {
@@ -148,10 +147,10 @@ export default function FinanceDashboard() {
         }
       }
 
-      const pt = await axios.get(AGENT_API + "/reports/type-of-pass-issued", { headers: h }).catch(() => null);
-      if (pt?.data) {
-        const rows = Array.isArray(pt.data) ? pt.data : pt.data.data || [];
-        setPassTypeData(rows.filter(r=>num(r.count||r.total||0)>0).map(r=>({ name:r.hepType||r.type||"Other", value:num(r.count||r.total||0) })).slice(0,6));
+      const pt = await axios.get(AGENT_API + "/reports/type-of-pass-issued", { headers: h, params: { ...range, limit: 10 } }).catch(() => null);
+      if (pt?.data?.success) {
+        // KPIs carry the full-range totals per holder type (Person / Driver / Vehicle).
+        setPassTypeData((pt.data.kpis || []).filter((k) => k.key !== "total" && num(k.value) > 0).map((k) => ({ name: k.label, value: num(k.value) })));
       }
       setChartLoading(false);
 
