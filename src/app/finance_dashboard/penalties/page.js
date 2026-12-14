@@ -57,11 +57,11 @@ export default function PenaltiesPage() {
   ];
 
   return (
-    <div className="space-y-5 pb-4">
+    <div className="space-y-4 sm:space-y-5">
       {/* Dark hero banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl ring-1 ring-black/10">
-        <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10">
+      <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl ring-1 ring-black/10">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <span className="flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10 shrink-0">
             <ShieldAlert className="h-6 w-6 text-white" strokeWidth={2.2} />
           </span>
           <div className="min-w-0">
@@ -96,13 +96,13 @@ export default function PenaltiesPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 min-[560px]:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {kpiCards.map((k) => (
-          <div key={k.label} className={"relative isolate overflow-hidden rounded-2xl bg-gradient-to-br " + k.gradient + " p-5 text-white shadow-lg"}>
+          <div key={k.label} className={"relative isolate overflow-hidden rounded-2xl bg-gradient-to-br " + k.gradient + " p-4 sm:p-5 text-white shadow-lg last:min-[560px]:max-lg:col-span-2"}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-tight break-words">{k.label}</p>
-                <p className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1 leading-none tabular-nums break-words">{k.value}</p>
+                <p className="text-[22px] sm:text-2xl 2xl:text-3xl font-black tracking-tight text-white mt-1 leading-none tabular-nums break-words">{k.value}</p>
                 <p className="text-[11px] font-medium opacity-70 mt-1 leading-tight break-words">{k.sub}</p>
               </div>
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 shrink-0">
@@ -114,13 +114,13 @@ export default function PenaltiesPage() {
       </div>
 
       {/* Table */}
-      <div className="rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm overflow-hidden">
+      <div className="rounded-2xl sm:rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm overflow-hidden min-w-0">
         {/* Filters */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5 border-b border-stone-100">
-          <div className="flex items-center gap-1 rounded-2xl bg-stone-200/60 p-1 ring-1 ring-stone-200/70 w-fit">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 border-b border-stone-100">
+          <div className="flex items-center gap-1 rounded-2xl bg-stone-200/60 p-1 ring-1 ring-stone-200/70 w-full sm:w-fit" role="tablist" aria-label="Penalty status">
             {filters.map(f => (
               <button key={f} onClick={() => setFilter(f)}
-                className={"px-3.5 py-1.5 rounded-xl text-[11px] font-bold transition-all duration-200 " +
+                className={"flex-1 sm:flex-none px-3.5 py-1.5 rounded-xl text-[11px] font-bold transition-all duration-200 " +
                   (filter === f ? "bg-white text-[#1f1f1f] shadow-sm ring-1 ring-stone-200/80" : "text-stone-500 hover:text-stone-700 hover:bg-white/50")}
               >{f}</button>
             ))}
@@ -134,8 +134,8 @@ export default function PenaltiesPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs min-w-[640px]">
+        <div className="fi-rwrap overflow-x-auto">
+          <table className="fi-rtable w-full text-xs">
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-widest text-[#57534e] border-b border-stone-100">
                 <th className="px-5 py-3 font-bold">Entity</th>
@@ -153,29 +153,29 @@ export default function PenaltiesPage() {
                 return (
                   <tr key={item.id} className="hover:bg-stone-50/80 transition-colors"
                     style={{ borderTop: idx ? "1px solid #f5f5f4" : undefined }}>
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-2.5">
+                    <td data-primary className="px-5 py-3.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <span className={"h-8 w-8 rounded-xl flex items-center justify-center text-[10px] font-extrabold text-white shrink-0 shadow-sm " + (isVehicle ? "bg-gradient-to-br from-blue-500 to-indigo-600" : "bg-gradient-to-br from-violet-500 to-purple-600")}>
                           {isVehicle ? "V" : "P"}
                         </span>
                         <span className="font-bold text-[#1f1f1f]">{item.entityName}</span>
                       </div>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td data-label="Type" className="px-5 py-3.5">
                       <span className={"inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold ring-1 " + (isVehicle ? "bg-blue-50 text-blue-700 ring-blue-200/70" : "bg-violet-50 text-violet-700 ring-violet-200/70")}>
                         {item.type}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-xs font-medium text-stone-500 max-w-[240px] truncate">{item.reason}</td>
-                    <td className="px-5 py-3.5 text-right tabular-nums font-extrabold text-[#1f1f1f]">₹{fmt(item.amount)}</td>
-                    <td className="px-5 py-3.5">
-                      <span className={"inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 " + sc.chip}>
+                    <td data-label="Reason" data-wide className="px-5 py-3.5 text-xs font-medium text-stone-500 max-w-[240px] truncate" title={item.reason}>{item.reason}</td>
+                    <td data-label="Penalty" className="px-5 py-3.5 text-right tabular-nums font-extrabold text-[#1f1f1f] whitespace-nowrap">₹{fmt(item.amount)}</td>
+                    <td data-label="Status" className="px-5 py-3.5">
+                      <span className={"inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 " + sc.chip}>
                         <sc.icon size={11} strokeWidth={2.5} />
                         {item.status}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <button className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 ring-1 ring-blue-100 transition-all">
+                    <td data-actions className="px-5 py-3.5 text-right">
+                      <button aria-label={"View " + item.entityName} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 ring-1 ring-blue-100 transition-all">
                         <Eye size={11} strokeWidth={2.5} /> View
                       </button>
                     </td>

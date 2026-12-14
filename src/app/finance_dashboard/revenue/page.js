@@ -153,11 +153,11 @@ export default function RevenuePage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {/* Dark hero banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl ring-1 ring-black/10">
-        <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10">
+      <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl ring-1 ring-black/10">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <span className="flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10 shrink-0">
             <TrendingUp className="h-6 w-6 text-white" strokeWidth={2.2} />
           </span>
           <div className="min-w-0">
@@ -199,13 +199,13 @@ export default function RevenuePage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 min-[560px]:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {kpiCards.map((k) => (
-          <div key={k.label} className={"relative isolate overflow-hidden rounded-2xl bg-gradient-to-br " + k.gradient + " p-5 text-white shadow-lg"}>
+          <div key={k.label} className={"relative isolate overflow-hidden rounded-2xl bg-gradient-to-br " + k.gradient + " p-4 sm:p-5 text-white shadow-lg last:min-[560px]:max-lg:col-span-2"}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-tight break-words">{k.label}</p>
-                <p className="mt-1.5 text-2xl sm:text-3xl font-black tracking-tight tabular-nums leading-none break-words">{k.value}</p>
+                <p className="mt-1.5 text-[22px] sm:text-2xl 2xl:text-3xl font-black tracking-tight tabular-nums leading-none break-words">{k.value}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-tight">
                   {k.up ? <TrendingUp className="h-3.5 w-3.5 shrink-0" /> : <TrendingDown className="h-3.5 w-3.5 shrink-0" />}
                   <span className="font-extrabold">{k.change}</span>
@@ -221,13 +221,13 @@ export default function RevenuePage() {
       </div>
 
       {/* Chart */}
-      <div className="rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div className="rounded-2xl sm:rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm p-4 sm:p-5 min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-4">
           <div>
             <h2 className="text-[13px] font-extrabold text-[#1f1f1f]">Monthly Revenue Breakdown</h2>
             <p className="text-[11px] font-medium text-[#57534e]">Pass fees, overstay charges and penalties · last 6 months</p>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {[{ n: "Pass Revenue", c: SERIES.pass }, { n: "Overstay", c: SERIES.overstay }, { n: "Penalties", c: SERIES.penalty }].map((l) => (
               <span key={l.n} className="flex items-center gap-1.5 text-[11px] font-semibold text-[#52514e]">
                 <span className="h-2.5 w-2.5 rounded-sm" style={{ background: l.c }} />{l.n}
@@ -235,23 +235,25 @@ export default function RevenuePage() {
             ))}
           </div>
         </div>
-        <ResponsiveContainer width="100%" height={260}>
-          <BarChart data={monthlyData} barGap={4} barCategoryGap="28%">
+        <div className="h-[220px] sm:h-[260px] -ml-2 sm:ml-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={monthlyData} barGap={3} barCategoryGap="22%" margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="#e1e0d9" strokeWidth={1} vertical={false} />
             <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#898781" }} axisLine={false} tickLine={false} tickMargin={8} />
             <YAxis tick={{ fontSize: 10, fill: "#898781" }} axisLine={false} tickLine={false}
-              tickFormatter={(v) => "₹" + (v >= 100000 ? (v / 100000).toFixed(1) + "L" : (v / 1000) + "K")} width={56} />
+              tickFormatter={(v) => "₹" + (v >= 100000 ? (v / 100000).toFixed(1) + "L" : (v / 1000) + "K")} width={48} />
             <Tooltip content={<ChartTip />} cursor={{ fill: "rgba(0,0,0,0.03)" }} />
-            <Bar dataKey="passRevenue" name="Pass Revenue" fill={SERIES.pass} barSize={22} radius={[4, 4, 0, 0]} />
-            <Bar dataKey="overstay" name="Overstay" fill={SERIES.overstay} barSize={22} radius={[4, 4, 0, 0]} />
-            <Bar dataKey="penalties" name="Penalties" fill={SERIES.penalty} barSize={22} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="passRevenue" name="Pass Revenue" fill={SERIES.pass} maxBarSize={22} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="overstay" name="Overstay" fill={SERIES.overstay} maxBarSize={22} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="penalties" name="Penalties" fill={SERIES.penalty} maxBarSize={22} radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
+        </div>
       </div>
 
       {/* Transactions Table */}
-      <div className="rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b border-stone-100">
+      <div className="rounded-2xl sm:rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm overflow-hidden min-w-0">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b border-stone-100">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
               <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.5} />
@@ -261,13 +263,14 @@ export default function RevenuePage() {
               <p className="text-[11px] font-medium text-[#57534e]">{filteredTxns.length} records</p>
             </div>
           </div>
-          <div className="flex items-center gap-1 rounded-2xl bg-stone-200/60 p-1 ring-1 ring-stone-200/70 w-fit">
+          <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex items-center gap-1 rounded-2xl bg-stone-200/60 p-1 ring-1 ring-stone-200/70 w-max" role="tablist" aria-label="Transaction type">
             {FILTER_TABS.map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveFilter(tab)}
                 className={
-                  "px-3.5 py-1.5 rounded-xl text-[11px] font-bold transition-all duration-200 " +
+                  "px-3 sm:px-3.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all duration-200 " +
                   (activeFilter === tab
                     ? "bg-white text-[#1f1f1f] shadow-sm ring-1 ring-stone-200/80"
                     : "text-stone-500 hover:text-stone-700 hover:bg-white/50")
@@ -277,9 +280,10 @@ export default function RevenuePage() {
               </button>
             ))}
           </div>
+          </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="fi-rwrap overflow-x-auto">
+          <table className="fi-rtable w-full text-sm">
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-widest text-[#57534e]">
                 <th className="px-5 py-3 font-bold">Txn ID</th>
@@ -295,18 +299,18 @@ export default function RevenuePage() {
               {filteredTxns.map((t, idx) => (
                 <tr key={t.id} className="transition-colors hover:bg-stone-50/80"
                   style={{ borderTop: idx ? "1px solid #f5f5f4" : undefined }}>
-                  <td className="px-5 py-3.5 font-mono text-xs font-semibold text-blue-700 bg-blue-50/40">{t.id}</td>
-                  <td className="px-5 py-3.5 font-bold text-[#1f1f1f]">{t.company}</td>
-                  <td className="px-5 py-3.5">
-                    <span className={"rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 " + (typeStyles[t.type] || "bg-stone-100 text-stone-600 ring-stone-200")}>
+                  <td data-label="Txn ID" className="px-5 py-3.5 font-mono text-xs font-semibold text-blue-700 bg-blue-50/40 whitespace-nowrap">{t.id}</td>
+                  <td data-primary className="px-5 py-3.5 font-bold text-[#1f1f1f] order-first">{t.company}</td>
+                  <td data-label="Type" className="px-5 py-3.5">
+                    <span className={"rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 whitespace-nowrap " + (typeStyles[t.type] || "bg-stone-100 text-stone-600 ring-stone-200")}>
                       {t.type}
                     </span>
                   </td>
-                  <td className="px-5 py-3.5 text-right tabular-nums font-extrabold text-[#1f1f1f]">₹{fmt(t.amount)}</td>
-                  <td className="px-5 py-3.5 font-medium text-stone-500">{t.mode}</td>
-                  <td className="px-5 py-3.5 font-medium text-stone-500">{t.date}</td>
-                  <td className="px-5 py-3.5">
-                    <span className={"rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 " + (statusStyles[t.status] || "bg-stone-100 text-stone-600 ring-stone-200")}>
+                  <td data-label="Amount" className="px-5 py-3.5 text-right tabular-nums font-extrabold text-[#1f1f1f] whitespace-nowrap">₹{fmt(t.amount)}</td>
+                  <td data-label="Mode" className="px-5 py-3.5 font-medium text-stone-500">{t.mode}</td>
+                  <td data-label="Date" className="px-5 py-3.5 font-medium text-stone-500 whitespace-nowrap">{t.date}</td>
+                  <td data-label="Status" className="px-5 py-3.5">
+                    <span className={"rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 whitespace-nowrap " + (statusStyles[t.status] || "bg-stone-100 text-stone-600 ring-stone-200")}>
                       {t.status}
                     </span>
                   </td>

@@ -37,7 +37,13 @@ import {
   GripVertical,
   RotateCcw,
   Zap,
+  Copy,
+  ExternalLink,
+  CalendarDays,
+  UserCheck,
 } from "lucide-react";
+import { useBlacklistLookup, BlacklistLookupPanel } from "@/components/blacklist/EntityLookup";
+import GeotagMapPicker from "@/components/blacklist/GeotagMapPicker";
 
 // Inline IndianRupee SVG icon component to match Lucide style
 const IndianRupee = ({ className, ...props }) => (
@@ -109,6 +115,66 @@ const PENALTY_STATUS_CONFIG = {
   PENDING: { color: "text-amber-600 font-bold", label: "Pending" },
   PAID: { color: "text-emerald-600 font-bold", label: "Paid" },
 };
+
+/* ─────────── Detail modal presentation helpers ─────────── */
+const DETAIL_THEME = {
+  BLACKLISTED: { hero: "from-red-50 to-white border-red-100", tile: "bg-red-100 text-red-600" },
+  PENDING_BLACKLIST: { hero: "from-indigo-50 to-white border-indigo-100", tile: "bg-indigo-100 text-indigo-600" },
+  UNBLACKLIST_REQUESTED: { hero: "from-amber-50 to-white border-amber-100", tile: "bg-amber-100 text-amber-600" },
+  UNBLACKLISTED: { hero: "from-emerald-50 to-white border-emerald-100", tile: "bg-emerald-100 text-emerald-600" },
+  REJECTED: { hero: "from-slate-100 to-white border-slate-200", tile: "bg-slate-200 text-slate-500" },
+};
+
+const AUDIT_TONES = {
+  red: "bg-red-50 text-red-600",
+  slate: "bg-slate-100 text-slate-500",
+  amber: "bg-amber-50 text-amber-600",
+  blue: "bg-blue-50 text-blue-600",
+  emerald: "bg-emerald-50 text-emerald-600",
+};
+
+const AUDIT_ACTION_META = {
+  BLACKLISTED: { label: "Blacklist entry created", icon: ShieldBan, tone: "red" },
+  BLACKLIST_APPROVED: { label: "Blacklisting approved", icon: CheckCircle2, tone: "red" },
+  BLACKLIST_REJECTED: { label: "Blacklist request rejected", icon: XCircle, tone: "slate" },
+  PENALTY_PAID: { label: "Penalty paid", icon: IndianRupee, tone: "amber" },
+  COMPLIANCE_SUBMITTED: { label: "Compliance submitted", icon: ClipboardCheck, tone: "blue" },
+  UNBLACKLIST_REQUESTED: { label: "Unblacklisting requested", icon: Send, tone: "amber" },
+  UNBLACKLIST_APPROVED: { label: "Unblacklisting approved", icon: ShieldCheck, tone: "emerald" },
+  UNBLACKLIST_REJECTED: { label: "Unblacklisting rejected", icon: XCircle, tone: "red" },
+  UNBLACKLISTED: { label: "Released / unblacklisted", icon: ShieldCheck, tone: "emerald" },
+  REINSTATED: { label: "Reinstated", icon: RotateCcw, tone: "emerald" },
+};
+
+const fmtDetailDateTime = (d) =>
+  d
+    ? new Date(d).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    : "—";
+
+function DetailFact({ icon: Icon, label, children }) {
+  return (
+    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+      <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        <Icon className="h-3.5 w-3.5" /> {label}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function DetailSection({ title, icon: Icon, aside, children }) {
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <h4 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          {Icon && <Icon className="h-3.5 w-3.5" />} {title}
+        </h4>
+        {aside && <span className="text-[11px] font-semibold text-slate-400">{aside}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 const validateVehicleRegNo = (val) => {
   // Only accept compact no-separator format: TN01AB1234 (2 letters + 1-2 digits + 1-3 letters + 4 digits)
@@ -263,6 +329,17 @@ export default function ATMBlacklistPage() {
     Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
   });
 
+  // Live lookup while typing the identifier: flags existing blacklist entries
+  // and auto-fills the Name field from APACS pass / agent records.
+  const entityLookup = useBlacklistLookup({
+    apiBase: ADMIN_API,
+    getHeaders: getAuthHeaders,
+    entityType: createForm.entity_type,
+    identifier: isCreateOpen ? createForm.identifier : "",
+    currentName: createForm.entity_name,
+    setName: (name) => setCreateForm((f) => ({ ...f, entity_name: name })),
+  });
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem("user");
@@ -347,148 +424,20 @@ export default function ATMBlacklistPage() {
   /* ── High-Accuracy GPS Geotagging ── */
   const [gpsLoading, setGpsLoading] = useState(false);
 
-  /* ── Interactive Inline Map Picker (Leaflet + OpenStreetMap via CDN — no npm install) ── */
+  /* ── Geotag (map picker lives in components/blacklist/GeotagMapPicker) ── */
   const [geotagEnabled, setGeotagEnabled] = useState(false);
-  const [mapLoading, setMapLoading] = useState(false);
-  const mapContainerRef = useRef(null);
-  const mapInstanceRef = useRef(null);
-  const markerRef = useRef(null);
 
-  const loadLeaflet = useCallback(() => {
-    return new Promise((resolve, reject) => {
-      if (typeof window === "undefined") return reject(new Error("Not in browser"));
-      if (window.L) return resolve();
-      if (!document.getElementById("leaflet-css")) {
-        const link = document.createElement("link");
-        link.id = "leaflet-css";
-        link.rel = "stylesheet";
-        link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-        document.head.appendChild(link);
-      }
-      const existing = document.getElementById("leaflet-js");
-      if (existing) {
-        existing.addEventListener("load", () => resolve(), { once: true });
-        existing.addEventListener("error", reject, { once: true });
-        return;
-      }
-      const script = document.createElement("script");
-      script.id = "leaflet-js";
-      script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-      script.async = true;
-      script.onload = () => resolve();
-      script.onerror = reject;
-      document.body.appendChild(script);
-    });
-  }, []);
+  const handleMapPick = (lat, lon) => {
+    const latStr = Number(lat).toFixed(7);
+    const lonStr = Number(lon).toFixed(7);
+    setCreateForm((prev) => ({ ...prev, geotag_latitude: latStr, geotag_longitude: lonStr, geotag_accuracy: "0" }));
+    setGeotagStatus(`📍 Picked on map · Lat ${latStr}, Lon ${lonStr}`);
+  };
 
-  const destroyMap = useCallback(() => {
-    if (mapInstanceRef.current) {
-      try { mapInstanceRef.current.remove(); } catch (_) { }
-      mapInstanceRef.current = null;
-      markerRef.current = null;
-    }
-  }, []);
-
-  const initInlineMap = useCallback(async () => {
-    setMapLoading(true);
-    try {
-      await loadLeaflet();
-    } catch (_) {
-      toast.error("Failed to load map. Check your internet connection.");
-      setMapLoading(false);
-      return;
-    }
-    // Wait for the DOM node to actually exist in the form
-    const tryInit = (attempts = 0) => {
-      if (!window.L) { setMapLoading(false); return; }
-      if (!mapContainerRef.current) {
-        if (attempts < 10) return setTimeout(() => tryInit(attempts + 1), 60);
-        setMapLoading(false);
-        return;
-      }
-      if (mapInstanceRef.current) { setMapLoading(false); return; }
-
-      const initialLat = parseFloat(createForm.geotag_latitude) || 13.0827360;
-      const initialLon = parseFloat(createForm.geotag_longitude) || 80.2707040;
-
-      const map = window.L.map(mapContainerRef.current, { zoomControl: true }).setView(
-        [initialLat, initialLon],
-        16
-      );
-      window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "&copy; OpenStreetMap contributors",
-        maxZoom: 19,
-      }).addTo(map);
-
-      const defaultIcon = window.L.icon({
-        iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-        iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-        shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-        iconSize: [25, 41],
-        iconAnchor: [12, 41],
-        popupAnchor: [1, -34],
-        shadowSize: [41, 41],
-      });
-
-      const marker = window.L.marker([initialLat, initialLon], { draggable: true, icon: defaultIcon }).addTo(map);
-      mapInstanceRef.current = map;
-      markerRef.current = marker;
-
-      const applyLatLng = (lat, lon) => {
-        const latStr = Number(lat).toFixed(7);
-        const lonStr = Number(lon).toFixed(7);
-        setCreateForm((prev) => ({
-          ...prev,
-          geotag_latitude: latStr,
-          geotag_longitude: lonStr,
-          geotag_accuracy: "0",
-        }));
-        setGeotagStatus(`📍 Picked on map · Lat ${latStr}, Lon ${lonStr}`);
-      };
-
-      map.on("click", (e) => {
-        marker.setLatLng(e.latlng);
-        applyLatLng(e.latlng.lat, e.latlng.lng);
-      });
-      marker.on("dragend", () => {
-        const ll = marker.getLatLng();
-        applyLatLng(ll.lat, ll.lng);
-      });
-
-      setTimeout(() => map.invalidateSize(), 200);
-      setMapLoading(false);
-    };
-    tryInit();
-  }, [createForm.geotag_latitude, createForm.geotag_longitude, loadLeaflet]);
-
-  // Init / teardown map when the toggle flips (or modal closes)
-  useEffect(() => {
-    if (geotagEnabled && isCreateOpen) {
-      initInlineMap();
-    } else {
-      destroyMap();
-    }
-    return () => destroyMap();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [geotagEnabled, isCreateOpen]);
-
-  // Keep marker synced when GPS button updates coords externally
-  useEffect(() => {
-    if (
-      geotagEnabled &&
-      mapInstanceRef.current &&
-      markerRef.current &&
-      createForm.geotag_latitude &&
-      createForm.geotag_longitude
-    ) {
-      const lat = parseFloat(createForm.geotag_latitude);
-      const lon = parseFloat(createForm.geotag_longitude);
-      if (!isNaN(lat) && !isNaN(lon)) {
-        markerRef.current.setLatLng([lat, lon]);
-        mapInstanceRef.current.setView([lat, lon], mapInstanceRef.current.getZoom());
-      }
-    }
-  }, [createForm.geotag_latitude, createForm.geotag_longitude, geotagEnabled]);
+  const clearGeotag = () => {
+    setCreateForm((prev) => ({ ...prev, geotag_latitude: "", geotag_longitude: "", geotag_accuracy: "" }));
+    setGeotagStatus("No location tagged");
+  };
 
   const captureGeotag = () => {
     if (!navigator.geolocation) {
@@ -664,6 +613,10 @@ export default function ATMBlacklistPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (entityLookup.blocking) {
+      toast.error("This entity is already blacklisted or has a pending blacklist request");
+      return;
+    }
     if (!createForm.identifier.trim() || !createForm.reason.trim() || !createForm.authorizing_officer.trim()) {
       toast.warning("Please fill in all required fields (Identifier, Reason, and Authorizing Officer)");
       return;
@@ -1501,6 +1454,7 @@ export default function ATMBlacklistPage() {
                           )}
                         </div>
                       )}
+                      <BlacklistLookupPanel lookup={entityLookup} entityType={type} />
                     </>
                   );
                 })()}
@@ -1582,105 +1536,19 @@ export default function ATMBlacklistPage() {
                   </div>
                 </label>
 
-                {/* Show map + status only when geotag is enabled */}
+                {/* Map picker only when geotag is enabled */}
                 {geotagEnabled && (
-                  <div className="space-y-2 animate-in slide-in-from-top-2 duration-200">
-                    {/* Action buttons */}
-                    <div className="flex items-center justify-end gap-2 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={captureGeotag}
-                        disabled={gpsLoading}
-                        className={`text-xs font-bold flex items-center gap-1.5 px-3 py-1.5 rounded-xl border transition-all duration-200 active:scale-95 shadow-sm ${gpsLoading
-                          ? "bg-amber-50 border-amber-200 text-amber-700 cursor-wait"
-                          : createForm.geotag_latitude
-                            ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
-                            : "bg-red-50/80 border-red-200/50 text-red-700 hover:bg-red-100/80"
-                          }`}
-                      >
-                        {gpsLoading ? (
-                          <><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Acquiring GPS…</>
-                        ) : createForm.geotag_latitude ? (
-                          <><MapPin className="h-3.5 w-3.5" /> Re-tag via GPS</>
-                        ) : (
-                          <><MapPin className="h-3.5 w-3.5 animate-bounce" /> Use Device GPS</>
-                        )}
-                      </button>
-                    </div>
-
-                    {/* INLINE INTERACTIVE MAP (Leaflet + OpenStreetMap) */}
-                    <div className="relative rounded-2xl overflow-hidden border-2 border-blue-200 shadow-inner bg-slate-100" style={{ height: "300px" }}>
-                      <div ref={mapContainerRef} className="absolute inset-0 w-full h-full" />
-                      {mapLoading && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-slate-50/80 backdrop-blur-sm z-[500]">
-                          <div className="flex items-center gap-2 text-slate-600 text-sm font-semibold bg-white px-4 py-3 rounded-xl shadow-lg border border-slate-200">
-                            <RefreshCw className="h-5 w-5 animate-spin text-blue-500" /> Loading map…
-                          </div>
-                        </div>
-                      )}
-                      {!mapLoading && (
-                        <div className="absolute top-2 left-2 right-2 bg-white/90 backdrop-blur-sm rounded-lg px-3 py-1.5 shadow-md border border-slate-200 z-[400] pointer-events-none">
-                          <p className="text-[10px] font-semibold text-slate-600 flex items-center gap-1.5">
-                            <MapPin className="h-3 w-3 text-blue-500" />
-                            Click on the map or drag the marker to select a location
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* GPS Status Display */}
-                    <div className={`p-3.5 rounded-xl border transition-all duration-300 ${gpsLoading
-                      ? "bg-amber-50/50 border-amber-200"
-                      : createForm.geotag_latitude
-                        ? "bg-emerald-50/30 border-emerald-200"
-                        : "bg-slate-50/50 border-slate-200"
-                      }`}>
-                      <div className="flex items-start gap-2.5">
-                        {gpsLoading ? (
-                          <div className="mt-0.5 shrink-0">
-                            <RefreshCw className="h-4 w-4 text-amber-500 animate-spin" />
-                          </div>
-                        ) : createForm.geotag_latitude ? (
-                          <span className="relative flex h-3 w-3 mt-0.5 shrink-0">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                            <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
-                          </span>
-                        ) : (
-                          <Globe className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <span className="text-xs font-bold leading-relaxed block break-all text-slate-700">{geotagStatus}</span>
-                          {createForm.geotag_latitude && (
-                            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-                              <div className="bg-white/80 rounded-lg border border-slate-100 px-2 py-1 text-center">
-                                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Latitude</p>
-                                <p className="text-[11px] font-black text-[#0a1e4d] font-mono">{createForm.geotag_latitude}</p>
-                              </div>
-                              <div className="bg-white/80 rounded-lg border border-slate-100 px-2 py-1 text-center">
-                                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Longitude</p>
-                                <p className="text-[11px] font-black text-[#0a1e4d] font-mono">{createForm.geotag_longitude}</p>
-                              </div>
-                              <div className={`rounded-lg border px-2 py-1 text-center ${parseFloat(createForm.geotag_accuracy) <= 10
-                                ? "bg-emerald-50 border-emerald-200"
-                                : parseFloat(createForm.geotag_accuracy) <= 30
-                                  ? "bg-green-50 border-green-200"
-                                  : parseFloat(createForm.geotag_accuracy) <= 80
-                                    ? "bg-amber-50 border-amber-200"
-                                    : "bg-red-50 border-red-200"
-                                }`}>
-                                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Accuracy</p>
-                                <p className={`text-[11px] font-black font-mono ${parseFloat(createForm.geotag_accuracy) <= 30
-                                  ? "text-emerald-700"
-                                  : parseFloat(createForm.geotag_accuracy) <= 80
-                                    ? "text-amber-700"
-                                    : "text-red-700"
-                                  }`}>±{createForm.geotag_accuracy}m</p>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                  <div className="animate-in slide-in-from-top-2 duration-200">
+                    <GeotagMapPicker
+                      latitude={createForm.geotag_latitude}
+                      longitude={createForm.geotag_longitude}
+                      accuracy={createForm.geotag_accuracy}
+                      gpsLoading={gpsLoading}
+                      statusText={geotagStatus}
+                      onPick={handleMapPick}
+                      onUseGps={captureGeotag}
+                      onClear={clearGeotag}
+                    />
                   </div>
                 )}
               </div>
@@ -1809,7 +1677,7 @@ export default function ATMBlacklistPage() {
               {/* Submit */}
               <button
                 type="submit"
-                disabled={createLoading}
+                disabled={createLoading || entityLookup.blocking}
                 className="w-full py-3.5 bg-gradient-to-r from-red-500 to-red-700 text-white text-sm font-bold tracking-wider uppercase rounded-xl hover:from-red-600 hover:to-red-800 shadow-lg shadow-red-500/20 active:scale-[0.99] transition-all disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {createLoading ? (
@@ -1827,19 +1695,24 @@ export default function ATMBlacklistPage() {
       {/* DETAIL / VIEW MODAL                          */}
       {/* ════════════════════════════════════════════ */}
       {isDetailOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4 animate-in fade-in duration-200">
-          <div className="bg-white/95 backdrop-blur-xl w-full max-w-3xl rounded-3xl shadow-2xl border border-white/20 overflow-hidden animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-4 animate-in fade-in duration-200">
+          <div className="bg-white w-full max-w-3xl rounded-3xl shadow-2xl ring-1 ring-black/5 overflow-hidden animate-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
             {/* Header */}
-            <div className="flex justify-between items-center px-4 sm:px-6 py-4 sm:py-4.5 bg-gradient-to-r from-slate-950 via-red-950 to-slate-950 text-white shrink-0 border-b border-red-500/20 shadow-md">
-              <div className="flex items-center gap-3">
-                <Eye className="h-5 w-5 text-red-400" />
-                <h2 className="text-lg font-bold">
-                  Blacklist Entry #{detailEntry?.id || "..."}
-                </h2>
+            <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 bg-[#0a1e4d] text-white shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+                  <ShieldBan className="h-[18px] w-[18px] text-red-300" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">Blacklist Entry</p>
+                  <h2 className="text-base sm:text-lg font-extrabold leading-tight">#{detailEntry?.id || "…"}</h2>
+                </div>
               </div>
               <button
+                type="button"
+                aria-label="Close"
                 onClick={() => { setIsDetailOpen(false); setDetailEntry(null); setComplianceNotes(""); setActionRemarks(""); }}
-                className="text-white/80 hover:text-white active:scale-90 transition-all bg-white/10 p-1.5 rounded-lg"
+                className="rounded-lg p-2 text-white/70 hover:text-white hover:bg-white/10 active:scale-90 transition-all"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1850,95 +1723,225 @@ export default function ATMBlacklistPage() {
                 <Loader2 className="h-8 w-8 text-slate-300 animate-spin" />
                 <p className="text-sm text-slate-500">Loading details...</p>
               </div>
-            ) : detailEntry ? (
-              <div className="p-4 sm:p-6 space-y-5 overflow-y-auto flex-1">
-                {/* Status + Entity Info */}
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    {(() => {
-                      const eConf = getEntityConfig(detailEntry.entity_type);
-                      return (
-                        <span className="flex items-center justify-center h-12 w-12 rounded-xl bg-red-50">
-                          <eConf.icon className="h-6 w-6 text-red-500" />
+            ) : detailEntry ? (() => {
+              const eConf = getEntityConfig(detailEntry.entity_type);
+              const sConf = STATUS_CONFIG[detailEntry.status] || STATUS_CONFIG.BLACKLISTED;
+              const theme = DETAIL_THEME[detailEntry.status] || DETAIL_THEME.BLACKLISTED;
+              const isRejected = detailEntry.status === "REJECTED";
+              const notYetBlacklisted = isRejected || detailEntry.status === "PENDING_BLACKLIST";
+              const rejection = isRejected
+                ? [...(detailEntry.auditLog || [])].reverse().find((l) => l.action === "BLACKLIST_REJECTED")
+                : null;
+              const reasonCode = detailEntry.reason_code || "007";
+              const reasonLabel = (penaltyConfig.find((rc) => rc.code === reasonCode)?.label || "").replace(/^\d{3}\s*-\s*/, "");
+              const raisedAt = detailEntry.blacklisted_at || detailEntry.createdAt;
+              const photoUrl = detailEntry.supporting_document_path
+                ? `${ADMIN_API.replace("/api", "")}/${detailEntry.supporting_document_path}`
+                : null;
+              const lat = parseFloat(detailEntry.geotag_latitude);
+              const lon = parseFloat(detailEntry.geotag_longitude);
+              const hasGeo = !isNaN(lat) && !isNaN(lon);
+              const accuracy = parseFloat(detailEntry.geotag_accuracy);
+              const penaltyAmt = parseFloat(detailEntry.penalty_amount || 0).toLocaleString("en-IN");
+              const raisedByOther =
+                detailEntry.blacklisted_by_name &&
+                detailEntry.blacklisted_by_name.toLowerCase() !== String(detailEntry.authorizing_officer || "").toLowerCase();
+
+              return (
+              <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 bg-slate-50/70">
+                {/* ── Entity summary ── */}
+                <div className={`rounded-2xl border bg-gradient-to-br p-4 sm:p-5 ${theme.hero}`}>
+                  <div className="flex items-start gap-4">
+                    <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${theme.tile}`}>
+                      <eConf.icon className="h-7 w-7" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <p className="truncate font-mono text-xl sm:text-2xl font-extrabold tracking-wide text-slate-900">
+                            {detailEntry.identifier}
+                          </p>
+                          <button
+                            type="button"
+                            title="Copy identifier"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(detailEntry.identifier);
+                              toast.success("Identifier copied");
+                            }}
+                            className="shrink-0 rounded-md p-1.5 text-slate-400 hover:bg-white hover:text-slate-700 transition-colors"
+                          >
+                            <Copy className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${sConf.color}`}>
+                          <span className={`h-2 w-2 rounded-full ${sConf.dot}`} />
+                          {sConf.label}
                         </span>
-                      );
-                    })()}
-                    <div>
-                      <p className="text-lg font-extrabold text-slate-800 font-mono">{detailEntry.identifier}</p>
-                      <p className="text-sm text-slate-500">{detailEntry.entity_name || "—"} • {detailEntry.entity_type}</p>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <span className={`text-sm font-semibold ${detailEntry.entity_name ? "text-slate-700" : "text-slate-400 italic"}`}>
+                          {detailEntry.entity_name || "Name not recorded"}
+                        </span>
+                        <span className="rounded-md bg-white/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 ring-1 ring-slate-200">
+                          {eConf.label}
+                        </span>
+                        {detailEntry.permit_one_gate_out && (
+                          <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-600 ring-1 ring-blue-200">
+                            1 Gate-OUT {detailEntry.gate_out_used ? "used" : "permitted"}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  {(() => {
-                    const sConf = STATUS_CONFIG[detailEntry.status] || STATUS_CONFIG.BLACKLISTED;
-                    return (
-                      <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border ${sConf.color}`}>
-                        <span className={`w-2 h-2 rounded-full ${sConf.dot}`} />
-                        {sConf.label}
-                      </span>
-                    );
-                  })()}
                 </div>
 
-                {/* Detail Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 bg-slate-50 rounded-xl p-3.5 sm:p-4 border border-slate-100">
-                  <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Authorizing Officer</p>
-                    <p className="text-sm font-semibold text-slate-700">{detailEntry.authorizing_officer || "—"}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Blacklisted On</p>
-                    <p className="text-sm font-semibold text-slate-700">{new Date(detailEntry.blacklisted_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Reason Code</p>
-                    <p className="text-sm font-bold text-red-600">{detailEntry.reason_code ? `Code ${detailEntry.reason_code}` : "007 - Others"}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Penalty</p>
-                    {detailEntry.has_penalty ? (
-                      <div>
-                        <p className="text-sm font-bold text-slate-800">₹{parseFloat(detailEntry.penalty_amount || 0).toLocaleString("en-IN")}</p>
-                        <span className={`text-[10px] ${PENALTY_STATUS_CONFIG[detailEntry.penalty_status]?.color}`}>{PENALTY_STATUS_CONFIG[detailEntry.penalty_status]?.label}</span>
+                {/* ── Outcome of a rejected request ── */}
+                {isRejected && (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100">
+                        <XCircle className="h-5 w-5 text-slate-500" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-slate-800">Blacklist request rejected</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                          {rejection
+                            ? <>By <span className="font-semibold text-slate-600">{rejection.performed_by_name || "ATM Pass Section"}</span> on {fmtDetailDateTime(rejection.createdAt)}. </>
+                            : "Rejected by the ATM Pass Section. "}
+                          This entity was not blacklisted and no penalty is due.
+                        </p>
+                        {rejection?.remarks && (
+                          <p className="mt-2.5 rounded-lg border-l-4 border-slate-300 bg-slate-50 px-3 py-2 text-sm leading-relaxed text-slate-700">
+                            {rejection.remarks}
+                          </p>
+                        )}
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── Key facts ── */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <DetailFact icon={FileText} label="Reason code">
+                    <p className="text-sm font-extrabold text-red-600">Code {reasonCode}</p>
+                    {reasonLabel && <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{reasonLabel}</p>}
+                  </DetailFact>
+
+                  <DetailFact icon={IndianRupee} label="Penalty">
+                    {isRejected && detailEntry.has_penalty ? (
+                      <>
+                        <p className="text-sm font-extrabold text-slate-400 line-through">₹{penaltyAmt}</p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-slate-500">Not applicable</p>
+                      </>
+                    ) : detailEntry.has_penalty ? (
+                      <>
+                        <p className="text-sm font-extrabold text-slate-900">₹{penaltyAmt}</p>
+                        <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${detailEntry.penalty_status === "PAID" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                          {PENALTY_STATUS_CONFIG[detailEntry.penalty_status]?.label || detailEntry.penalty_status}
+                        </span>
+                      </>
                     ) : (
-                      <p className="text-sm text-slate-400">No Penalty</p>
+                      <p className="text-sm font-semibold text-slate-400">No penalty</p>
+                    )}
+                  </DetailFact>
+
+                  <DetailFact icon={CalendarDays} label={notYetBlacklisted ? "Raised on" : "Blacklisted on"}>
+                    <p className="text-sm font-bold text-slate-800">
+                      {raisedAt ? new Date(raisedAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
+                    </p>
+                    {raisedAt && (
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {new Date(raisedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                    )}
+                  </DetailFact>
+
+                  <DetailFact icon={UserCheck} label="Authorizing officer">
+                    <p className="truncate text-sm font-bold text-slate-800" title={detailEntry.authorizing_officer || ""}>
+                      {detailEntry.authorizing_officer || "—"}
+                    </p>
+                    {raisedByOther && (
+                      <p className="mt-0.5 truncate text-[11px] text-slate-500">Raised by {detailEntry.blacklisted_by_name}</p>
+                    )}
+                  </DetailFact>
+                </div>
+
+                {/* ── Reason ── */}
+                <DetailSection title="Reason">
+                  <p className="whitespace-pre-line break-words text-sm leading-relaxed text-slate-700">{detailEntry.reason}</p>
+                </DetailSection>
+
+                {/* ── Evidence ── */}
+                {(hasGeo || photoUrl) && (
+                  <div className={`grid gap-3 ${hasGeo && photoUrl ? "sm:grid-cols-2" : ""}`}>
+                    {hasGeo && (
+                      <DetailSection title="Location" icon={MapPin}>
+                        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                          <div>
+                            <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Latitude</dt>
+                            <dd className="font-mono font-semibold text-slate-800">{lat.toFixed(6)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Longitude</dt>
+                            <dd className="font-mono font-semibold text-slate-800">{lon.toFixed(6)}</dd>
+                          </div>
+                        </dl>
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          {!isNaN(accuracy) && accuracy <= 0 && (
+                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">Picked on map</span>
+                          )}
+                          {!isNaN(accuracy) && accuracy > 0 && (
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${accuracy <= 30 ? "bg-emerald-50 text-emerald-700" : accuracy <= 80 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700"}`}>
+                              ±{Math.round(accuracy)} m GPS accuracy
+                            </span>
+                          )}
+                          <a
+                            href={`https://www.google.com/maps?q=${lat},${lon}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline"
+                          >
+                            Open in Google Maps <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        </div>
+                      </DetailSection>
+                    )}
+                    {photoUrl && (
+                      <DetailSection title="Evidence photo" icon={Camera}>
+                        <button
+                          type="button"
+                          onClick={() => setImagePreview(photoUrl)}
+                          className="group relative block h-32 w-full overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200"
+                        >
+                          <span className="absolute inset-0 flex items-center justify-center gap-1.5 text-xs font-bold text-slate-500">
+                            <Camera className="h-4 w-4" /> View photo
+                          </span>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={photoUrl}
+                            alt="Evidence"
+                            className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            onError={(e) => { e.currentTarget.style.display = "none"; }}
+                          />
+                          <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-gradient-to-t from-slate-900/70 to-transparent py-2 text-[11px] font-bold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                            <Eye className="h-3.5 w-3.5" /> Click to enlarge
+                          </span>
+                        </button>
+                      </DetailSection>
                     )}
                   </div>
-                  {detailEntry.geotag_latitude && (
-                    <div className="col-span-2 flex items-center gap-1 text-xs text-slate-600 font-semibold bg-slate-200/50 p-2 rounded border border-slate-200">
-                      <MapPin className="h-4 w-4 text-red-500 shrink-0" />
-                      <span>Evidence Geotag: Lat {detailEntry.geotag_latitude}, Lon {detailEntry.geotag_longitude} (±{detailEntry.geotag_accuracy}m)</span>
-                    </div>
-                  )}
-                  {detailEntry.supporting_document_path && (
-                    <div className="col-span-2">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Supporting Photo/Evidence</p>
-                      <button
-                        type="button"
-                        onClick={() => setImagePreview(`${ADMIN_API.replace("/api", "")}/${detailEntry.supporting_document_path}`)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700 hover:bg-red-100 mt-1"
-                      >
-                        <Camera className="h-4 w-4" /> View Geotagged Photo
-                      </button>
-                    </div>
-                  )}
-                  <div className="col-span-2">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Reason</p>
-                    <p className="text-sm text-slate-700 leading-relaxed">{detailEntry.reason}</p>
-                  </div>
-                  {detailEntry.compliance_notes && (
-                    <div className="col-span-2">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Compliance Notes</p>
-                      <p className="text-sm text-slate-700 leading-relaxed bg-white p-2 rounded border border-slate-200">{detailEntry.compliance_notes}</p>
-                    </div>
-                  )}
-                  {detailEntry.reinstatement_justification && (
-                    <div className="col-span-2">
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Reinstatement Justification</p>
-                      <p className="text-sm text-slate-700 leading-relaxed bg-emerald-50/50 p-2 rounded border border-emerald-200">{detailEntry.reinstatement_justification}</p>
-                    </div>
-                  )}
-                </div>
+                )}
+
+                {detailEntry.compliance_notes && (
+                  <DetailSection title="Compliance notes" icon={ClipboardCheck}>
+                    <p className="text-sm leading-relaxed text-slate-700">{detailEntry.compliance_notes}</p>
+                  </DetailSection>
+                )}
+                {detailEntry.reinstatement_justification && (
+                  <DetailSection title="Reinstatement justification" icon={ShieldCheck}>
+                    <p className="text-sm leading-relaxed text-slate-700">{detailEntry.reinstatement_justification}</p>
+                  </DetailSection>
+                )}
 
                 {/* ── Action Panels (context-dependent) ── */}
                 {detailEntry.status === "BLACKLISTED" && (
@@ -2138,74 +2141,49 @@ export default function ATMBlacklistPage() {
 
                 {/* ── Audit Trail ── */}
                 {detailEntry.auditLog && detailEntry.auditLog.length > 0 && (
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3 flex items-center gap-2">
-                      <FileText className="h-4 w-4" /> Audit Trail
-                    </h4>
-                    <div className="space-y-0 relative">
-                      <div className="absolute left-[15px] top-2 bottom-2 w-0.5 bg-slate-200" />
+                  <DetailSection
+                    title="Audit trail"
+                    icon={FileText}
+                    aside={`${detailEntry.auditLog.length} event${detailEntry.auditLog.length === 1 ? "" : "s"}`}
+                  >
+                    <ol className="relative">
                       {detailEntry.auditLog.map((log, i) => {
-                        const isFirst = i === 0;
-                        const action = log.action;
-                        let IconComp = CircleDot;
-                        let iconColor = "text-slate-550";
-                        let bgBorderClass = "bg-slate-50 border-slate-300";
-
-                        if (action.includes("BLACKLISTED") && !action.includes("UN")) {
-                          IconComp = ShieldBan;
-                          iconColor = "text-red-650";
-                          bgBorderClass = "bg-red-50 border-red-200";
-                        } else if (action.includes("PAID")) {
-                          IconComp = IndianRupee;
-                          iconColor = "text-amber-600";
-                          bgBorderClass = "bg-amber-50 border-amber-200";
-                        } else if (action.includes("COMPLIANCE")) {
-                          IconComp = ClipboardCheck;
-                          iconColor = "text-blue-600";
-                          bgBorderClass = "bg-blue-50 border-blue-200";
-                        } else if (action.includes("APPROVED") || action === "UNBLACKLISTED" || action === "REINSTATED") {
-                          IconComp = ShieldCheck;
-                          iconColor = "text-emerald-600";
-                          bgBorderClass = "bg-emerald-50 border-emerald-200";
-                        } else if (action.includes("REJECTED")) {
-                          IconComp = XCircle;
-                          iconColor = "text-red-500";
-                          bgBorderClass = "bg-red-50 border-red-200";
-                        } else if (action.includes("CREATED") || action.includes("PENDING")) {
-                          IconComp = Clock;
-                          iconColor = "text-indigo-600";
-                          bgBorderClass = "bg-indigo-50 border-indigo-200";
-                        }
-
+                        const meta = AUDIT_ACTION_META[log.action] || {
+                          label: String(log.action || "").replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()),
+                          icon: CircleDot,
+                          tone: "slate",
+                        };
+                        const MetaIcon = meta.icon;
+                        const isLast = i === detailEntry.auditLog.length - 1;
                         return (
-                          <div key={log.id || i} className="relative flex items-start gap-4 py-2.5">
-                            <div className="relative shrink-0">
-                              {isFirst && (
-                                <span className="absolute -inset-1 rounded-full bg-slate-400/20 animate-ping" />
-                              )}
-                              <span className={`relative z-10 flex items-center justify-center w-[30px] h-[30px] rounded-full border-2 ${bgBorderClass}`}>
-                                <IconComp className={`h-4 w-4 ${iconColor}`} strokeWidth={2.5} />
-                              </span>
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-bold text-slate-700">
-                                {action.replace(/_/g, " ")}
-                              </p>
-                              <p className="text-xs text-slate-500 mt-0.5">
-                                {log.performed_by_name || "System"} • {new Date(log.createdAt).toLocaleString("en-IN")}
+                          <li key={log.id || i} className="relative flex gap-3.5 pb-5 last:pb-0">
+                            {!isLast && <span className="absolute left-[15px] top-9 bottom-1 w-px bg-slate-200" aria-hidden="true" />}
+                            <span className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-4 ring-white ${AUDIT_TONES[meta.tone] || AUDIT_TONES.slate}`}>
+                              <MetaIcon className="h-4 w-4" strokeWidth={2.4} />
+                            </span>
+                            <div className="min-w-0 flex-1 pt-0.5">
+                              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                                <p className="text-sm font-bold text-slate-800">{meta.label}</p>
+                                <time className="text-[11px] font-medium text-slate-400">{fmtDetailDateTime(log.createdAt)}</time>
+                              </div>
+                              <p className="text-xs text-slate-500">
+                                by <span className="font-semibold text-slate-600">{log.performed_by_name || "System"}</span>
                               </p>
                               {log.remarks && (
-                                <p className="text-xs text-slate-600 mt-1 bg-slate-50 p-2 rounded-xl border border-slate-100/80 leading-relaxed">{log.remarks}</p>
+                                <p className="mt-2 break-words rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
+                                  {log.remarks}
+                                </p>
                               )}
                             </div>
-                          </div>
+                          </li>
                         );
                       })}
-                    </div>
-                  </div>
+                    </ol>
+                  </DetailSection>
                 )}
               </div>
-            ) : null}
+              );
+            })() : null}
           </div>
         </div>
       )}

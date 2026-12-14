@@ -111,11 +111,11 @@ export default function InvoicePage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {/* Dark hero banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl ring-1 ring-black/10">
-        <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10">
+      <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl ring-1 ring-black/10">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <span className="flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10 shrink-0">
             <FileText className="h-6 w-6 text-white" strokeWidth={2.2} />
           </span>
           <div className="min-w-0">
@@ -126,16 +126,16 @@ export default function InvoicePage() {
         </div>
         <button
           onClick={() => setShowModal(true)}
-          className="flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-amber-500/30 hover:bg-amber-600 active:scale-95 transition-all"
+          className="flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-amber-500/30 hover:bg-amber-600 active:scale-95 transition-all w-full md:w-auto whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" /> Generate Invoice
         </button>
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 min-[560px]:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {kpiCards.map((k) => (
-          <div key={k.label} className={"relative isolate overflow-hidden rounded-2xl bg-gradient-to-br " + k.gradient + " p-5 text-white shadow-lg"}>
+          <div key={k.label} className={"relative isolate overflow-hidden rounded-2xl bg-gradient-to-br " + k.gradient + " p-4 sm:p-5 text-white shadow-lg last:min-[560px]:max-lg:col-span-2"}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-tight break-words">{k.label}</p>
@@ -151,8 +151,8 @@ export default function InvoicePage() {
       </div>
 
       {/* Invoice Table — no overflow-hidden: the Export dropdown in the header must escape the card */}
-      <div className="rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-5 border-b border-stone-100">
+      <div className="rounded-2xl sm:rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm min-w-0">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 p-4 sm:p-5 border-b border-stone-100">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
               <FileText className="w-3.5 h-3.5" strokeWidth={2.2} />
@@ -162,24 +162,24 @@ export default function InvoicePage() {
               <p className="text-[11px] font-medium text-[#57534e]">{filtered.length} records</p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div className="relative w-full sm:w-56 sm:flex-none">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
               <input
                 type="text"
                 placeholder="Search invoice or company..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 pr-4 py-2 text-xs font-semibold border border-stone-200 rounded-xl bg-stone-50 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-400 focus:bg-white w-56 transition-all"
+                className="pl-9 pr-4 py-2 text-xs font-semibold border border-stone-200 rounded-xl bg-stone-50 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-400 focus:bg-white w-full transition-all"
               />
             </div>
-            <div className="flex items-center gap-1 rounded-2xl bg-stone-200/60 p-1 ring-1 ring-stone-200/70">
+            <div className="flex flex-1 sm:flex-none items-center gap-1 rounded-2xl bg-stone-200/60 p-1 ring-1 ring-stone-200/70" role="tablist" aria-label="Invoice status">
               {FILTER_TABS.map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setActiveFilter(tab)}
                   className={
-                    "px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all duration-200 " +
+                    "flex-1 sm:flex-none px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all duration-200 " +
                     (activeFilter === tab
                       ? "bg-white text-[#1f1f1f] shadow-sm ring-1 ring-stone-200/80"
                       : "text-stone-500 hover:text-stone-700 hover:bg-white/50")
@@ -206,8 +206,8 @@ export default function InvoicePage() {
             />
           </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[720px]">
+        <div className="fi-rwrap overflow-x-auto">
+          <table className="fi-rtable w-full text-sm">
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-widest text-[#57534e] border-b border-stone-100">
                 <th className="px-5 py-3 font-bold">Invoice No</th>
@@ -225,33 +225,33 @@ export default function InvoicePage() {
                 return (
                   <tr key={inv.id} className="hover:bg-stone-50/80 transition-colors"
                     style={{ borderTop: idx ? "1px solid #f5f5f4" : undefined }}>
-                    <td className="px-5 py-3.5 font-mono text-[11px] font-semibold text-blue-700 bg-blue-50/40 whitespace-nowrap">{inv.id}</td>
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-2.5">
+                    <td data-label="Invoice No" className="px-5 py-3.5 font-mono text-[11px] font-semibold text-blue-700 bg-blue-50/40 whitespace-nowrap">{inv.id}</td>
+                    <td data-primary className="px-5 py-3.5 order-first">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white text-[10px] font-extrabold shadow-sm shrink-0">
                           {inv.company[0]}
                         </span>
                         <span className="font-bold text-[#1f1f1f]">{inv.company}</span>
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 font-medium text-stone-500 whitespace-nowrap">{inv.issued}</td>
-                    <td className={"px-5 py-3.5 whitespace-nowrap " + (inv.status === "Overdue" ? "text-rose-600 font-bold" : "font-medium text-stone-500")}>{inv.due}</td>
-                    <td className="px-5 py-3.5 text-right tabular-nums font-extrabold text-[#1f1f1f]">₹{fmt(inv.amount)}</td>
-                    <td className="px-5 py-3.5">
-                      <span className={"inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 " + (statusStyles[inv.status] || "bg-stone-100 text-stone-600 ring-stone-200")}>
+                    <td data-label="Issued" className="px-5 py-3.5 font-medium text-stone-500 whitespace-nowrap">{inv.issued}</td>
+                    <td data-label="Due" className={"px-5 py-3.5 whitespace-nowrap " + (inv.status === "Overdue" ? "text-rose-600 font-bold" : "font-medium text-stone-500")}>{inv.due}</td>
+                    <td data-label="Amount" className="px-5 py-3.5 text-right tabular-nums font-extrabold text-[#1f1f1f] whitespace-nowrap">₹{fmt(inv.amount)}</td>
+                    <td data-label="Status" className="px-5 py-3.5">
+                      <span className={"inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 " + (statusStyles[inv.status] || "bg-stone-100 text-stone-600 ring-stone-200")}>
                         <StIcon className="w-3 h-3" />
                         {inv.status}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td data-actions className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-1">
-                        <button className="p-1.5 rounded-lg hover:bg-blue-50 text-blue-500 transition-colors" title="View">
+                        <button onClick={() => toast.info(inv.id, { description: `${inv.company} · ₹${fmt(inv.amount)} · due ${inv.due} · ${inv.status}` })} className="p-1.5 rounded-lg hover:bg-blue-50 text-blue-500 transition-colors" title="View" aria-label={"View " + inv.id}>
                           <Eye className="w-3.5 h-3.5" />
                         </button>
-                        <button onClick={() => printInvoice(inv)} className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-400 hover:text-stone-600 transition-colors" title="Print / PDF">
+                        <button onClick={() => printInvoice(inv)} className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-400 hover:text-stone-600 transition-colors" title="Print / PDF" aria-label={"Print " + inv.id}>
                           <Printer className="w-3.5 h-3.5" />
                         </button>
-                        <button onClick={() => exportPDF({ filename: inv.id, title: "Invoice " + inv.id, subtitle: inv.company + " · Due " + inv.due, headers: ["Invoice No", "Company", "Issued", "Due", "Amount", "Status"], rows: [[inv.id, inv.company, inv.issued, inv.due, "₹" + fmt(inv.amount), inv.status]] })} className="p-1.5 rounded-lg hover:bg-emerald-50 text-emerald-500 transition-colors" title="Download PDF">
+                        <button onClick={() => exportPDF({ filename: inv.id, title: "Invoice " + inv.id, subtitle: inv.company + " · Due " + inv.due, headers: ["Invoice No", "Company", "Issued", "Due", "Amount", "Status"], rows: [[inv.id, inv.company, inv.issued, inv.due, "₹" + fmt(inv.amount), inv.status]] })} className="p-1.5 rounded-lg hover:bg-emerald-50 text-emerald-500 transition-colors" title="Download PDF" aria-label={"Download " + inv.id}>
                           <Download className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -272,8 +272,8 @@ export default function InvoicePage() {
 
       {/* Generate Invoice Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={() => setShowModal(false)}>
-          <div className="bg-white rounded-3xl shadow-2xl ring-1 ring-stone-200/50 w-full max-w-md p-6 animate-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200" onClick={() => setShowModal(false)}>
+          <div className="bg-white rounded-3xl shadow-2xl ring-1 ring-stone-200/50 w-full max-w-md p-5 sm:p-6 max-h-[calc(100dvh-1.5rem)] overflow-y-auto animate-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-5">
               <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 shadow-sm shrink-0">
                 <FileText className="w-5 h-5" strokeWidth={2.2} />

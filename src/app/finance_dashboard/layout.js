@@ -124,7 +124,8 @@ function UserProfilePanel({ user, onChangePassword, onLogout }) {
   const mobile = user?.mobile || user?.mobileNo || user?.phoneNumber || "—";
   const initials = displayName.substring(0, 2).toUpperCase();
 
-  const Row = ({ icon: Icon, label, value, copyKey }) => (
+  const row = ({ icon: Icon, label, value, copyKey }) => (
+    <div key={copyKey}>
     <div className="flex items-start gap-3 py-2.5 border-b border-stone-100 last:border-0">
       <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-stone-100 text-stone-500 shrink-0 mt-0.5">
         <Icon className="h-4 w-4" />
@@ -139,6 +140,7 @@ function UserProfilePanel({ user, onChangePassword, onLogout }) {
         </button>
       )}
     </div>
+    </div>
   );
 
   return (
@@ -146,10 +148,10 @@ function UserProfilePanel({ user, onChangePassword, onLogout }) {
       <button
         onClick={() => setOpen((p) => !p)}
         aria-label="User Profile Menu"
-        className="flex items-center gap-2.5 rounded-2xl px-3 py-2 bg-black/90 hover:bg-black text-white shadow-md transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-amber-400/40 active:scale-95"
+        className="flex items-center gap-2.5 rounded-2xl p-1.5 sm:px-3 sm:py-2 bg-black/90 hover:bg-black text-white shadow-md transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-amber-400/40 active:scale-95"
       >
         {/* Avatar */}
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white text-base font-extrabold shrink-0 shadow-md ring-2 ring-amber-300/30">
+        <span className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white text-sm sm:text-base font-extrabold shrink-0 shadow-md ring-2 ring-amber-300/30">
           {initials}
         </span>
         {/* Name + role */}
@@ -161,7 +163,7 @@ function UserProfilePanel({ user, onChangePassword, onLogout }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-[calc(100%+10px)] z-[9999] w-80 rounded-3xl bg-white shadow-[0_8px_40px_rgba(0,0,0,0.18)] ring-1 ring-stone-200/70 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 top-[calc(100%+10px)] z-[9999] w-[min(20rem,calc(100vw-1.5rem))] rounded-3xl bg-white shadow-[0_8px_40px_rgba(0,0,0,0.18)] ring-1 ring-stone-200/70 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
           {/* Panel header */}
           <div className="bg-gradient-to-r from-[#1a0e00] via-[#2a1800] to-[#1a1000] px-5 py-4 relative overflow-hidden">
             <svg aria-hidden viewBox="0 0 320 80" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-10 w-full text-amber-400/10">
@@ -187,11 +189,11 @@ function UserProfilePanel({ user, onChangePassword, onLogout }) {
           {/* Detail rows */}
           <div className="px-4 pt-2 pb-1 max-h-[300px] overflow-y-auto [scrollbar-width:thin]">
             <p className="text-[10px] font-bold uppercase tracking-widest text-stone-500 mb-2 mt-2">Account Profile</p>
-            <Row icon={User} label="Login ID" value={user?.username} copyKey="lid" />
-            <Row icon={Briefcase} label="Role" value={role} copyKey="role" />
-            <Row icon={Building2} label="Department" value={department} copyKey="dept" />
-            <Row icon={Mail} label="Email" value={email} copyKey="email" />
-            <Row icon={Phone} label="Mobile" value={mobile} copyKey="mob" />
+            {row({ icon: User, label: "Login ID", value: user?.username, copyKey: "lid" })}
+            {row({ icon: Briefcase, label: "Role", value: role, copyKey: "role" })}
+            {row({ icon: Building2, label: "Department", value: department, copyKey: "dept" })}
+            {row({ icon: Mail, label: "Email", value: email, copyKey: "email" })}
+            {row({ icon: Phone, label: "Mobile", value: mobile, copyKey: "mob" })}
           </div>
 
           {/* Actions */}
@@ -235,6 +237,19 @@ export default function FinanceDashboardLayout({ children }) {
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [currentTime, setCurrentTime] = useState("");
+  const [scrolled, setScrolled] = useState(false);
+  const mainRef = useRef(null);
+
+  /* Each page opens at the top — <main> persists across routes, so without this a
+     new page would inherit the previous page's scroll position. */
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [pathname]);
+
+  const handleMainScroll = (e) => {
+    const next = e.currentTarget.scrollTop > 8;
+    setScrolled((prev) => (prev === next ? prev : next));
+  };
 
   const [sidebarExpanded, setSidebarExpanded] = useState(() => {
     if (typeof window === "undefined") return true;
@@ -368,10 +383,13 @@ export default function FinanceDashboardLayout({ children }) {
     );
   }
 
-  /* ─── Sidebar inner content ─────────────────────────────────────────────── */
-  const SidebarContent = ({ onNavigate, expanded = sidebarExpanded, showCollapseToggle = true }) => (
-    <div className="h-full flex flex-col justify-between py-8 bg-[#0a0a0a] border-r border-black/20 text-white overflow-hidden">
-      <div className="flex flex-col gap-6">
+  /* ─── Sidebar inner content ───────────────────────────────────────────────
+     A render function, not a component: defining a component inside the layout
+     gives it a new identity on every render (the live clock re-renders each
+     second), which would unmount/remount the whole sidebar every tick. */
+  const renderSidebar = ({ onNavigate, expanded = sidebarExpanded, showCollapseToggle = true } = {}) => (
+    <div className="fi-sidebar h-full flex flex-col gap-4 py-6 border-r border-white/[0.04] text-white overflow-hidden">
+      <div className="flex flex-col gap-5 min-h-0 flex-1">
 
         {/* Brand */}
         <div className="flex flex-col gap-2 px-4">
@@ -413,7 +431,7 @@ export default function FinanceDashboardLayout({ children }) {
         </div>
 
         {/* Nav items */}
-        <div className={cn("flex flex-col gap-1 px-3", expanded ? "items-stretch" : "items-center")}>
+        <nav aria-label="Finance navigation" className={cn("flex flex-col gap-1 px-3 min-h-0 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", expanded ? "items-stretch" : "items-center")}>
           {NAV_ITEMS.map((item) => {
             const isActive =
               item.href === "/finance_dashboard"
@@ -425,15 +443,19 @@ export default function FinanceDashboardLayout({ children }) {
                 href={item.href}
                 title={!expanded ? item.name : undefined}
                 onClick={onNavigate}
+                aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex items-center rounded-2xl transition-colors duration-150",
-                  expanded ? "gap-3 px-4 py-3.5 text-base font-bold" : "justify-center w-12 h-12 mx-auto",
+                  "group/nav relative flex items-center rounded-2xl shrink-0 transition-all duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70",
+                  expanded ? "gap-3 px-4 py-3 text-[15px] font-bold" : "justify-center w-12 h-12 mx-auto",
                   isActive
-                    ? "bg-amber-500 text-white shadow-lg shadow-amber-500/30"
-                    : "text-stone-300 hover:text-amber-300 hover:bg-white/10"
+                    ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/30 ring-1 ring-white/10"
+                    : cn("text-stone-400 hover:text-white hover:bg-white/[0.07]", expanded && "hover:translate-x-1")
                 )}
               >
-                <item.icon className={cn("shrink-0", expanded ? "h-6 w-6" : "h-5 w-5")} strokeWidth={2.5} />
+                {isActive && expanded && (
+                  <span aria-hidden className="absolute -left-3 top-1/2 -translate-y-1/2 h-6 w-1 rounded-r-full bg-amber-300 shadow-[0_0_12px_rgba(252,211,77,0.8)]" />
+                )}
+                <item.icon className={cn("shrink-0 transition-transform duration-200 group-hover/nav:scale-110", expanded ? "h-[22px] w-[22px]" : "h-5 w-5")} strokeWidth={2.3} />
                 <span className={cn(
                   "truncate transition-[opacity,max-width] duration-300 ease-in-out",
                   expanded ? "opacity-100 max-w-[180px]" : "opacity-0 max-w-0 overflow-hidden"
@@ -444,12 +466,13 @@ export default function FinanceDashboardLayout({ children }) {
               </Link>
             );
           })}
-        </div>
+        </nav>
       </div>
 
       {/* Bottom help */}
-      <div className={cn("flex flex-col gap-2 px-3", expanded ? "items-stretch" : "items-center")}>
+      <div className={cn("flex flex-col gap-2 px-3 shrink-0", expanded ? "items-stretch" : "items-center")}>
         <button
+          onClick={() => toast.info("Help & Support", { description: "Contact IT Admin · finance portal support" })}
           title={!expanded ? "Help / Support" : undefined}
           className={cn(
             "flex items-center rounded-2xl bg-white/10 text-white hover:bg-amber-400 hover:text-black transition-colors duration-150 font-bold",
@@ -471,10 +494,10 @@ export default function FinanceDashboardLayout({ children }) {
   /* ─── Main render ────────────────────────────────────────────────────────── */
   return (
     <div
-      className="h-screen w-screen overflow-hidden flex transition-colors duration-300 bg-[#d8d0c8]"
+      className="fi-shell h-screen w-screen overflow-hidden flex transition-colors duration-300 bg-[#d8d0c8]"
       style={{ fontFamily: "'Inter', 'Plus Jakarta Sans', 'Montserrat', system-ui, Arial, sans-serif" }}
     >
-      <div className="w-full h-full bg-[#f5f1eb] flex overflow-hidden transition-colors duration-300">
+      <div className="fi-canvas w-full h-full flex overflow-hidden transition-colors duration-300">
 
         {/* ── Desktop Sidebar ── */}
         <aside
@@ -482,20 +505,16 @@ export default function FinanceDashboardLayout({ children }) {
           style={{ width: sidebarExpanded ? "16rem" : "6rem" }}
         >
           <div className="absolute inset-0">
-            <SidebarContent />
+            {renderSidebar()}
           </div>
         </aside>
 
         {/* ── Mobile Sidebar Sheet ── */}
         <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
-          <SheetContent side="left" className="w-72 p-0 bg-[#0a0a0a] border-black/20" aria-describedby={undefined}>
+          <SheetContent side="left" className="w-[min(18rem,85vw)] p-0 bg-[#0a0a0a] border-black/20" aria-describedby={undefined}>
             <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
             <SheetDescription className="sr-only">Finance portal navigation sidebar</SheetDescription>
-            <SidebarContent
-              onNavigate={() => setIsMobileMenuOpen(false)}
-              expanded={true}
-              showCollapseToggle={false}
-            />
+            {renderSidebar({ onNavigate: () => setIsMobileMenuOpen(false), expanded: true, showCollapseToggle: false })}
           </SheetContent>
         </Sheet>
 
@@ -503,7 +522,12 @@ export default function FinanceDashboardLayout({ children }) {
         <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
 
           {/* ── Header ── */}
-          <header className="px-4 sm:px-6 lg:px-8 pt-4 pb-3 flex items-center justify-between gap-3 shrink-0 relative z-40">
+          <header className={cn(
+            "px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-3 flex items-center justify-between gap-2 sm:gap-3 shrink-0 relative z-40 transition-[box-shadow,background-color,border-color] duration-300 border-b",
+            scrolled ? "bg-[#f7f3ee]/80 backdrop-blur-xl border-stone-200/70 shadow-[0_8px_24px_-16px_rgba(28,25,23,0.35)]" : "border-transparent"
+          )}>
+            {/* thin amber bar that sweeps across once per route change */}
+            <span key={pathname} aria-hidden className="fi-route-bar" />
             {/* Left: mobile menu + page title */}
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -524,7 +548,9 @@ export default function FinanceDashboardLayout({ children }) {
             </div>
 
             {/* Right: live status + notifications + profile */}
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              {/* wrapper: GlowingBorderButton's own className doesn't reliably hide it on phones */}
+              <div className="hidden sm:block">
               <GlowingBorderButton
                 onClick={() =>
                   toast.success("Finance Portal Active", {
@@ -545,16 +571,17 @@ export default function FinanceDashboardLayout({ children }) {
                 {currentTime && (
                   <>
                     <span className="w-px h-3.5 bg-white/20" />
-                    <span className="hidden md:inline text-xs font-medium text-stone-300">
+                    <span className="hidden xl:inline text-xs font-medium text-stone-300 whitespace-nowrap">
                       {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
                     </span>
-                    <span className="w-px h-3.5 bg-white/20 hidden md:inline" />
+                    <span className="w-px h-3.5 bg-white/20 hidden xl:inline" />
                     <span className="text-xs sm:text-sm font-mono font-bold tracking-wider text-amber-100/95 px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07]">
                       {currentTime}
                     </span>
                   </>
                 )}
               </GlowingBorderButton>
+              </div>
 
               <NotificationPanel role="approver" />
 
@@ -567,15 +594,19 @@ export default function FinanceDashboardLayout({ children }) {
           </header>
 
           {/* ── Page content ── */}
-          <main className="flex-1 px-4 sm:px-6 lg:px-8 pb-4 min-h-0 overflow-auto [scrollbar-width:thin] [scrollbar-color:theme(colors.stone.300)_transparent]">
-            {children}
+          {/* pb-24 keeps the last card clear of the floating chat button */}
+          <main ref={mainRef} onScroll={handleMainScroll} className="fi-main flex-1 px-3 sm:px-6 lg:px-8 pt-1 pb-24 min-h-0 overflow-auto">
+            {/* keyed by route → the entrance animation replays on every navigation */}
+            <div key={pathname} className="fi-page">
+              {children}
+            </div>
           </main>
         </div>
       </div>
 
       {/* ── Password Change Modal ── */}
       {showPwdModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
           <div className="relative w-full max-w-md bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-stone-200/50 animate-in zoom-in-95 duration-200">
             {user?.isPasswordChanged !== false && (
               <button

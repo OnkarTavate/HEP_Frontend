@@ -131,7 +131,7 @@ function MiniBars({ values, color }) {
 
 function GradKpi({ label, value, change, icon: Icon, gradient, split }) {
   return (
-    <div className={"relative overflow-hidden rounded-2xl p-5 text-white bg-gradient-to-br " + gradient + " shadow-lg"}>
+    <div className={"relative overflow-hidden rounded-2xl p-4 sm:p-5 text-white bg-gradient-to-br " + gradient + " shadow-lg"}>
       <div className="flex items-start justify-between gap-3">
         {split ? (
           <div className="grid grid-cols-2 gap-4 flex-1 min-w-0">
@@ -147,7 +147,7 @@ function GradKpi({ label, value, change, icon: Icon, gradient, split }) {
         ) : (
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-tight break-words">{label}</p>
-            <p className="text-2xl sm:text-3xl font-black tabular-nums mt-1.5 leading-none break-words">{value}</p>
+            <p className="text-[22px] sm:text-2xl 2xl:text-3xl font-black tabular-nums mt-1.5 leading-none break-words">{value}</p>
           </div>
         )}
         <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/20 shrink-0">
@@ -204,11 +204,11 @@ export default function CustomersPage() {
   };
 
   return (
-    <div className="space-y-5 pb-4">
+    <div className="space-y-4 sm:space-y-5">
       {/* ── Dark hero banner with period filter ─────────────────────────── */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl ring-1 ring-black/10">
-        <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10">
+      <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl ring-1 ring-black/10">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <span className="flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10 shrink-0">
             <Users className="h-6 w-6 text-white" strokeWidth={2.2} />
           </span>
           <div>
@@ -217,17 +217,18 @@ export default function CustomersPage() {
             <p className="text-xs text-slate-300 mt-0.5">Explore customer profiles, wallet balances and transaction history.</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="-mx-1 px-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-visible">
+        <div className="flex items-center gap-2 w-max md:w-auto md:flex-wrap md:justify-end">
           <button
             onClick={() => toast.info("Filter period", { description: "Set a custom date range to filter the register" })}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition ring-1 ring-white/10">
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold whitespace-nowrap transition ring-1 ring-white/10">
             <Filter className="w-3.5 h-3.5" /> Filter Period
           </button>
           {BANNER_PILLS.map((p) => (
             <button
               key={p.label}
               onClick={() => p.range === "custom" ? toast.info("Custom range", { description: "Pick a start and end date" }) : (setRange(p.range), toast.success(p.label, { description: "Register filtered to " + p.label.toLowerCase() }))}
-              className={"flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition ring-1 " +
+              className={"flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ring-1 " +
                 (range === p.range && p.range !== "custom"
                   ? "bg-amber-500 text-white ring-amber-400 shadow-sm shadow-amber-500/30"
                   : "bg-white/10 text-slate-200 ring-white/10 hover:bg-white/15")}
@@ -237,10 +238,11 @@ export default function CustomersPage() {
             </button>
           ))}
         </div>
+        </div>
       </div>
 
       {/* ── Gradient KPI cards ──────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <GradKpi label="Total Registered Customers" value="3,842" icon={Users} gradient="from-blue-600 via-blue-500 to-indigo-500"
           change={{ txt: "+12.4%", sub: "vs last quarter", up: true }} />
         <GradKpi label="Companies" value="2,416" icon={Building2} gradient="from-emerald-600 via-green-500 to-teal-400"
@@ -251,12 +253,12 @@ export default function CustomersPage() {
       </div>
 
       {/* ── Secondary stat tiles ───────────────────────────────────────── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-2xl bg-white ring-1 ring-stone-200/70 shadow-sm p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+        <div className="rounded-2xl bg-white ring-1 ring-stone-200/70 shadow-sm p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-bold text-stone-600 leading-tight">New registrations this month</p>
             <div className="flex flex-wrap items-end gap-2 mt-1.5">
-              <p className="text-2xl sm:text-3xl font-black leading-none text-[#1f1f1f] tabular-nums">64</p>
+              <p className="text-[22px] sm:text-2xl 2xl:text-3xl font-black leading-none text-[#1f1f1f] tabular-nums">64</p>
               <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5 whitespace-nowrap">
                 <TrendingUp className="h-3 w-3 shrink-0" /> +12% <span className="text-stone-500 font-medium">vs last month</span>
               </span>
@@ -264,11 +266,11 @@ export default function CustomersPage() {
           </div>
           <MiniBars values={[3, 5, 4, 6, 5, 8, 7, 9]} color="#22c55e" />
         </div>
-        <div className="rounded-2xl bg-white ring-1 ring-stone-200/70 shadow-sm p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="rounded-2xl bg-white ring-1 ring-stone-200/70 shadow-sm p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs font-bold text-stone-600 leading-tight">One-time customers this month</p>
             <div className="flex flex-wrap items-end gap-2 mt-1.5">
-              <p className="text-2xl sm:text-3xl font-black leading-none text-[#1f1f1f] tabular-nums">128</p>
+              <p className="text-[22px] sm:text-2xl 2xl:text-3xl font-black leading-none text-[#1f1f1f] tabular-nums">128</p>
               <span className="flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 rounded-full px-2 py-0.5 whitespace-nowrap">
                 <TrendingUp className="h-3 w-3 shrink-0" /> +8% <span className="text-stone-500 font-medium">vs last month</span>
               </span>
@@ -283,21 +285,21 @@ export default function CustomersPage() {
           column has room instead of the table scrolling horizontally. */}
       <div className="grid grid-cols-1 2xl:grid-cols-7 gap-4">
         {/* Customer Register — no overflow-hidden: the Export dropdown in the header must escape the card */}
-        <div className="2xl:col-span-4 rounded-2xl bg-white ring-1 ring-stone-200/70 shadow-sm">
-          <div className="flex items-center justify-between gap-3 p-5 border-b border-stone-100">
+        <div className="2xl:col-span-4 rounded-2xl bg-white ring-1 ring-stone-200/70 shadow-sm min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 border-b border-stone-100">
             <div className="flex items-center gap-3 min-w-0">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 shrink-0">
                 <Building2 className="h-5 w-5" strokeWidth={2.2} />
               </span>
               <div className="min-w-0">
                 <h2 className="text-[15px] font-extrabold text-[#1f1f1f] leading-tight">Customer Register</h2>
-                <p className="text-[11px] text-stone-500 font-medium truncate">Search and view customer profiles, wallet balances and transaction history.</p>
+                <p className="text-[11px] text-stone-500 font-medium line-clamp-2 sm:truncate">Search and view customer profiles, wallet balances and transaction history.</p>
               </div>
             </div>
             <ExportMenu label="Export Customers" onExport={runExport} className="shrink-0" />
           </div>
 
-          <div className="p-5 space-y-4">
+          <div className="p-4 sm:p-5 space-y-4">
             {/* Search */}
             <div className="relative">
               <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
@@ -325,8 +327,8 @@ export default function CustomersPage() {
             {/* Table — fixed layout with explicit column widths: 7 fixed columns ≈ 500px,
                 so it fits the 4/7 card at 2xl (≈640px) with the name column breathing,
                 and only scrolls on true mobile widths. */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs min-w-[520px]" style={{ tableLayout: "fixed" }}>
+            <div className="fi-rwrap overflow-x-auto -mx-4 sm:mx-0">
+              <table className="fi-rtable w-full text-xs min-w-[560px]" style={{ tableLayout: "fixed" }}>
                 <colgroup>
                   <col className="w-[28px]" />
                   <col />
@@ -354,26 +356,29 @@ export default function CustomersPage() {
                     <tr key={c.id} onClick={() => setSelected(c.id)}
                       className={"cursor-pointer transition-colors " + (selected === c.id ? "bg-amber-50/70" : "hover:bg-stone-50/80")}
                       style={{ borderTop: "1px solid #f5f5f4" }}>
-                      <td className="pl-3 pr-1.5 py-2.5 font-mono text-stone-400">{i + 1}</td>
-                      <td className="px-2 py-2.5 font-extrabold text-[#1f1f1f] leading-tight truncate" title={c.name}>{c.name}</td>
-                      <td className="px-2 py-2.5 text-stone-500 font-medium leading-tight">
-                        <span className="block truncate" title={"GSTIN: " + c.gstin + "\nPAN: " + c.pan}>GSTIN: {c.gstin}</span>
-                        <span className="block truncate" title={"PAN: " + c.pan}>PAN: {c.pan}</span>
+                      <td data-hide-card className="pl-3 pr-1.5 py-2.5 font-mono text-stone-400">{i + 1}</td>
+                      <td data-primary className="px-2 py-2.5 font-extrabold text-[#1f1f1f] leading-tight truncate" title={c.name}>{c.name}</td>
+                      <td data-label="GSTIN / PAN" className="px-2 py-2.5 text-stone-500 font-medium leading-tight">
+                        <div className="min-w-0">
+                          <span className="block truncate" title={"GSTIN: " + c.gstin + "\nPAN: " + c.pan}>GSTIN: {c.gstin}</span>
+                          <span className="block truncate" title={"PAN: " + c.pan}>PAN: {c.pan}</span>
+                        </div>
                       </td>
-                      <td className="px-2 py-2.5 overflow-hidden">
+                      <td data-label="Type" className="px-2 py-2.5 overflow-hidden">
                         <span className={"rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 whitespace-nowrap " + (typeStyles[c.type] || "bg-stone-100 text-stone-600 ring-stone-200")}>{c.type}</span>
                       </td>
-                      <td className="px-2 py-2.5">
+                      <td data-label="B2B / B2C" className="px-2 py-2.5">
                         <span className={"rounded-full px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap " + b2cStyles[c.b2c]}>{c.b2c}</span>
                       </td>
-                      <td className="px-2 py-2.5 text-right font-extrabold tabular-nums text-[#1f1f1f] whitespace-nowrap">₹{fmt(c.balance)}</td>
-                      <td className="px-2 py-2.5">
+                      <td data-label="Wallet Balance" className="px-2 py-2.5 text-right font-extrabold tabular-nums text-[#1f1f1f] whitespace-nowrap">₹{fmt(c.balance)}</td>
+                      <td data-label="Status" className="px-2 py-2.5">
                         <span className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 whitespace-nowrap overflow-hidden">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" /> {c.status}
                         </span>
                       </td>
-                      <td className="pl-2 pr-3 py-2.5 text-right">
-                        <button onClick={(e) => { e.stopPropagation(); setSelected(c.id); }}
+                      <td data-actions className="pl-2 pr-3 py-2.5 text-right">
+                        <button onClick={(e) => { e.stopPropagation(); setSelected(c.id); if (window.innerWidth < 1536) document.getElementById("customer-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
+                          aria-label={"View " + c.name}
                           className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 ring-1 ring-blue-100 transition-all whitespace-nowrap">
                           <Eye className="w-3 h-3" strokeWidth={2.5} /> View
                         </button>
@@ -393,8 +398,8 @@ export default function CustomersPage() {
         </div>
 
         {/* Customer detail */}
-        <div className="2xl:col-span-3 rounded-2xl bg-white ring-1 ring-stone-200/70 shadow-sm">
-          <div className="p-5 border-b border-stone-100">
+        <div id="customer-detail" className="2xl:col-span-3 rounded-2xl bg-white ring-1 ring-stone-200/70 shadow-sm min-w-0 scroll-mt-4">
+          <div className="p-4 sm:p-5 border-b border-stone-100">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white text-sm font-extrabold shadow-sm shrink-0">
@@ -449,9 +454,9 @@ export default function CustomersPage() {
           </div>
 
           {/* Transaction summary */}
-          <div className="p-5">
+          <div className="p-4 sm:p-5">
             <h4 className="text-xs font-extrabold text-[#1f1f1f] mb-3">Transaction Summary <span className="text-stone-500 font-medium">(01–17 Oct 2026)</span></h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2.5">
               {[
                 { label: "Top-ups", data: sel.summary.topups, Icon: CirclePlus, cls: "text-emerald-600 bg-emerald-50" },
                 { label: "Pass payments", data: sel.summary.pass, Icon: Car, cls: "text-blue-600 bg-blue-50" },
@@ -469,14 +474,14 @@ export default function CustomersPage() {
             </div>
 
             {/* Recent transactions */}
-            <div className="flex items-center justify-between mt-5 mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-5 mb-2">
               <h4 className="text-xs font-extrabold text-[#1f1f1f]">Recent Transactions <span className="text-stone-500 font-medium">(01–17 Oct 2026)</span></h4>
               <button onClick={() => toast.success("Full ledger", { description: sel.name + " · " + sel.txns.length + " records" })}
                 className="text-[11px] font-bold text-blue-700 hover:text-blue-800">View All</button>
             </div>
             <div className="rounded-xl ring-1 ring-stone-200/70 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-[11px] max-sm:min-w-[440px]" style={{ tableLayout: "fixed" }}>
+              <div className="fi-rwrap overflow-x-auto">
+                <table className="fi-rtable w-full text-[11px]" style={{ tableLayout: "fixed" }}>
                   <colgroup>
                     <col className="w-[76px]" />
                     <col className="w-[104px]" />
@@ -500,16 +505,16 @@ export default function CustomersPage() {
                       const [d, time] = t.when.split(" · ");
                       return (
                         <tr key={i} className="hover:bg-stone-50/70 transition-colors align-middle" style={{ borderTop: "1px solid #f5f5f4" }}>
-                          <td className="px-3 py-2.5 text-stone-500 font-semibold whitespace-nowrap">{d}<span className="block text-stone-500 text-[10px] font-medium">{time}</span></td>
-                          <td className="px-2 py-2.5">
+                          <td data-label="Date" className="px-3 py-2.5 text-stone-500 font-semibold whitespace-nowrap"><div>{d}<span className="block text-stone-500 text-[10px] font-medium">{time}</span></div></td>
+                          <td data-primary className="px-2 py-2.5 order-first">
                             <div className="flex items-center gap-1.5">
                               <span className={"flex h-[22px] w-[22px] items-center justify-center rounded-md shrink-0 " + m.wrap}><TI className="w-3 h-3" /></span>
-                              <span className="font-medium text-stone-700 leading-tight">{t.type === "Top-up" ? "Wallet Top-up" : "Vehicle Pass"}</span>
+                              <span className="font-medium text-stone-700 leading-tight">{t.type === "Top-up" ? "Wallet Top-up" : t.type === "Refund" ? "Refund" : "Vehicle Pass"}</span>
                             </div>
                           </td>
-                          <td className="px-2 py-2.5 text-stone-500 font-medium truncate" title={t.desc}>{t.desc}</td>
-                          <td className={"px-2 py-2.5 text-right font-extrabold tabular-nums whitespace-nowrap " + m.cls}>{sign(t.amount)}</td>
-                          <td className="px-3 py-2.5 text-right font-extrabold tabular-nums text-[#1f1f1f] whitespace-nowrap">₹{fmt(t.bal)}</td>
+                          <td data-label="Description" className="px-2 py-2.5 text-stone-500 font-medium truncate" title={t.desc}>{t.desc}</td>
+                          <td data-label="Amount" className={"px-2 py-2.5 text-right font-extrabold tabular-nums whitespace-nowrap " + m.cls}>{sign(t.amount)}</td>
+                          <td data-label="Balance" className="px-3 py-2.5 text-right font-extrabold tabular-nums text-[#1f1f1f] whitespace-nowrap">₹{fmt(t.bal)}</td>
                         </tr>
                       );
                     })}

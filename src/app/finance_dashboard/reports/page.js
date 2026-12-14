@@ -116,7 +116,7 @@ const yTick = { fontSize: 10, fill: "#898781" };
 
 function LegendRow({ items }) {
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       {items.map((l) => (
         <span key={l.n} className="flex items-center gap-1.5 text-[11px] font-semibold text-[#52514e]">
           <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ background: l.c }} />{l.n}
@@ -162,9 +162,9 @@ function PassChart() {
           <XAxis dataKey="period" tick={xTick} axisLine={false} tickLine={false} tickMargin={8} />
           <YAxis tick={yTick} axisLine={false} tickLine={false} width={44} />
           <Tooltip content={<Tip money={false} />} />
-          <Bar dataKey="daily" name="Daily Passes" fill={SERIES.daily} barSize={22} radius={[4, 4, 0, 0]} />
-          <Bar dataKey="monthly" name="Monthly Passes" fill={SERIES.monthly} barSize={22} radius={[4, 4, 0, 0]} />
-          <Bar dataKey="yearly" name="Yearly Passes" fill={SERIES.yearly} barSize={22} radius={[4, 4, 0, 0]} />
+          <Bar dataKey="daily" name="Daily Passes" fill={SERIES.daily} maxBarSize={24} radius={[4, 4, 0, 0]} />
+          <Bar dataKey="monthly" name="Monthly Passes" fill={SERIES.monthly} maxBarSize={24} radius={[4, 4, 0, 0]} />
+          <Bar dataKey="yearly" name="Yearly Passes" fill={SERIES.yearly} maxBarSize={24} radius={[4, 4, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -183,7 +183,7 @@ function OverstayChart() {
             <XAxis dataKey="period" tick={xTick} axisLine={false} tickLine={false} tickMargin={8} />
             <YAxis tick={yTick} axisLine={false} tickLine={false} width={36} />
             <Tooltip content={<Tip money={false} />} />
-            <Bar dataKey="vehicles" name="Vehicles" fill={SERIES.overstay} barSize={22} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="vehicles" name="Vehicles" fill={SERIES.overstay} maxBarSize={24} radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -196,7 +196,7 @@ function OverstayChart() {
             <YAxis tick={yTick} axisLine={false} tickLine={false} width={52}
               tickFormatter={(v) => "₹" + (v / 1000).toFixed(0) + "k"} />
             <Tooltip content={<Tip />} />
-            <Bar dataKey="amount" name="Charges" fill={SERIES.monthly} barSize={22} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="amount" name="Charges" fill={SERIES.monthly} maxBarSize={24} radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -219,7 +219,7 @@ function PenaltyChart() {
           <CartesianGrid {...grid} />
           <XAxis dataKey="period" tick={xTick} axisLine={false} tickLine={false} tickMargin={8} />
           <YAxis tick={yTick} axisLine={false} tickLine={false}
-            tickFormatter={(v) => "₹" + fmt(v)} width={56} />
+            tickFormatter={(v) => "₹" + (v / 1000).toFixed(0) + "k"} width={48} />
           <Tooltip content={<Tip />} />
           <Area type="monotone" dataKey="amount" name="Penalty Amount" stroke={SERIES.penalty} fill="url(#penGrad)" strokeWidth={2.5}
             dot={{ r: 4, fill: SERIES.penalty, strokeWidth: 2, stroke: "#ffffff" }} />
@@ -238,22 +238,29 @@ function TaxChart() {
           <CartesianGrid {...grid} />
           <XAxis dataKey="period" tick={xTick} axisLine={false} tickLine={false} tickMargin={8} />
           <YAxis tick={yTick} axisLine={false} tickLine={false}
-            tickFormatter={(v) => "₹" + fmt(v)} width={56} />
+            tickFormatter={(v) => "₹" + (v / 1000).toFixed(0) + "k"} width={48} />
           <Tooltip content={<Tip />} />
-          <Bar dataKey="cgst" name="CGST (9%)" fill={SERIES.cgst} barSize={22} radius={[4, 4, 0, 0]} />
-          <Bar dataKey="sgst" name="SGST (9%)" fill={SERIES.sgst} barSize={22} radius={[4, 4, 0, 0]} />
+          <Bar dataKey="cgst" name="CGST (9%)" fill={SERIES.cgst} maxBarSize={24} radius={[4, 4, 0, 0]} />
+          <Bar dataKey="sgst" name="SGST (9%)" fill={SERIES.sgst} maxBarSize={24} radius={[4, 4, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
+const sum = (arr, k) => arr.reduce((a, r) => a + (r[k] || 0), 0);
+const revTotal = sum(revenueData, "value");
+const revLast = revenueData[revenueData.length - 1], revPrev = revenueData[revenueData.length - 2];
+const revBest = revenueData.reduce((b, r) => (r.value > b.value ? r : b), revenueData[0]);
+const mom = Math.round(((revLast.value - revPrev.value) / revPrev.value) * 1000) / 10;
+const cgstTotal = sum(taxData, "cgst"), sgstTotal = sum(taxData, "sgst");
+
 const SUMMARIES = {
   revenue: [
-    { label: "Total Revenue", value: "₹41,80,000" },
-    { label: "MoM Growth", value: "+18.3%" },
-    { label: "Best Month", value: "Oct 2026" },
-    { label: "Avg Monthly", value: "₹5,97,143" },
+    { label: "Total Revenue", value: "₹" + fmt(revTotal) },
+    { label: "MoM Growth", value: (mom >= 0 ? "+" : "−") + Math.abs(mom) + "%" },
+    { label: "Best Month", value: revBest.period + " 2026" },
+    { label: "Avg Monthly", value: "₹" + fmt(revTotal / revenueData.length) },
   ],
   pass: [
     { label: "Total Passes Issued", value: "29,750" },
@@ -274,9 +281,9 @@ const SUMMARIES = {
     { label: "Pending", value: "₹29,750 (25%)" },
   ],
   tax: [
-    { label: "Total CGST Collected", value: "₹22,4420" },
-    { label: "Total SGST Collected", value: "₹22,4420" },
-    { label: "Total Tax (CGST+SGST)", value: "₹44,8840" },
+    { label: "Total CGST Collected", value: "₹" + fmt(cgstTotal) },
+    { label: "Total SGST Collected", value: "₹" + fmt(sgstTotal) },
+    { label: "Total Tax (CGST+SGST)", value: "₹" + fmt(cgstTotal + sgstTotal) },
     { label: "Tax Rate", value: "CGST 9% + SGST 9%" },
   ],
 };
@@ -321,11 +328,11 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="space-y-5 pb-4">
+    <div className="space-y-4 sm:space-y-5">
       {/* Dark hero banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl ring-1 ring-black/10">
-        <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10">
+      <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl ring-1 ring-black/10">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <span className="flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10 shrink-0">
             <BarChart3 className="h-6 w-6 text-white" strokeWidth={2.2} />
           </span>
           <div className="min-w-0">
@@ -345,18 +352,19 @@ export default function ReportsPage() {
       </div>
 
       {/* Controls */}
-      <div className="rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm p-5">
-        <div className="flex flex-col lg:flex-row lg:items-end gap-5">
+      <div className="rounded-2xl sm:rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm p-4 sm:p-5">
+        <div className="flex flex-col xl:flex-row xl:items-end gap-4 sm:gap-5">
           {/* Report Type Tabs */}
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-500 mb-2">Report Type</label>
-            <div className="flex flex-wrap items-center gap-1 rounded-2xl bg-stone-200/60 p-1 ring-1 ring-stone-200/70 w-fit">
+            <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex items-center gap-1 rounded-2xl bg-stone-200/60 p-1 ring-1 ring-stone-200/70 w-max" role="tablist" aria-label="Report type">
               {REPORT_TYPES.map((r) => (
                 <button
                   key={r.id}
                   onClick={() => setActiveReport(r.id)}
                   className={
-                    "px-4 py-2 rounded-xl text-[11px] font-bold transition-all duration-200 " +
+                    "px-3 sm:px-4 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all duration-200 " +
                     (activeReport === r.id
                       ? "bg-white text-[#1f1f1f] shadow-sm ring-1 ring-stone-200/80"
                       : "text-stone-500 hover:text-stone-700 hover:bg-white/50")
@@ -366,11 +374,12 @@ export default function ReportsPage() {
                 </button>
               ))}
             </div>
+            </div>
           </div>
           {/* Date Range */}
-          <div className="flex flex-wrap gap-4 items-end">
+          <div className="grid grid-cols-2 gap-3 sm:flex sm:gap-4 items-end">
             {[{ label: "From", val: fromDate, set: setFromDate }, { label: "To", val: toDate, set: setToDate }].map(({ label, val, set }) => (
-              <div key={label}>
+              <div key={label} className="min-w-0">
                 <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-500 mb-2">{label}</label>
                 <div className="relative">
                   <Calendar className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
@@ -378,7 +387,7 @@ export default function ReportsPage() {
                     type="date"
                     value={val}
                     onChange={(e) => set(e.target.value)}
-                    className="pl-9 pr-3 py-2 text-xs font-semibold text-stone-800 border border-stone-200 rounded-xl bg-stone-50 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-400 focus:bg-white transition-all"
+                    className="w-full pl-9 pr-2 sm:pr-3 py-2 text-xs font-semibold text-stone-800 border border-stone-200 rounded-xl bg-stone-50 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-400 focus:bg-white transition-all"
                   />
                 </div>
               </div>
@@ -388,8 +397,8 @@ export default function ReportsPage() {
       </div>
 
       {/* Chart Preview */}
-      <div className="rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div className="rounded-2xl sm:rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm p-4 sm:p-5 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-5">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
               <TrendingUp className="w-3.5 h-3.5" strokeWidth={2.2} />
@@ -415,18 +424,18 @@ export default function ReportsPage() {
       </div>
 
       {/* Summary Table */}
-      <div className="rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm p-5">
+      <div className="rounded-2xl sm:rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm p-4 sm:p-5">
         <div className="flex items-center gap-2 mb-4">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-stone-100 text-stone-500">
             <BarChart3 className="w-3.5 h-3.5" strokeWidth={2.2} />
           </span>
           <h2 className="text-[13px] font-extrabold text-[#1f1f1f]">Summary Statistics</h2>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {summary.map((s) => (
-            <div key={s.label} className="rounded-2xl p-4 ring-1 ring-stone-200/70 bg-stone-50/60">
+            <div key={s.label} className="rounded-2xl p-3 sm:p-4 ring-1 ring-stone-200/70 bg-stone-50/60">
               <p className="text-[10px] font-bold uppercase tracking-wider text-stone-500 mb-1.5 leading-tight break-words">{s.label}</p>
-              <p className="text-lg sm:text-xl font-black tracking-tight text-[#1f1f1f] tabular-nums leading-tight break-words">{s.value}</p>
+              <p className="text-base sm:text-xl font-black tracking-tight text-[#1f1f1f] tabular-nums leading-tight break-words">{s.value}</p>
             </div>
           ))}
         </div>

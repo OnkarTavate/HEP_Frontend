@@ -20,12 +20,13 @@ const TABS = [
 
 function Toggle({ value, onChange, label }) {
   return (
-    <div className="flex items-center justify-between py-3 border-b border-gray-100 last:border-0">
-      <span className="text-sm text-gray-700">{label}</span>
+    <div className="flex items-center justify-between gap-4 py-3 border-b border-gray-100 last:border-0">
+      <span className="text-sm text-gray-700 min-w-0">{label}</span>
       <button
+        type="button" role="switch" aria-checked={value} aria-label={label}
         onClick={() => onChange(!value)}
         className={
-          "relative w-11 h-6 rounded-full transition-colors duration-200 " +
+          "relative w-11 h-6 rounded-full shrink-0 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50 focus-visible:ring-offset-2 " +
           (value ? "bg-amber-500" : "bg-gray-200")
         }
       >
@@ -52,7 +53,7 @@ function GeneralTab() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl border border-amber-100 p-5">
+      <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl border border-amber-100 p-4 sm:p-5">
         <div className="flex items-center gap-3 mb-4">
           <div className="p-2.5 bg-amber-500 rounded-xl">
             <Building2 className="w-5 h-5 text-white" />
@@ -62,22 +63,22 @@ function GeneralTab() {
             <p className="text-xs text-gray-500 mt-0.5">Read-only — contact IT Admin to update</p>
           </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
           {deptInfo.map((f) => (
-            <div key={f.label} className="bg-white rounded-xl p-4 border border-amber-100/60">
+            <div key={f.label} className="bg-white rounded-xl p-3.5 sm:p-4 border border-amber-100/60 min-w-0">
               <div className="flex items-center gap-2 mb-1">
                 <f.icon className="w-3.5 h-3.5 text-amber-500" />
                 <label className="text-xs font-medium text-gray-500">{f.label}</label>
               </div>
-              <p className="text-sm font-semibold text-gray-800 pl-5">{f.value}</p>
+              <p className="text-sm font-semibold text-gray-800 pl-5 break-words">{f.value}</p>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 p-5">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-5">
         <h3 className="font-semibold text-gray-800 mb-3">System Status</h3>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
           {[
             { label: "Agent API", status: "Online", ok: true },
             { label: "Admin API", status: "Online", ok: true },
@@ -140,11 +141,11 @@ function TaxTab() {
   return (
     <div className="space-y-6">
       {/* Tax Rates */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-5">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-5">
         <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
           <Percent className="w-4 h-4 text-amber-500" /> GST Configuration
         </h3>
-        <div className="grid grid-cols-2 gap-4 mb-5">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 sm:gap-4 mb-5">
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1.5">CGST Rate (%)</label>
             <div className="relative">
@@ -175,7 +176,7 @@ function TaxTab() {
         </div>
         <button
           onClick={handleSave}
-          className="flex items-center gap-2 px-4 py-2 bg-amber-500 text-white rounded-xl text-sm font-medium hover:bg-amber-600 shadow-sm transition-colors"
+          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-500 text-white rounded-xl text-sm font-medium hover:bg-amber-600 shadow-sm transition-colors w-full sm:w-auto"
         >
           {saved ? <CheckCircle className="w-4 h-4" /> : <Save className="w-4 h-4" />}
           {saved ? "Saved!" : "Save Tax Config"}
@@ -183,15 +184,15 @@ function TaxTab() {
       </div>
 
       {/* HEP Rate Table */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-5">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-5">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold text-gray-800 flex items-center gap-2">
             <IndianRupee className="w-4 h-4 text-amber-500" /> HEP Rate Table
           </h3>
           {loading && <RefreshCw className="w-4 h-4 text-gray-400 animate-spin" />}
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="fi-rwrap overflow-x-auto">
+          <table className="fi-rtable w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-gray-400 border-b border-gray-100">
                 <th className="pb-3 font-medium">Category</th>
@@ -203,10 +204,10 @@ function TaxTab() {
             <tbody className="divide-y divide-gray-50">
               {rates.map((r, i) => (
                 <tr key={i} className="hover:bg-gray-50 transition-colors">
-                  <td className="py-3 font-medium text-gray-800">{r.category}</td>
-                  <td className="py-3 text-gray-700">₹{fmt(r.daily_rate)}</td>
-                  <td className="py-3 text-gray-700">₹{fmt(r.monthly_rate)}</td>
-                  <td className="py-3 text-gray-700">₹{fmt(r.yearly_rate)}</td>
+                  <td data-primary className="py-3 pr-3 font-medium text-gray-800">{r.category}</td>
+                  <td data-label="Daily" className="py-3 pr-3 text-gray-700 tabular-nums">₹{fmt(r.daily_rate)}</td>
+                  <td data-label="Monthly" className="py-3 pr-3 text-gray-700 tabular-nums">₹{fmt(r.monthly_rate)}</td>
+                  <td data-label="Yearly" className="py-3 text-gray-700 tabular-nums">₹{fmt(r.yearly_rate)}</td>
                 </tr>
               ))}
             </tbody>
@@ -260,7 +261,7 @@ function NotificationsTab() {
   return (
     <div className="space-y-5">
       {groups.map((g) => (
-        <div key={g.title} className="bg-white rounded-2xl border border-gray-100 p-5">
+        <div key={g.title} className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-5">
           <h3 className="font-semibold text-gray-800 mb-3 flex items-center gap-2">
             <Bell className="w-4 h-4 text-amber-500" /> {g.title}
           </h3>
@@ -299,7 +300,7 @@ function SecurityTab() {
       return;
     }
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+      const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
       const res = await fetch(AUTH_API + "/change-password", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
@@ -320,7 +321,7 @@ function SecurityTab() {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white rounded-2xl border border-gray-100 p-5">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-5">
         <h3 className="font-semibold text-gray-800 mb-5 flex items-center gap-2">
           <Lock className="w-4 h-4 text-amber-500" /> Change Password
         </h3>
@@ -390,7 +391,7 @@ function SecurityTab() {
         </form>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-100 p-5">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-5">
         <h3 className="font-semibold text-gray-800 mb-3">Security Info</h3>
         <div className="space-y-3 text-sm text-gray-600">
           <div className="flex items-center gap-2">
@@ -422,22 +423,27 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {/* Header */}
-      <div>
-        <p className="text-xs text-gray-400 uppercase tracking-widest font-medium">Finance Department</p>
-        <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
-        <p className="text-sm text-gray-500 mt-0.5">Configure department preferences and system settings</p>
+      <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-4 sm:p-5 flex items-center gap-3 sm:gap-4 shadow-xl ring-1 ring-black/10">
+        <span className="flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10 shrink-0">
+          <Settings className="h-5 w-5 sm:h-6 sm:w-6 text-white" strokeWidth={2.2} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[10px] sm:text-xs text-slate-300 uppercase tracking-wider font-medium leading-tight">Finance Department · Configuration</p>
+          <h1 className="text-lg sm:text-xl font-bold text-white mt-0.5 leading-tight">Settings</h1>
+          <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5 leading-tight">Department preferences, tax rates, alerts &amp; security</p>
+        </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 flex-wrap">
+      <div className="grid grid-cols-2 sm:flex gap-2 sm:flex-wrap" role="tablist" aria-label="Settings sections">
         {TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => setActiveTab(t.id)}
             className={
-              "flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all " +
+              "flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-sm font-medium transition-all " +
               (activeTab === t.id
                 ? "bg-amber-500 text-white shadow-sm"
                 : "bg-white border border-gray-200 text-gray-600 hover:bg-gray-50")

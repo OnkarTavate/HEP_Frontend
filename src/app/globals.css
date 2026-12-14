@@ -1072,3 +1072,167 @@
     font-size: 16px;
   }
 }
+/* ─────────────────────────────────────────────────────────────────────────────
+   Finance dashboard · responsive tables
+   Wrap a table in `.fi-rwrap` and give it `.fi-rtable`. When the *card* holding
+   the table is narrower than 600px (not the viewport — so a half-width card on a
+   big screen also adapts), every row renders as a stacked, labelled card.
+     <td data-label="Amount">   → small "AMOUNT" label above the value (2 per row)
+     <td data-primary>          → card title, full width
+     <td data-wide>             → labelled cell spanning both columns
+     <td data-actions>          → right-aligned action row with a divider
+     <td data-hide-card>        → hidden in card mode
+   Unlayered on purpose: beats Tailwind's @layer utilities without !important.
+   ───────────────────────────────────────────────────────────────────────────── */
+.fi-rwrap { container-type: inline-size; }
+
+@container (max-width: 600px) {
+  .fi-rtable { min-width: 0; table-layout: auto; }
+  .fi-rtable thead,
+  .fi-rtable colgroup { display: none; }
+  .fi-rtable,
+  .fi-rtable tbody { display: block; width: 100%; }
+  /* each row → compact 2-column card: title spans the top, label sits above value */
+  .fi-rtable tbody tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px;
+    padding: 14px 16px; border-top: 1px solid #f5f5f4;
+  }
+  .fi-rtable tbody tr:first-child { border-top: 0; }
+  .fi-rtable td {
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px;
+    width: auto; max-width: none; min-width: 0; padding: 0;
+    text-align: left; white-space: normal; overflow: visible; background: transparent;
+  }
+  .fi-rtable td[data-label]::before {
+    content: attr(data-label);
+    font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-size: 9.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+    color: #a8a29e; line-height: 1.2;
+  }
+  .fi-rtable td[data-primary] {
+    grid-column: 1 / -1; flex-direction: row; align-items: center;
+    font-size: 13px; padding-bottom: 2px;
+  }
+  .fi-rtable td[data-wide] { grid-column: 1 / -1; }
+  .fi-rtable td[data-actions] {
+    grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; align-items: center;
+    padding-top: 8px; border-top: 1px dashed #e7e5e4;
+  }
+  .fi-rtable td[data-actions] > * { justify-content: flex-end; }
+  .fi-rtable td[data-hide-card] { display: none; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Finance dashboard · motion & surface polish
+   Everything is scoped to `.fi-shell` (the finance layout root), so no other
+   portal is affected. All motion is switched off under prefers-reduced-motion.
+   ───────────────────────────────────────────────────────────────────────────── */
+.fi-shell ::selection { background: rgba(245, 158, 11, 0.28); }
+
+/* Content canvas: warm paper with two soft light pools instead of a flat fill */
+.fi-shell .fi-canvas {
+  background:
+    radial-gradient(1100px 520px at 88% -8%, rgba(251, 191, 36, 0.13), transparent 60%),
+    radial-gradient(900px 600px at -5% 105%, rgba(59, 130, 246, 0.06), transparent 60%),
+    #f5f1eb;
+}
+
+/* Sidebar: near-black with a faint warm glow at the top */
+.fi-shell .fi-sidebar {
+  background:
+    radial-gradient(260px 220px at 30% -40px, rgba(245, 158, 11, 0.16), transparent 70%),
+    linear-gradient(180deg, #111010 0%, #0a0a0a 45%, #070707 100%);
+}
+
+/* Main scroll area: slim rounded scrollbar */
+.fi-shell .fi-main { scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: #d6d3d1 transparent; }
+.fi-shell .fi-main::-webkit-scrollbar { width: 10px; height: 10px; }
+.fi-shell .fi-main::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+.fi-shell .fi-main::-webkit-scrollbar-thumb:hover { background-color: #a8a29e; }
+
+/* Route change: amber bar sweeps across under the header */
+.fi-shell .fi-route-bar {
+  position: absolute; left: 0; bottom: -1px; height: 2px; width: 100%;
+  background: linear-gradient(90deg, transparent, #f59e0b 35%, #f97316 65%, transparent);
+  transform-origin: left; pointer-events: none;
+  animation: fiRouteBar 750ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes fiRouteBar {
+  0%   { transform: scaleX(0); opacity: 1; }
+  70%  { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
+/* Page entrance: the page fades up, then its sections follow in a short stagger */
+@keyframes fiRise {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+.fi-shell .fi-page > * > * { animation: fiRise 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.fi-shell .fi-page > * > :nth-child(1) { animation-delay: 0ms; }
+.fi-shell .fi-page > * > :nth-child(2) { animation-delay: 50ms; }
+.fi-shell .fi-page > * > :nth-child(3) { animation-delay: 100ms; }
+.fi-shell .fi-page > * > :nth-child(4) { animation-delay: 150ms; }
+.fi-shell .fi-page > * > :nth-child(5) { animation-delay: 200ms; }
+.fi-shell .fi-page > * > :nth-child(6) { animation-delay: 250ms; }
+.fi-shell .fi-page > * > :nth-child(n+7) { animation-delay: 300ms; }
+
+/* KPI grids: cards inside a section cascade in individually too */
+.fi-shell .fi-page .grid > .bg-gradient-to-br.text-white,
+.fi-shell .fi-page .grid > a.bg-white,
+.fi-shell .fi-page .grid > div.bg-white.ring-1 { animation: fiRise 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.fi-shell .fi-page .grid > :nth-child(2) { animation-delay: 60ms; }
+.fi-shell .fi-page .grid > :nth-child(3) { animation-delay: 120ms; }
+.fi-shell .fi-page .grid > :nth-child(4) { animation-delay: 180ms; }
+
+/* White cards: softer, layered shadow that deepens on hover (no jumpy movement) */
+.fi-shell main .bg-white.ring-1.shadow-sm {
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04), 0 4px 16px -8px rgba(28, 25, 23, 0.10);
+  transition: box-shadow 260ms ease, transform 260ms ease;
+}
+.fi-shell main .bg-white.ring-1.shadow-sm:hover {
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.05), 0 14px 34px -14px rgba(28, 25, 23, 0.22);
+}
+
+/* Gradient KPI cards: gentle lift + a light sheen that sweeps across on hover */
+.fi-shell main .bg-gradient-to-br.text-white.overflow-hidden { transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease; }
+.fi-shell main .bg-gradient-to-br.text-white.overflow-hidden:hover { transform: translateY(-3px); box-shadow: 0 18px 36px -18px rgba(15, 23, 42, 0.45); }
+.fi-shell main .bg-gradient-to-br.text-white.overflow-hidden::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%);
+  transform: translateX(-120%);
+}
+.fi-shell main .bg-gradient-to-br.text-white.overflow-hidden:hover::after { transform: translateX(120%); transition: transform 900ms ease; }
+
+/* Dark hero banners: hairline highlight along the top edge */
+.fi-shell main .from-\[\#0f172a\] { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 18px 40px -24px rgba(15, 23, 42, 0.6); }
+
+/* Buttons & links: consistent quick easing + visible keyboard focus */
+.fi-shell main button, .fi-shell main a { transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+.fi-shell main :is(button, a, select, input):focus-visible { outline: 2px solid rgba(245, 158, 11, 0.7); outline-offset: 2px; }
+
+/* Skeletons: shimmer instead of a flat pulse */
+.fi-shell .animate-pulse {
+  animation: fiShimmer 1.4s ease-in-out infinite;
+  background-image: linear-gradient(90deg, rgba(231, 229, 228, 0.7) 0%, rgba(245, 245, 244, 1) 50%, rgba(231, 229, 228, 0.7) 100%);
+  background-size: 200% 100%;
+}
+@keyframes fiShimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* Table rows: smooth hover tint */
+.fi-shell main tbody tr { transition: background-color 180ms ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fi-shell *, .fi-shell *::before, .fi-shell *::after {
+    animation-duration: 1ms !important; animation-delay: 0ms !important;
+    transition-duration: 1ms !important; scroll-behavior: auto !important;
+  }
+}
+
+/* Finance home · "midnight" revenue card */
+.fi-shell .fi-rev-card {
+  background:
+    radial-gradient(110% 120% at 100% 0%, rgba(139, 92, 246, 0.07), transparent 55%),
+    #ffffff;
+}
+.fi-shell .fi-rev-line .recharts-line-curve { filter: drop-shadow(0 3px 5px rgba(8, 145, 178, 0.28)); }

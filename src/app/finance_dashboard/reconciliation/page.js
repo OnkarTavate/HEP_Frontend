@@ -112,21 +112,21 @@ function Spark({ points, color, w = 96, h = 30 }) {
   );
 }
 
-function KpiTile({ label, value, sub, subClass, icon, gradient, spark, delay = 0 }) {
+function KpiTile({ label, value, sub, subClass, icon: Icon, gradient, spark, delay = 0 }) {
   return (
     <div
-      className={"rise relative isolate overflow-hidden rounded-2xl bg-gradient-to-br " + gradient + " p-5 text-white shadow-lg"}
+      className={"rise relative isolate overflow-hidden rounded-2xl bg-gradient-to-br " + gradient + " p-4 sm:p-5 text-white shadow-lg last:min-[560px]:max-lg:col-span-2"}
       style={{ animationDelay: `${delay}ms` }}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-wider opacity-80 leading-tight break-words">{label}</p>
-          <p className="mt-1.5 text-2xl sm:text-3xl font-black tracking-tight tabular-nums leading-none break-words">{value}</p>
+          <p className="mt-1.5 text-[22px] sm:text-2xl 2xl:text-3xl font-black tracking-tight tabular-nums leading-none break-words">{value}</p>
           <p className={"mt-1 text-[11px] font-semibold leading-tight " + (subClass || "text-white/70")}>{sub}</p>
         </div>
-        <div className="flex flex-col items-end gap-2 pt-0.5">
+        <div className="flex flex-col items-end gap-2 pt-0.5 shrink-0">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 shrink-0">
-            <icon className="h-4 w-4" strokeWidth={2.2} />
+            <Icon className="h-4 w-4" strokeWidth={2.2} />
           </span>
           {spark && <Spark points={spark} color="#ffffff" />}
         </div>
@@ -186,16 +186,16 @@ export default function ReconciliationPage() {
   const rate = Math.round(((d.kpi.collected) / (d.kpi.collected + d.kpi.pending + Math.abs(d.kpi.variance))) * 100) || 100;
 
   return (
-    <div className="pt-2 space-y-5 pb-4">
+    <div className="pt-1 sm:pt-2 space-y-4 sm:space-y-5">
       <style>{`
         @keyframes riseIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         .rise { animation: riseIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
       `}</style>
 
       {/* Dark hero banner with period control + export */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl ring-1 ring-black/10">
-        <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10">
+      <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl ring-1 ring-black/10">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <span className="flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/10 shrink-0">
             <Activity className="h-6 w-6 text-white" strokeWidth={2.2} />
           </span>
           <div className="min-w-0">
@@ -205,12 +205,13 @@ export default function ReconciliationPage() {
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 w-full sm:w-auto" role="tablist" aria-label="Period">
             {periods.map((p) => (
               <button
                 key={p}
                 onClick={() => setPeriod(p)}
-                className={"px-3.5 py-2 rounded-xl text-[11px] font-bold transition-all duration-200 ring-1 " +
+                role="tab" aria-selected={period === p}
+                className={"flex-1 sm:flex-none px-3 sm:px-3.5 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all duration-200 ring-1 " +
                   (period === p
                     ? "bg-amber-500 text-white ring-amber-400 shadow-sm shadow-amber-500/30"
                     : "bg-white/10 text-slate-300 ring-white/10 hover:bg-white/15")}
@@ -230,7 +231,7 @@ export default function ReconciliationPage() {
                 title: "Reconciliation Details",
                 subtitle: "Expected vs collected · " + period,
                 headers: ["Category", "Expected", "Collected", "Variance", "Status"],
-                rows: d.table.map((r) => [r.category, "₹" + fmt(r.expected), "₹" + fmt(r.collected), "₹" + fmt(Math.abs(r.variance)), r.status]),
+                rows: d.table.map((r) => [r.category, fmt(r.expected), fmt(r.collected), fmtSigned(r.variance), r.status]),
               };
               if (kind === "pdf") return exportPDF(base);
               if (kind === "excel") return exportExcel(base);
@@ -241,7 +242,7 @@ export default function ReconciliationPage() {
       </div>
 
       {/* KPI stat tiles */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 min-[560px]:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         <KpiTile
           label="Total Collected"
           value={fmt(d.kpi.collected)}
@@ -272,8 +273,8 @@ export default function ReconciliationPage() {
       </div>
 
       {/* Health meter */}
-      <div className="rise rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm p-5" style={{ animationDelay: "200ms" }}>
-        <div className="flex items-center justify-between mb-3.5">
+      <div className="rise rounded-2xl sm:rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm p-4 sm:p-5" style={{ animationDelay: "200ms" }}>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-3.5">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-stone-100 text-stone-500">
               <Activity size={14} strokeWidth={2.2} />
@@ -304,7 +305,7 @@ export default function ReconciliationPage() {
             </div>
           ))}
         </div>
-        <div className="mt-3 flex items-center gap-4">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
           {segs.map((s) => (
             <span key={s.label} className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: C.ink2 }}>
               <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
@@ -316,13 +317,13 @@ export default function ReconciliationPage() {
       </div>
 
       {/* Grouped bar chart */}
-      <div className="rise rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm p-5" style={{ animationDelay: "260ms" }}>
+      <div className="rise rounded-2xl sm:rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm p-4 sm:p-5 min-w-0" style={{ animationDelay: "260ms" }}>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
             <h3 className="text-[13px] font-extrabold" style={{ color: C.ink }}>Revenue by Category</h3>
             <p className="text-[11px] font-medium" style={{ color: C.axis }}>Expected vs collected · {period}</p>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {[{ c: C.collected, n: "Collected" }, { c: C.expected, n: "Expected" }].map((l) => (
               <span key={l.n} className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: C.ink2 }}>
                 <span className="h-2.5 w-2.5 rounded-sm" style={{ background: l.c }} />{l.n}
@@ -330,28 +331,30 @@ export default function ReconciliationPage() {
             ))}
           </div>
         </div>
-        <ResponsiveContainer width="100%" height={260}>
-          <BarChart data={d.chart} barCategoryGap="28%" barGap={4}>
+        <div className="h-[220px] sm:h-[260px] -ml-2 sm:ml-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={d.chart} barCategoryGap="24%" barGap={4} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
             <CartesianGrid stroke={C.grid} strokeWidth={1} vertical={false} />
-            <XAxis dataKey="category" tick={{ fontSize: 12, fill: C.axis }} axisLine={false} tickLine={false} tickMargin={8} />
-            <YAxis tick={{ fontSize: 11, fill: C.axis }} axisLine={false} tickLine={false} tickFormatter={(v) => "₹" + (v / 1000).toFixed(0) + "k"} width={56} />
+            <XAxis dataKey="category" tick={{ fontSize: 11, fill: C.axis }} axisLine={false} tickLine={false} tickMargin={8} interval={0} />
+            <YAxis tick={{ fontSize: 11, fill: C.axis }} axisLine={false} tickLine={false} tickFormatter={(v) => "₹" + (v / 1000).toFixed(0) + "k"} width={48} />
             <Tooltip content={<BarTip />} cursor={{ fill: "rgba(0,0,0,0.03)" }} />
-            <Bar dataKey="collected" name="Collected" fill={C.collected} barSize={24} radius={[4, 4, 0, 0]} />
-            <Bar dataKey="expected" name="Expected" fill={C.expected} barSize={24} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="collected" name="Collected" fill={C.collected} maxBarSize={28} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="expected" name="Expected" fill={C.expected} maxBarSize={28} radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
+        </div>
       </div>
 
       {/* Reconciliation table */}
-      <div className="rise rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm overflow-hidden" style={{ animationDelay: "320ms" }}>
-        <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100">
+      <div className="rise rounded-2xl sm:rounded-3xl bg-white ring-1 ring-stone-200/70 shadow-sm overflow-hidden min-w-0" style={{ animationDelay: "320ms" }}>
+        <div className="flex items-center justify-between px-4 sm:px-5 py-4 border-b border-stone-100">
           <div>
             <h3 className="text-[13px] font-extrabold" style={{ color: C.ink }}>Reconciliation Details</h3>
             <p className="text-[11px] font-medium" style={{ color: C.axis }}>Line items · {period}</p>
           </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs min-w-[560px]">
+        <div className="fi-rwrap overflow-x-auto">
+          <table className="fi-rtable w-full text-xs">
             <thead>
               <tr className="text-[10px] uppercase tracking-widest" style={{ color: C.axis }}>
                 <th className="text-left px-5 py-3 font-bold">Category</th>
@@ -368,14 +371,14 @@ export default function ReconciliationPage() {
                 return (
                   <tr key={idx} className="transition-colors hover:bg-stone-50/80"
                     style={{ borderTop: idx ? "1px solid #f5f5f4" : undefined }}>
-                    <td className="px-5 py-3.5 font-bold" style={{ color: C.ink }}>{row.category}</td>
-                    <td className="px-5 py-3.5 text-right tabular-nums font-medium" style={{ color: C.ink2 }}>{fmt(row.expected)}</td>
-                    <td className="px-5 py-3.5 text-right tabular-nums font-extrabold" style={{ color: C.ink }}>{fmt(row.collected)}</td>
-                    <td className={"px-5 py-3.5 text-right tabular-nums font-extrabold " + (row.variance < 0 ? "text-[#d03b3b]" : "text-emerald-700")}>
+                    <td data-primary className="px-5 py-3.5 font-bold" style={{ color: C.ink }}>{row.category}</td>
+                    <td data-label="Expected" className="px-5 py-3.5 text-right tabular-nums font-medium" style={{ color: C.ink2 }}>{fmt(row.expected)}</td>
+                    <td data-label="Collected" className="px-5 py-3.5 text-right tabular-nums font-extrabold" style={{ color: C.ink }}>{fmt(row.collected)}</td>
+                    <td data-label="Variance" className={"px-5 py-3.5 text-right tabular-nums font-extrabold " + (row.variance < 0 ? "text-[#d03b3b]" : "text-emerald-700")}>
                       {fmtSigned(row.variance)}
                     </td>
-                    <td className="px-5 py-3.5">
-                      <span className={"inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 " + sc.chip}>
+                    <td data-label="Status" className="px-5 py-3.5">
+                      <span className={"inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 " + sc.chip}>
                         <StatusIcon size={11} strokeWidth={2.5} />
                         {row.status}
                       </span>

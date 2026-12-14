@@ -29,6 +29,7 @@ import {
   Globe,
   ArrowRight,
 } from "lucide-react";
+import { useBlacklistLookup, BlacklistLookupPanel } from "@/components/blacklist/EntityLookup";
 
 // Inline IndianRupee SVG icon component to match Lucide style
 const IndianRupee = ({ className, ...props }) => (
@@ -188,6 +189,17 @@ export default function TrafficBlacklistPage() {
 
   const getAuthHeaders = () => ({
     Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+  });
+
+  // Live lookup while typing the identifier: flags existing blacklist entries
+  // and auto-fills the Name field from APACS pass / agent records.
+  const entityLookup = useBlacklistLookup({
+    apiBase: ADMIN_API,
+    getHeaders: getAuthHeaders,
+    entityType: createForm.entity_type,
+    identifier: isCreateOpen ? createForm.identifier : "",
+    currentName: createForm.entity_name,
+    setName: (name) => setCreateForm((f) => ({ ...f, entity_name: name })),
   });
 
   useEffect(() => {
@@ -433,6 +445,10 @@ export default function TrafficBlacklistPage() {
   /* ── Create company blacklist entry ── */
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (entityLookup.blocking) {
+      toast.error("This entity is already blacklisted or has a pending blacklist request");
+      return;
+    }
     if (!createForm.identifier.trim() || !createForm.reason.trim() || !createForm.authorizing_officer.trim()) {
       toast.warning("Please fill in all required fields (Identifier, Reason, and Authorizing Officer)");
       return;
@@ -1168,6 +1184,7 @@ export default function TrafficBlacklistPage() {
                           )}
                         </div>
                       )}
+                      <BlacklistLookupPanel lookup={entityLookup} entityType={createForm.entity_type} />
                     </>
                   );
                 })()}
@@ -1449,7 +1466,7 @@ export default function TrafficBlacklistPage() {
               {/* Submit */}
               <button
                 type="submit"
-                disabled={createLoading}
+                disabled={createLoading || entityLookup.blocking}
                 className="w-full py-3.5 bg-gradient-to-r from-red-600 to-red-800 text-white text-sm font-bold tracking-wider uppercase rounded-xl hover:from-red-700 hover:to-red-900 shadow-lg shadow-red-600/20 active:scale-[0.99] transition-all disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {createLoading ? (
