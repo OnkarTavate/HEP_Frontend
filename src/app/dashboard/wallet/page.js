@@ -65,14 +65,18 @@ import { parseHostedCheckoutParams, cleanHostedCheckoutUrl, getWalletApiUrl } fr
 const FILTERS = [
   { key: "all", label: "All" },
   { key: "topups", label: "Top-ups" },
-  { key: "payments", label: "Payments" },
+  { key: "payments", label: "Wallet Payments" },
+  { key: "ecash_payments", label: "E-Cash Payments" },
   { key: "failed", label: "Failed" },
 ];
 
 const STATEMENT_RANGES = [
   { key: "all", label: "All time" },
+  { key: "today", label: "Today" },
+  { key: "7days", label: "Last 7 days" },
   { key: "30days", label: "Last 30 days" },
-  { key: "90days", label: "Last 90 days" },
+  { key: "month", label: "This month" },
+  { key: "custom", label: "Custom" },
 ];
 
 const PAGE_SIZE = 20;
@@ -225,12 +229,14 @@ function WalletPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [statementRange, setStatementRange] = useState("all");
+  const [customFromDate, setCustomFromDate] = useState("");
+  const [customToDate, setCustomToDate] = useState("");
   const [openTxnId, setOpenTxnId] = useState(null);
   const [refundOpen, setRefundOpen] = useState(false);
 
   // Backend Activity state
   const [activityItems, setActivityItems] = useState([]);
-  const [counts, setCounts] = useState({ all: 0, topups: 0, payments: 0, failed: 0 });
+  const [counts, setCounts] = useState({ all: 0, topups: 0, payments: 0, ecash_payments: 0, failed: 0 });
   const [pagination, setPagination] = useState({
     currentPage: 1,
     pageSize: PAGE_SIZE,
@@ -242,7 +248,7 @@ function WalletPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isError, setIsError] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [downloadingStatement, setDownloadingStatement] = useState(false);
+  const [downloadingStatement, setDownloadingStatement] = useState(null); // null | "wallet" | "ecash"
 
   // Debounce search query by 350ms
   useEffect(() => {
@@ -278,7 +284,9 @@ function WalletPage() {
       const res = await axios.get(`${WALLET_API}/wallet/activity`, {
         params: {
           type: filter,
-          range: statementRange,
+          range: statementRange === "custom" ? undefined : statementRange,
+          fromDate: statementRange === "custom" && customFromDate ? customFromDate : undefined,
+          toDate: statementRange === "custom" && customToDate ? customToDate : undefined,
           page,
           limit: pageSize,
           search: debouncedQuery.trim() || undefined,
@@ -302,7 +310,7 @@ function WalletPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [WALLET_API, filter, statementRange, page, pageSize, debouncedQuery]);
+  }, [WALLET_API, filter, statementRange, customFromDate, customToDate, page, pageSize, debouncedQuery]);
 
   useEffect(() => {
     let cancelled = false;
@@ -430,35 +438,50 @@ function WalletPage() {
     setGatewayAmount(amount);
   };
 
-  const downloadStatement = async () => {
-    setDownloadingStatement(true);
+  const downloadStatement = async (statementType = "wallet") => {
+    if (downloadingStatement) return;
+    if (statementRange === "custom" && customFromDate && customToDate && customFromDate > customToDate) {
+      toast.error("Invalid date range", { description: "From date cannot be later than To date." });
+      return;
+    }
+    setDownloadingStatement(statementType);
     try {
       const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") || localStorage.getItem("token") : null;
       const res = await axios.get(`${WALLET_API}/wallet/statement`, {
         params: {
-          range: statementRange,
+          range: statementRange === "custom" ? undefined : statementRange,
+          fromDate: statementRange === "custom" && customFromDate ? customFromDate : undefined,
+          toDate: statementRange === "custom" && customToDate ? customToDate : undefined,
           search: debouncedQuery.trim() || undefined,
-          format: "csv",
+          format: "pdf",
+          statementType,
         },
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         responseType: "blob",
       });
 
-      const blob = new Blob([res.data], { type: "text/csv;charset=utf-8;" });
+      const blob = new Blob([res.data], { type: "application/pdf" });
+      if (!blob || blob.size === 0) {
+        throw new Error("Received empty PDF statement response");
+      }
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `APACS-Wallet-Statement-${statementRange}-${new Date().toISOString().slice(0, 10)}.csv`;
+      const labelPrefix = statementType === "ecash" ? "APACS-ECash-Statement" : "APACS-Wallet-Statement";
+      a.download = `${labelPrefix}-${statementRange}-${new Date().toISOString().slice(0, 10)}.pdf`;
       a.click();
       window.URL.revokeObjectURL(url);
-      toast.success("Statement downloaded", { description: "Complete range exported · opens in Excel" });
+      toast.success(
+        statementType === "ecash" ? "E-Cash statement downloaded" : "Wallet statement downloaded",
+        { description: "Official PDF statement generated" }
+      );
     } catch (err) {
       console.error("Statement download failed:", err);
       toast.error("Failed to download statement", {
         description: err.response?.data?.message || err.message || "Network error",
       });
     } finally {
-      setDownloadingStatement(false);
+      setDownloadingStatement(null);
     }
   };
 
@@ -735,23 +758,51 @@ function WalletPage() {
                 className="w-full rounded-xl bg-stone-50 dark:bg-white/5 ring-1 ring-stone-200 dark:ring-white/10 py-2.5 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-amber-400 dark:text-white"
               />
             </div>
-            <div className="flex items-stretch overflow-hidden rounded-xl ring-1 ring-stone-200 dark:ring-white/10">
-              <select
-                value={statementRange}
-                onChange={(e) => handleRangeChange(e.target.value)}
-                aria-label="Statement period"
-                className="bg-stone-50 dark:bg-white/5 px-2.5 text-sm font-semibold text-stone-700 dark:text-stone-200 outline-none"
-              >
-                {STATEMENT_RANGES.map((r) => (
-                  <option key={r.key} value={r.key}>{r.label}</option>
-                ))}
-              </select>
+            <div className="flex flex-wrap items-stretch gap-2">
+              <div className="flex items-stretch overflow-hidden rounded-xl ring-1 ring-stone-200 dark:ring-white/10">
+                <select
+                  value={statementRange}
+                  onChange={(e) => handleRangeChange(e.target.value)}
+                  aria-label="Statement period"
+                  className="bg-stone-50 dark:bg-white/5 px-2.5 py-2 text-sm font-semibold text-stone-700 dark:text-stone-200 outline-none"
+                >
+                  {STATEMENT_RANGES.map((r) => (
+                    <option key={r.key} value={r.key}>{r.label}</option>
+                  ))}
+                </select>
+              </div>
+              {statementRange === "custom" && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    value={customFromDate}
+                    onChange={(e) => { setCustomFromDate(e.target.value); setPage(1); }}
+                    aria-label="Custom from date"
+                    className="rounded-xl bg-stone-50 dark:bg-white/5 ring-1 ring-stone-200 dark:ring-white/10 px-2.5 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 outline-none"
+                  />
+                  <span className="text-xs text-stone-400">to</span>
+                  <input
+                    type="date"
+                    value={customToDate}
+                    onChange={(e) => { setCustomToDate(e.target.value); setPage(1); }}
+                    aria-label="Custom to date"
+                    className="rounded-xl bg-stone-50 dark:bg-white/5 ring-1 ring-stone-200 dark:ring-white/10 px-2.5 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 outline-none"
+                  />
+                </div>
+              )}
               <button
-                onClick={downloadStatement}
-                disabled={downloadingStatement}
-                className="inline-flex items-center gap-1.5 bg-[#1f1f1f] dark:bg-amber-400 px-3.5 py-2.5 text-sm font-bold text-white dark:text-black hover:opacity-90 disabled:opacity-50"
+                onClick={() => downloadStatement("wallet")}
+                disabled={Boolean(downloadingStatement)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1f1f1f] dark:bg-amber-400 px-3.5 py-2.5 text-sm font-bold text-white dark:text-black hover:opacity-90 disabled:opacity-50"
               >
-                {downloadingStatement ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Statement
+                {downloadingStatement === "wallet" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Wallet PDF
+              </button>
+              <button
+                onClick={() => downloadStatement("ecash")}
+                disabled={Boolean(downloadingStatement)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 dark:bg-teal-500 px-3.5 py-2.5 text-sm font-bold text-white dark:text-black hover:opacity-90 disabled:opacity-50"
+              >
+                {downloadingStatement === "ecash" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} E-Cash PDF
               </button>
             </div>
           </div>
@@ -842,7 +893,18 @@ function WalletPage() {
                           <div className="flex items-center gap-3 min-w-0">
                             <ActivityIcon item={a} />
                             <div className="min-w-0">
-                              <p className="font-bold text-[#1f1f1f] dark:text-white truncate max-w-[300px]">{a.description}</p>
+                              <div className="flex items-center gap-2 min-w-0">
+                                <p className="font-bold text-[#1f1f1f] dark:text-white truncate max-w-[260px]">{a.description}</p>
+                                {(a.isEcash || a.fundingSource === "ECASH" || a.activityCategory === "ecash_payments") ? (
+                                  <span className="shrink-0 rounded-md bg-teal-50 dark:bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-teal-700 dark:text-teal-300 ring-1 ring-teal-200/70 dark:ring-teal-500/30">
+                                    E-CASH
+                                  </span>
+                                ) : (a.type === "PASS_PAYMENT" || a.activityCategory === "payments") ? (
+                                  <span className="shrink-0 rounded-md bg-amber-50 dark:bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-700 dark:text-amber-300 ring-1 ring-amber-200/70 dark:ring-amber-500/30">
+                                    WALLET
+                                  </span>
+                                ) : null}
+                              </div>
                               <p className="text-xs text-stone-500">
                                 {g.label === "Today" || g.label === "Yesterday" ? formatTime(a.at || a.createdAt) : formatDateTime(a.at || a.createdAt)} · {a.method || a.paymentMethod || "WALLET"}
                               </p>
@@ -879,7 +941,14 @@ function WalletPage() {
                             <div className="flex items-center gap-3 min-w-0">
                               <ActivityIcon item={a} />
                               <div className="min-w-0">
-                                <p className="font-bold text-[#1f1f1f] dark:text-white truncate">{a.description}</p>
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <p className="font-bold text-[#1f1f1f] dark:text-white truncate">{a.description}</p>
+                                  {(a.isEcash || a.fundingSource === "ECASH" || a.activityCategory === "ecash_payments") ? (
+                                    <span className="shrink-0 rounded bg-teal-50 dark:bg-teal-500/15 px-1 py-0.5 text-[9px] font-extrabold text-teal-700 dark:text-teal-300">E-CASH</span>
+                                  ) : (a.type === "PASS_PAYMENT" || a.activityCategory === "payments") ? (
+                                    <span className="shrink-0 rounded bg-amber-50 dark:bg-amber-500/15 px-1 py-0.5 text-[9px] font-extrabold text-amber-700 dark:text-amber-300">WALLET</span>
+                                  ) : null}
+                                </div>
                                 <p className="text-xs text-stone-500">
                                   {g.label === "Today" || g.label === "Yesterday" ? formatTime(a.at || a.createdAt) : formatDateTime(a.at || a.createdAt)} · {a.method || a.paymentMethod || "WALLET"}
                                 </p>

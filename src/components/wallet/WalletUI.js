@@ -66,8 +66,16 @@ const METHOD_META = {
 
 const STATUS_STYLE = {
   SUCCESS: { label: "Success", pill: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400", dot: "bg-emerald-500" },
+  PAID: { label: "Paid", pill: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400", dot: "bg-emerald-500" },
   FAILED: { label: "Failed", pill: "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400", dot: "bg-red-500" },
+  CANCELLED: { label: "Cancelled", pill: "bg-stone-100 text-stone-600 dark:bg-white/5 dark:text-stone-300", dot: "bg-stone-400" },
+  EXPIRED: { label: "Expired", pill: "bg-stone-100 text-stone-600 dark:bg-white/5 dark:text-stone-300", dot: "bg-stone-400" },
   PENDING: { label: "Pending", pill: "bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300", dot: "bg-amber-500 animate-pulse" },
+  AUTHORIZED: { label: "Authorized", pill: "bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300", dot: "bg-sky-500 animate-pulse" },
+  SETTLEMENT_PENDING: { label: "Payment Received", pill: "bg-teal-50 text-teal-800 dark:bg-teal-500/10 dark:text-teal-300", dot: "bg-teal-500 animate-pulse" },
+  REFUNDED: { label: "Refunded", pill: "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300", dot: "bg-indigo-500" },
+  REFUND_PENDING: { label: "Refund Pending", pill: "bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300", dot: "bg-amber-500 animate-pulse" },
+  RECONCILIATION_REQUIRED: { label: "Manual Review", pill: "bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300", dot: "bg-amber-500" },
   REVERSED: { label: "Released", pill: "bg-stone-100 text-stone-600 dark:bg-white/5 dark:text-stone-300", dot: "bg-stone-400" },
 };
 
@@ -496,7 +504,13 @@ export function TransactionDrawer({ item, refund, onClose, onStatusUpdated }) {
   useEscape(Boolean(item), onClose);
 
   if (!item) return null;
-  const isPass = item.type === "PASS_PAYMENT";
+  const isEcash = Boolean(
+    item.isEcash ||
+    item.fundingSource === "ECASH" ||
+    item.activityCategory === "ecash_payments" ||
+    item.recordSource === "ECASH_PAYMENT"
+  );
+  const isPass = item.type === "PASS_PAYMENT" || item.activityCategory === "payments" || isEcash;
   const walletPart = -item.amount;
   const isUnresolvedGatewayOrder =
     reconciliationState === "GATEWAY_ORDER_UNRESOLVED" ||
@@ -520,9 +534,12 @@ export function TransactionDrawer({ item, refund, onClose, onStatusUpdated }) {
     try {
       const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") || localStorage.getItem("token") : null;
       const WALLET_API = getWalletApiUrl();
-      const targetRef = item.referenceNo || item.id;
+      const targetRef = item.apacsReference || item.referenceNo || item.id;
+      const reconcileUrl = isEcash
+        ? `${WALLET_API}/pass-payments/${encodeURIComponent(targetRef)}/reconcile`
+        : `${WALLET_API}/wallet/topups/${encodeURIComponent(targetRef)}/reconcile`;
       const res = await axios.post(
-        `${WALLET_API}/wallet/topups/${targetRef}/reconcile`,
+        reconcileUrl,
         {},
         { headers: token ? { Authorization: `Bearer ${token}` } : {} }
       );
@@ -531,13 +548,15 @@ export function TransactionDrawer({ item, refund, onClose, onStatusUpdated }) {
       if (nextState) setReconciliationState(nextState);
       setLastChecked(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
 
-      if (data && data.status === "SUCCESS") {
+      if (data && (data.status === "SUCCESS" || data.status === "PAID")) {
         setReconciledStatus("SUCCESS");
-        if (data.availableBalanceRupees) {
+        if (!isEcash && data.availableBalanceRupees) {
           setReconciledBalance(data.availableBalanceRupees);
         }
-        toast.success("Payment Confirmed!", {
-          description: `₹${data.amountRupees || "10.00"} credited to your APACS wallet.`,
+        toast.success(isEcash ? "E-Cash Payment Confirmed!" : "Payment Confirmed!", {
+          description: isEcash
+            ? (data.message || `Pass payment of ₹${data.amountRupees || ""} confirmed and settled.`)
+            : `₹${data.amountRupees || "10.00"} credited to your APACS wallet.`,
         });
         if (onStatusUpdated) onStatusUpdated(data);
       } else if (data && data.status === "FAILED") {
@@ -547,6 +566,7 @@ export function TransactionDrawer({ item, refund, onClose, onStatusUpdated }) {
         });
         if (onStatusUpdated) onStatusUpdated(data);
       } else {
+        if (data?.status) setReconciledStatus(data.status);
         toast.info("Status: " + (data?.status || "PENDING"), {
           description: data?.message || "Payment is still pending confirmation from Razorpay.",
         });
@@ -600,9 +620,22 @@ export function TransactionDrawer({ item, refund, onClose, onStatusUpdated }) {
           <div className="flex items-center gap-3">
             <ActivityIcon item={item} />
             <div>
-              <p id="txn-title" className="font-extrabold text-[#1f1f1f] dark:text-white">
-                {isPass ? "Pass payment" : item.type === "REFUND" ? "Wallet refund" : "Wallet top-up"}
-              </p>
+              <div className="flex items-center gap-2">
+                <p id="txn-title" className="font-extrabold text-[#1f1f1f] dark:text-white">
+                  {isEcash
+                    ? "APACS Pass Payment via E-Cash"
+                    : isPass
+                    ? "APACS Pass Payment via Wallet"
+                    : item.type === "REFUND"
+                    ? "Wallet refund"
+                    : "Wallet top-up"}
+                </p>
+                {isEcash && (
+                  <span className="rounded-md bg-teal-50 dark:bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-teal-700 dark:text-teal-300">
+                    E-CASH
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-stone-500">{formatDateTime(item.at)}</p>
             </div>
           </div>
@@ -619,19 +652,29 @@ export function TransactionDrawer({ item, refund, onClose, onStatusUpdated }) {
 
           {refund && <RefundTracker refund={refund} />}
 
-          {currentStatus === "PENDING" && item.type !== "REFUND" && (
+          {["PENDING", "AUTHORIZED", "SETTLEMENT_PENDING"].includes(currentStatus) && item.type !== "REFUND" && (
             <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/10 p-4 space-y-3 text-sm text-amber-900 dark:text-amber-200">
               <div className="flex items-start gap-2.5">
                 <Clock className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
                 <div>
                   <p className="font-bold">
-                    {isUnresolvedGatewayOrder
+                    {currentStatus === "SETTLEMENT_PENDING"
+                      ? "Payment Received – Settlement Pending"
+                      : currentStatus === "AUTHORIZED"
+                      ? "Payment Authorized – Awaiting Capture"
+                      : isUnresolvedGatewayOrder
                       ? "Gateway Order Verification Pending"
                       : "Payment Awaiting Confirmation"}
                   </p>
                   <p className="text-xs text-amber-800/80 dark:text-amber-300/80 mt-1">
-                    {isUnresolvedGatewayOrder
-                      ? "Payment setup is being verified with Razorpay. We have not yet received confirmation of the gateway order. Please do not initiate another top-up until verification is complete."
+                    {currentStatus === "SETTLEMENT_PENDING"
+                      ? "Razorpay has captured your payment and APACS pass settlement is finalizing. Click below to verify final settlement."
+                      : currentStatus === "AUTHORIZED"
+                      ? "Payment is authorized at Razorpay and awaiting capture confirmation."
+                      : isUnresolvedGatewayOrder
+                      ? (isEcash
+                        ? "Payment setup is being verified with Razorpay. We have not yet received confirmation of the gateway order. Please wait for verification before retrying."
+                        : "Payment setup is being verified with Razorpay. We have not yet received confirmation of the gateway order. Please do not initiate another top-up until verification is complete.")
                       : "Waiting for confirmation from Razorpay and your bank. Click below to verify payment status with Razorpay."}
                   </p>
                 </div>
