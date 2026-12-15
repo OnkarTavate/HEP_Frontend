@@ -12,10 +12,21 @@ export const FILE_BASE = AGENT_API.replace(/\/api\/?$/, "");
 
 // Build an absolute URL for a stored upload path like "uploads/bulk_pass/32/x.jpg".
 // Returns "" for empty input and passes through already-absolute http(s) URLs.
+// Append the caller's session token so the (now authenticated) /uploads route
+// serves the file. Image/anchor tags can't send an Authorization header, so the
+// token rides as a query param; the backend verifies it the same way.
+export function withUploadToken(url) {
+  if (!url) return url;
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+  if (!token) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}`;
+}
+
 export function fileUrl(p) {
   if (!p) return "";
   if (/^https?:\/\//i.test(p)) return p;
-  return `${FILE_BASE}/${String(p).replace(/^\/+/, "")}`;
+  return withUploadToken(`${FILE_BASE}/${String(p).replace(/^\/+/, "")}`);
 }
 
 const authHeaders = () => {

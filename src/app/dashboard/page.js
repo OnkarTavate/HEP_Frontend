@@ -52,7 +52,10 @@ const FILE_BASE = AGENT_API.replace(/\/api\/?$/, "");
 const fileUrl = (p) => {
   if (!p) return "";
   if (/^https?:\/\//i.test(p)) return p;
-  return `${FILE_BASE}/${String(p).replace(/^\/+/, "")}`;
+  const url = `${FILE_BASE}/${String(p).replace(/^\/+/, "")}`;
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+  return token ? `${url}?token=${encodeURIComponent(token)}` : url;
 };
 
 const ID_PROOF_LABELS = { 1: "Driving Licence", 2: "PAN", 3: "Passport" };

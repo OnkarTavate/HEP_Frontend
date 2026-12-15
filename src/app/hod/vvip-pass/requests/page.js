@@ -33,7 +33,10 @@ const AGENT_FILE_BASE = (
 const fileUrl = (path) => {
   if (!path) return "";
   if (/^https?:\/\//i.test(path)) return path;
-  return `${AGENT_FILE_BASE}/${String(path).replace(/^\/+/, "")}`;
+  const url = `${AGENT_FILE_BASE}/${String(path).replace(/^\/+/, "")}`;
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+  return token ? `${url}?token=${encodeURIComponent(token)}` : url;
 };
 
 const formatDate = (value) => {
