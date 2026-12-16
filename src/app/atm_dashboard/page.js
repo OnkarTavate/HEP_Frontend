@@ -1,5 +1,6 @@
 "use client";
 
+import GeotagMapView from "@/components/blacklist/GeotagMapView";
 import { showLocationHelp } from "@/lib/geoPermission";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import axios from "axios";
@@ -1882,6 +1883,9 @@ export default function ATMBlacklistPage() {
                   <div className={`grid gap-3 ${hasGeo && photoUrl ? "sm:grid-cols-2" : ""}`}>
                     {hasGeo && (
                       <DetailSection title="Location" icon={MapPin}>
+                        <div className="mb-3">
+                          <GeotagMapView latitude={lat} longitude={lon} accuracy={accuracy} height={200} />
+                        </div>
                         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                           <div>
                             <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Latitude</dt>
@@ -1894,7 +1898,7 @@ export default function ATMBlacklistPage() {
                         </dl>
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           {!isNaN(accuracy) && accuracy <= 0 && (
-                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">Picked on map</span>
+                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">Confirmed on map</span>
                           )}
                           {!isNaN(accuracy) && accuracy > 0 && (
                             <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${accuracy <= 30 ? "bg-emerald-50 text-emerald-700" : accuracy <= 80 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700"}`}>

@@ -1,5 +1,6 @@
 "use client";
 
+import GeotagMapView from "@/components/blacklist/GeotagMapView";
 import GeotagMapPicker from "@/components/blacklist/GeotagMapPicker";
 import { showLocationHelp } from "@/lib/geoPermission";
 import React, { useState, useEffect, useCallback } from "react";
@@ -1670,6 +1671,14 @@ export default function TrafficBlacklistPage() {
                   {detailEntry.geotag_latitude && (
                     <div className="col-span-2">
                       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Evidence Geotag Location</p>
+                      <div className="mb-2">
+                        <GeotagMapView
+                          latitude={detailEntry.geotag_latitude}
+                          longitude={detailEntry.geotag_longitude}
+                          accuracy={detailEntry.geotag_accuracy}
+                          height={220}
+                        />
+                      </div>
                       <a
                         href={`https://www.google.com/maps?q=${detailEntry.geotag_latitude},${detailEntry.geotag_longitude}`}
                         target="_blank"
@@ -1683,7 +1692,7 @@ export default function TrafficBlacklistPage() {
                           <p className="text-xs font-bold text-blue-800">Open in Google Maps ↗</p>
                           <p className="text-[10px] text-blue-600 font-mono truncate">
                             {detailEntry.geotag_latitude}, {detailEntry.geotag_longitude}
-                            {detailEntry.geotag_accuracy ? ` · ±${detailEntry.geotag_accuracy}m` : ""}
+                            {parseFloat(detailEntry.geotag_accuracy) > 0 ? ` · ±${detailEntry.geotag_accuracy}m` : " · picked on map"}
                           </p>
                         </div>
                       </a>
