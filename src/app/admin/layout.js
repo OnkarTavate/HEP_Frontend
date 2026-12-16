@@ -64,6 +64,12 @@ import {
   BarChart3,
   UserX,
   ArrowLeftRight,
+  ClipboardCheck,
+  PackageCheck,
+  Truck,
+  IdCard,
+  Layers,
+  PieChart,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -727,47 +733,52 @@ export default function AdminLayout({ children }) {
       ]
     : isCisfAssistantCommandant
     ? [
-        { name: "Pass Approvals", href: "/admin/pass-approvals", icon: FileText },
-        { name: "Material Approvals", href: "/admin/material-pass", icon: FileText },
-        { name: "Material Reports", href: "/admin/material-reports", icon: BarChart3 },
+        { name: "Pass Approvals", href: "/admin/pass-approvals", icon: ClipboardCheck, section: "Approvals" },
+        { name: "Material Approvals", href: "/admin/material-pass", icon: PackageCheck, section: "Approvals" },
+        { name: "Material Reports", href: "/admin/material-reports", icon: BarChart3, section: "Records" },
       ]
     : [
     ...(!isSafetyOfficer ? [{
       name: isAdmin ? "Admin Console" : "Vendor Pass",
       href: isAdmin ? "/admin" : "/admin/vendor_pass",
-      icon: ShieldCheck,
+      icon: isAdmin ? LayoutDashboard : ShieldCheck,
+      section: "Overview",
     }] : []),
     ...(isAdmin
       ? [
-        { name: "User Accounts", href: "/admin/user-accounts", icon: Users },
+        { name: "User Accounts", href: "/admin/user-accounts", icon: Users, section: "Accounts" },
         {
           name: "Deletion Requests",
           href: "/admin/account-deletion-requests",
           icon: UserX,
+          section: "Accounts",
         },
       ]
       : []),
-    ...((!isOtherDepartmental || isAdmin) ? [{ name: "Pass Approvals", href: "/admin/pass-approvals", icon: FileText }] : []),
-    ...((!isSafetyOfficer && !isDepartmental) || isAdmin ? [{ name: "Company Approvals", href: "/admin/companies", icon: Building2 }] : []),
+    ...((!isOtherDepartmental || isAdmin) ? [{ name: "Pass Approvals", href: "/admin/pass-approvals", icon: ClipboardCheck, section: "Approvals" }] : []),
+    ...((!isSafetyOfficer && !isDepartmental) || isAdmin ? [{ name: "Company Approvals", href: "/admin/companies", icon: Building2, section: "Approvals" }] : []),
     ...(!isSafetyOfficer ? [{
       name: "Material Approvals",
       href: "/admin/material-pass",
-      icon: FileText,
+      icon: PackageCheck,
+      section: "Approvals",
     }] : []),
     ...(!isSafetyOfficer ? [{
       name: "Vendor Material Permit",
       href: "/admin/vendor-material-pass",
-      icon: FileText,
+      icon: Truck,
+      section: "Approvals",
     }] : []),
     ...(!isCisfGateUser ? [{
       name: "Material Reports",
       href: "/admin/material-reports",
       icon: BarChart3,
+      section: "Records",
     }] : []),
-    ...((!isSafetyOfficer && !isDepartmental) || isAdmin ? [{ name: "All Passes", href: "/admin/all-passes", icon: FileText }] : []),
-    ...(!isSafetyOfficer ? [{ name: "Bulk Pass", href: "/admin/bulk_pass", icon: Users }] : []),
+    ...((!isSafetyOfficer && !isDepartmental) || isAdmin ? [{ name: "All Passes", href: "/admin/all-passes", icon: IdCard, section: "Records" }] : []),
+    ...(!isSafetyOfficer ? [{ name: "Bulk Pass", href: "/admin/bulk_pass", icon: Layers, section: "Records" }] : []),
     ...(isAdmin
-      ? [{ name: "Reports", href: "/admin/reports", icon: BarChart3 }]
+      ? [{ name: "Reports", href: "/admin/reports", icon: PieChart, section: "Records" }]
       : []),
   ];
 
@@ -863,121 +874,111 @@ export default function AdminLayout({ children }) {
       .sort((a, b) => b.href.length - a.href.length)
       .find((item) => pathname === item.href || pathname?.startsWith(`${item.href}/`))?.name || "Admin Console";
 
-  // Sidebar — 248px labelled column or 68px icon rail. The mobile slide-over
-  // always uses the labelled variant. Brand and Help stay pinned; the menu
-  // between them scrolls on its own when the screen is short.
-  const navItemClass = (active, expanded) =>
-    cn(
-      "group/nav relative flex items-center rounded-lg transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70",
-      expanded ? "h-10 gap-3 px-3 text-[13.5px] font-medium w-full" : "h-10 w-10 justify-center",
-      active
-        ? "bg-white/[0.09] text-white"
-        : "text-slate-300/90 hover:bg-white/[0.05] hover:text-white",
-    );
-
+  // Sidebar — same design as the ATM / Traffic / Finance portals: black rail,
+  // amber active item, logo + collapse toggle on top, help pinned at the bottom.
   const renderIconSidebar = ({
     onNavigate,
     expanded = sidebarExpanded,
     showCollapseToggle = true,
-  }) => (
-    <div
-      className={cn(
-        "h-full w-full flex flex-col bg-[#0b1631] dark:bg-[#0b1220] border-r border-white/[0.06]",
-        expanded ? "px-3" : "px-[14px] items-center",
-      )}
-    >
-      {/* Brand row */}
-      <div className={cn("flex h-16 shrink-0 items-center", expanded ? "justify-between px-1" : "justify-center")}>
-        <Link
-          href={consoleHref}
-          className="flex items-center gap-2.5 min-w-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70"
-          onClick={onNavigate}
-          title="APACS Admin Console"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-amber-400 to-orange-500 text-[#0b1631] shadow-sm shadow-orange-500/30">
-            <Ship className="h-[18px] w-[18px]" strokeWidth={2.4} />
-          </span>
-          {expanded && (
-            <span className="flex flex-col leading-none min-w-0">
-              <span className="font-extrabold text-white text-[15px] tracking-tight" style={{ fontFamily: "var(--font-heading)" }}>
-                APACS
+  } = {}) => (
+    <div className="h-full flex flex-col justify-between py-8 bg-[#0a0a0a] text-white overflow-hidden">
+      <div className="flex min-h-0 flex-col gap-6">
+        {/* Brand row */}
+        <div className="flex flex-col gap-2 px-4">
+          <div className={cn("flex items-center", expanded ? "justify-between" : "justify-center")}>
+            <Link href={consoleHref} className="flex items-center gap-3 group min-w-0" onClick={onNavigate}>
+              <span className="flex items-center justify-center w-12 h-12 rounded-2xl overflow-hidden bg-[#ff6b00] shadow-lg shadow-orange-600/20 shrink-0 group-hover:scale-105 transition-transform duration-200">
+                <Image src="/logo1.png" alt="Chennai Port Logo" width={48} height={48} className="w-full h-full object-contain" />
               </span>
-              <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">Admin System</span>
-            </span>
+              <span className={cn(
+                "flex flex-col leading-tight overflow-hidden transition-[opacity,max-width] duration-300 ease-in-out",
+                expanded ? "opacity-100 max-w-[160px]" : "opacity-0 max-w-0",
+              )}>
+                <span className="font-extrabold text-white text-2xl tracking-tight whitespace-nowrap">APACS</span>
+                <span className="text-[10px] uppercase tracking-wider text-amber-400 font-bold whitespace-nowrap">Admin System</span>
+              </span>
+            </Link>
+
+            {showCollapseToggle && expanded && (
+              <button
+                onClick={toggleSidebar}
+                title="Collapse sidebar"
+                aria-label="Collapse sidebar"
+                className="hidden lg:flex items-center justify-center w-9 h-9 rounded-xl bg-white/10 shadow-sm text-white hover:bg-amber-400 hover:text-black active:scale-95 transition-all duration-150 font-bold shrink-0"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+            )}
+          </div>
+
+          {showCollapseToggle && !expanded && (
+            <div className="flex justify-center">
+              <button
+                onClick={toggleSidebar}
+                title="Expand sidebar"
+                aria-label="Expand sidebar"
+                className="hidden lg:flex items-center justify-center w-9 h-9 rounded-xl bg-white/10 shadow-sm text-white hover:bg-amber-400 hover:text-black active:scale-95 transition-all duration-150 font-bold"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </div>
           )}
-        </Link>
-        {showCollapseToggle && expanded && (
-          <button
-            onClick={toggleSidebar}
-            title="Collapse sidebar"
-            aria-label="Collapse sidebar"
-            className="hidden lg:flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-        )}
+        </div>
+
+        {/* Section label */}
+        <div className={cn("px-4 overflow-hidden transition-[opacity,max-height] duration-300 ease-in-out", expanded ? "opacity-100 max-h-8" : "opacity-0 max-h-0")}>
+          <p className="text-xs font-bold text-stone-400 uppercase tracking-widest">Menu</p>
+        </div>
+
+        {/* Nav items (scrolls on short screens; groups separated by a gap) */}
+        <nav
+          aria-label="Admin navigation"
+          className={cn(
+            "flex min-h-0 flex-col gap-1 overflow-y-auto overflow-x-hidden px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            expanded ? "items-stretch" : "items-center",
+          )}
+        >
+          {navigationItems.map((item, i) => {
+            const isActive =
+              pathname === item.href ||
+              (item.href === "/admin/reports" && pathname?.startsWith("/admin/reports/"));
+            const startsGroup = i > 0 && item.section !== navigationItems[i - 1].section;
+            return (
+              <Link
+                key={item.name}
+                href={item.href}
+                title={!expanded ? item.name : undefined}
+                onClick={onNavigate}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "relative flex shrink-0 items-center rounded-2xl transition-colors duration-150",
+                  expanded ? "gap-2 px-2.5 py-3 text-[13px] font-semibold tracking-tight" : "justify-center w-12 h-12 mx-auto",
+                  startsGroup && "mt-2",
+                  isActive
+                    ? "bg-amber-400 text-black shadow-lg"
+                    : "text-stone-300 hover:text-amber-300 hover:bg-white/10",
+                )}
+              >
+                <item.icon className={cn("shrink-0", expanded ? "h-5 w-5" : "h-5 w-5")} strokeWidth={2.5} />
+                {expanded && <span className="min-w-0 flex-1 truncate">{item.name}</span>}
+                <NavUnreadBadge count={unreadForHref(unreadCounts, item.href)} expanded={expanded} />
+              </Link>
+            );
+          })}
+        </nav>
       </div>
 
-      {expanded && (
-        <p className="mt-3 mb-2 px-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-slate-500">Navigation</p>
-      )}
-
-      {/* Menu */}
-      <nav
-        aria-label="Admin navigation"
-        className={cn(
-          "flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          expanded ? "items-stretch" : "items-center mt-3",
-        )}
-      >
-        {navigationItems.map((item) => {
-          const isActive =
-            pathname === item.href ||
-            (item.href === "/admin/reports" && pathname?.startsWith("/admin/reports/"));
-          return (
-            <Link
-              key={item.name}
-              href={item.href}
-              title={item.name}
-              aria-current={isActive ? "page" : undefined}
-              onClick={onNavigate}
-              className={navItemClass(isActive, expanded)}
-            >
-              {isActive && (
-                <span
-                  aria-hidden
-                  className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-orange-500"
-                />
-              )}
-              <item.icon
-                className={cn(
-                  "h-[18px] w-[18px] shrink-0 transition-colors",
-                  isActive ? "text-orange-400" : "text-slate-400 group-hover/nav:text-slate-200",
-                )}
-                strokeWidth={isActive ? 2.3 : 2}
-              />
-              {expanded && <span className="min-w-0 flex-1 truncate">{item.name}</span>}
-              <NavUnreadBadge count={unreadForHref(unreadCounts, item.href)} expanded={expanded} />
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* Bottom: expand (collapsed only) + Help */}
-      <div className={cn("flex shrink-0 flex-col gap-0.5 border-t border-white/[0.06] py-3", expanded ? "items-stretch" : "items-center w-full")}>
-        {showCollapseToggle && !expanded && (
-          <button
-            onClick={toggleSidebar}
-            title="Expand sidebar"
-            aria-label="Expand sidebar"
-            className={navItemClass(false, false)}
-          >
-            <ChevronRight className="h-[18px] w-[18px]" />
-          </button>
-        )}
-        <button title="Help / Logs" className={navItemClass(false, expanded)}>
-          <HelpCircle className="h-[18px] w-[18px] shrink-0 text-slate-400 group-hover/nav:text-slate-200" />
-          {expanded && <span className="flex-1 text-left">Help / Logs</span>}
+      {/* Bottom help */}
+      <div className={cn("flex flex-col gap-2 px-3 pt-4", expanded ? "items-stretch" : "items-center")}>
+        <button
+          title={!expanded ? "Help / Support" : undefined}
+          className={cn(
+            "flex items-center rounded-2xl bg-white/10 text-white hover:bg-amber-400 hover:text-black transition-colors duration-150 font-bold",
+            expanded ? "gap-3 px-4 py-3 text-[15px]" : "justify-center w-12 h-12 mx-auto",
+          )}
+        >
+          <HelpCircle className="h-5 w-5 shrink-0" strokeWidth={2.5} />
+          {expanded && <span className="truncate">Help / Support</span>}
         </button>
       </div>
     </div>
@@ -998,18 +999,18 @@ export default function AdminLayout({ children }) {
         {/* Desktop sidebar — 248px expanded, 68px collapsed */}
         <aside
           className={cn(
-            "hidden lg:flex flex-shrink-0 relative transition-[width] duration-300 ease-in-out",
-            sidebarExpanded ? "w-[248px]" : "w-[68px]",
+            "hidden lg:flex flex-shrink-0 relative transition-[width] duration-300 ease-in-out overflow-hidden",
+            sidebarExpanded ? "w-64" : "w-24",
           )}
         >
-          {renderIconSidebar({})}
+          <div className="absolute inset-0">{renderIconSidebar({})}</div>
         </aside>
 
         {/* Mobile sidebar (slide-over) — always shows labels for clarity */}
         <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
           <SheetContent
             side="left"
-            className="w-72 p-0 bg-[#0b1631] dark:bg-[#0b1220] border-white/[0.06]"
+            className="w-72 p-0 bg-[#0a0a0a] border-black/20 text-white"
           >
             <SheetTitle className="sr-only">
               Admin Navigation Sidebar

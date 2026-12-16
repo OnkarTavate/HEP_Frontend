@@ -1,5 +1,7 @@
 "use client";
 
+import GeotagMapPicker from "@/components/blacklist/GeotagMapPicker";
+import { showLocationHelp } from "@/lib/geoPermission";
 import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import { toast } from "sonner";
@@ -284,6 +286,19 @@ export default function TrafficBlacklistPage() {
     fetchPenaltyConfig();
   }, [fetchPenaltyConfig]);
 
+  /* ── Geotag (map picker lives in components/blacklist/GeotagMapPicker) ── */
+  const handleMapPick = (lat, lon) => {
+    const latStr = Number(lat).toFixed(7);
+    const lonStr = Number(lon).toFixed(7);
+    setCreateForm((prev) => ({ ...prev, geotag_latitude: latStr, geotag_longitude: lonStr, geotag_accuracy: "0" }));
+    setGeotagStatus(`✅ Location confirmed on map · Lat ${latStr}, Lon ${lonStr}`);
+  };
+
+  const clearGeotag = () => {
+    setCreateForm((prev) => ({ ...prev, geotag_latitude: "", geotag_longitude: "", geotag_accuracy: "" }));
+    setGeotagStatus("No location tagged");
+  };
+
   /* ── High-Accuracy GPS Geotagging ── */
   const captureGeotag = () => {
     if (!navigator.geolocation) {
@@ -368,6 +383,7 @@ export default function TrafficBlacklistPage() {
         if (error.code === 2) reason = "GPS signal unavailable";
         if (error.code === 3) reason = "Location request timed out";
         console.warn("GPS error:", reason, error.message);
+        if (error.code === 1) showLocationHelp(window.isSecureContext ? "denied" : "insecure");
 
         if (bestPosition) {
           applyPosition(bestPosition);
@@ -453,6 +469,10 @@ export default function TrafficBlacklistPage() {
       toast.warning("Please fill in all required fields (Identifier, Reason, and Authorizing Officer)");
       return;
     }
+    if (geotagEnabled && (!createForm.geotag_latitude || !createForm.geotag_longitude)) {
+      toast.warning("Location not confirmed. Select a point on the map and press \"Confirm location\", use GPS, or untick Add Geotag.");
+      return;
+    }
     if (createForm.entity_type === "VEHICLE" && !validateVehicleRegNo(createForm.identifier)) {
       toast.warning("Please enter a valid Vehicle Registration Number (e.g. TN01AB1234)");
       return;
@@ -483,7 +503,7 @@ export default function TrafficBlacklistPage() {
     }
     if (createForm.reason_code === "001") {
       if (!createForm.geotag_latitude || !createForm.geotag_longitude) {
-        toast.warning("Geotagged GPS coordinates are required for Unauthorized Parking (Reason Code 001). Please click 'Get GPS Tag' first.");
+        toast.warning("Geotagged GPS coordinates are required for Unauthorized Parking (Reason Code 001). Tick Add Geotag, then confirm a point on the map or use GPS.");
         return;
       }
       if (!supportingFile) {
@@ -1261,87 +1281,23 @@ export default function TrafficBlacklistPage() {
                       <span className="text-sm font-bold text-slate-800">Add Geotag / Location</span>
                       <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider bg-slate-200/70 px-1.5 py-0.5 rounded">Optional</span>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">Tick to attach GPS coordinates using your device.</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">Tick to attach GPS coordinates — pick from map or use device GPS.</p>
                   </div>
                 </label>
 
-                {/* Show GPS controls only when enabled */}
+                {/* Map picker only when geotag is enabled */}
                 {geotagEnabled && (
-                  <div className="space-y-2 animate-in slide-in-from-top-2 duration-200">
-                    <div className="flex items-center justify-end">
-                      <button
-                        type="button"
-                        onClick={captureGeotag}
-                        disabled={gpsLoading}
-                        className={`text-xs font-bold flex items-center gap-1.5 px-3 py-1.5 rounded-xl border transition-all duration-200 active:scale-95 shadow-sm ${gpsLoading
-                          ? "bg-amber-50 border-amber-200 text-amber-700 cursor-wait"
-                          : createForm.geotag_latitude
-                            ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
-                            : "bg-red-50/80 border-red-200/50 text-red-700 hover:bg-red-100/80"
-                          }`}
-                      >
-                        {gpsLoading ? (
-                          <><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Acquiring GPS...</>
-                        ) : createForm.geotag_latitude ? (
-                          <><MapPin className="h-3.5 w-3.5" /> Re-tag GPS</>
-                        ) : (
-                          <><MapPin className="h-3.5 w-3.5 animate-bounce" /> Get GPS Tag</>
-                        )}
-                      </button>
-                    </div>
-
-                    <div className={`p-3.5 rounded-xl border transition-all duration-300 ${gpsLoading
-                      ? "bg-amber-50/50 border-amber-200"
-                      : createForm.geotag_latitude
-                        ? "bg-emerald-50/30 border-emerald-200"
-                        : "bg-slate-50/50 border-slate-200"
-                      }`}>
-                      <div className="flex items-start gap-2.5">
-                        {gpsLoading ? (
-                          <div className="mt-0.5 shrink-0">
-                            <RefreshCw className="h-4 w-4 text-amber-500 animate-spin" />
-                          </div>
-                        ) : createForm.geotag_latitude ? (
-                          <span className="relative flex h-3 w-3 mt-0.5 shrink-0">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                            <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
-                          </span>
-                        ) : (
-                          <Globe className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <span className="text-xs font-bold leading-relaxed block break-all text-slate-700">{geotagStatus}</span>
-                          {createForm.geotag_latitude && (
-                            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-                              <div className="bg-white/80 rounded-lg border border-slate-100 px-2 py-1 text-center">
-                                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Latitude</p>
-                                <p className="text-[11px] font-black text-[#0a1e4d] font-mono">{createForm.geotag_latitude}</p>
-                              </div>
-                              <div className="bg-white/80 rounded-lg border border-slate-100 px-2 py-1 text-center">
-                                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Longitude</p>
-                                <p className="text-[11px] font-black text-[#0a1e4d] font-mono">{createForm.geotag_longitude}</p>
-                              </div>
-                              <div className={`rounded-lg border px-2 py-1 text-center ${parseFloat(createForm.geotag_accuracy) <= 10
-                                ? "bg-emerald-50 border-emerald-200"
-                                : parseFloat(createForm.geotag_accuracy) <= 30
-                                  ? "bg-green-50 border-green-200"
-                                  : parseFloat(createForm.geotag_accuracy) <= 80
-                                    ? "bg-amber-50 border-amber-200"
-                                    : "bg-red-50 border-red-200"
-                                }`}>
-                                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Accuracy</p>
-                                <p className={`text-[11px] font-black font-mono ${parseFloat(createForm.geotag_accuracy) <= 30
-                                  ? "text-emerald-700"
-                                  : parseFloat(createForm.geotag_accuracy) <= 80
-                                    ? "text-amber-700"
-                                    : "text-red-700"
-                                  }`}>±{createForm.geotag_accuracy}m</p>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                  <div className="animate-in slide-in-from-top-2 duration-200">
+                    <GeotagMapPicker
+                      latitude={createForm.geotag_latitude}
+                      longitude={createForm.geotag_longitude}
+                      accuracy={createForm.geotag_accuracy}
+                      gpsLoading={gpsLoading}
+                      statusText={geotagStatus}
+                      onPick={handleMapPick}
+                      onUseGps={captureGeotag}
+                      onClear={clearGeotag}
+                    />
                   </div>
                 )}
               </div>

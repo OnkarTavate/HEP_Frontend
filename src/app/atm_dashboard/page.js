@@ -1,5 +1,6 @@
 "use client";
 
+import { showLocationHelp } from "@/lib/geoPermission";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import axios from "axios";
 import { toast } from "sonner";
@@ -431,7 +432,7 @@ export default function ATMBlacklistPage() {
     const latStr = Number(lat).toFixed(7);
     const lonStr = Number(lon).toFixed(7);
     setCreateForm((prev) => ({ ...prev, geotag_latitude: latStr, geotag_longitude: lonStr, geotag_accuracy: "0" }));
-    setGeotagStatus(`📍 Picked on map · Lat ${latStr}, Lon ${lonStr}`);
+    setGeotagStatus(`✅ Location confirmed on map · Lat ${latStr}, Lon ${lonStr}`);
   };
 
   const clearGeotag = () => {
@@ -527,6 +528,7 @@ export default function ATMBlacklistPage() {
         if (error.code === 2) reason = "GPS signal unavailable";
         if (error.code === 3) reason = "Location request timed out";
         console.warn("GPS error:", reason, error.message);
+        if (error.code === 1) showLocationHelp(window.isSecureContext ? "denied" : "insecure");
 
         if (bestPosition) {
           // Use the best reading collected before error
@@ -619,6 +621,10 @@ export default function ATMBlacklistPage() {
     }
     if (!createForm.identifier.trim() || !createForm.reason.trim() || !createForm.authorizing_officer.trim()) {
       toast.warning("Please fill in all required fields (Identifier, Reason, and Authorizing Officer)");
+      return;
+    }
+    if (geotagEnabled && (!createForm.geotag_latitude || !createForm.geotag_longitude)) {
+      toast.warning("Location not confirmed. Select a point on the map and press \"Confirm location\", use GPS, or untick Add Geotag.");
       return;
     }
     if (createForm.entity_type === "VEHICLE" && !validateVehicleRegNo(createForm.identifier)) {

@@ -254,7 +254,7 @@ export default function DataIngestionProvidersMatrix() {
 
     return (
       <span
-        className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold tracking-wide uppercase border shadow-sm ${badgeClass}`}
+        className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold tracking-wide uppercase border shadow-sm ${badgeClass}`}
       >
         <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${dotClass}`} />
         {s}
@@ -268,13 +268,13 @@ export default function DataIngestionProvidersMatrix() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 rounded-3xl p-5 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.25)]">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-stone-100 tracking-tight flex items-center gap-2">
+            <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-stone-100 tracking-tight flex items-center gap-2">
               <span className="flex items-center justify-center h-8 w-8 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 ring-1 ring-cyan-500/20">
                 <Layers className="h-4 w-4" />
               </span>
               Data Ingestion Providers Matrix
             </h2>
-            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200/60 dark:border-cyan-800/50">
+            <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200/60 dark:border-cyan-800/50">
               <Radio className="h-3 w-3 animate-pulse text-cyan-500" />
               TOS Terminals & IPortman Weighbridges
             </span>
@@ -326,7 +326,7 @@ export default function DataIngestionProvidersMatrix() {
             onClick={() => {
               setShowCustomPicker((prev) => !prev);
             }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black border transition-all shadow-sm active:scale-95 ${appliedTimeRange === "custom" || showCustomPicker
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all shadow-sm active:scale-95 ${appliedTimeRange === "custom" || showCustomPicker
               ? "bg-cyan-600 text-white border-cyan-700 ring-2 ring-cyan-500/30"
               : "bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-950/60 dark:hover:bg-cyan-900/80 border-cyan-400 dark:border-cyan-700 text-cyan-800 dark:text-cyan-200"
               }`}
@@ -362,7 +362,7 @@ export default function DataIngestionProvidersMatrix() {
       {showCustomPicker && (
         <div className="bg-slate-50 dark:bg-slate-800/90 border border-cyan-500/30 dark:border-cyan-500/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-md">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs font-black uppercase tracking-wider text-cyan-700 dark:text-cyan-300 flex items-center gap-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-300 flex items-center gap-1.5">
               <Calendar className="h-4 w-4" />
               Filter By Date:
             </span>
@@ -393,7 +393,7 @@ export default function DataIngestionProvidersMatrix() {
                 setAppliedTimeRange("custom");
               }}
               disabled={loading || refreshing || (!draftStartDate && !draftEndDate)}
-              className="bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-1.5 rounded-xl text-xs font-extrabold transition-all shadow-sm active:scale-95 disabled:opacity-50"
+              className="bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-1.5 rounded-xl text-xs font-semibold transition-all shadow-sm active:scale-95 disabled:opacity-50"
             >
               Apply Filter
             </button>
@@ -443,7 +443,7 @@ export default function DataIngestionProvidersMatrix() {
                 <Ship className="h-5 w-5" strokeWidth={2.2} />
               </div>
               <div>
-                <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-stone-100 tracking-tight leading-tight">
+                <h3 className="text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-stone-100 tracking-tight leading-tight">
                   TOS Service — Terminal Data Senders
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-stone-400 mt-0.5">
@@ -458,7 +458,7 @@ export default function DataIngestionProvidersMatrix() {
                 <span className="text-slate-500 dark:text-slate-400 font-bold text-xs uppercase tracking-wider">
                   All-Time:
                 </span>
-                <span className="font-mono font-extrabold text-emerald-600 dark:text-emerald-400 text-base">
+                <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 text-base">
                   {formatNumber(data.tos.totalAllTime)}
                 </span>
               </div>
@@ -467,15 +467,15 @@ export default function DataIngestionProvidersMatrix() {
 
           {/* Table */}
           <div className="overflow-x-auto scrollbar-thin">
-            <table className="w-full text-left text-sm sm:text-base">
+            <table className="w-full min-w-[820px] text-left text-sm sm:text-base">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-xs sm:text-sm font-black uppercase tracking-wider text-slate-950 dark:text-white">
-                  <th className="py-4 px-4 sm:px-5 rounded-l-xl font-black text-slate-950 dark:text-white">Terminal</th>
-                  <th className="py-4 px-4 sm:px-5 font-black text-slate-950 dark:text-white">Form-13 Records Received (Forms / Containers)</th>
-                  <th className="py-4 px-4 sm:px-5 font-black text-slate-950 dark:text-white">EIR Records Received</th>
-                  <th className="py-4 px-4 sm:px-5 font-black text-slate-950 dark:text-white">All-Time Records Received</th>
-                  <th className="py-4 px-4 sm:px-5 font-black text-slate-950 dark:text-white">Last Transmission (IST)</th>
-                  <th className="py-4 pr-4 pl-4 sm:pr-5 sm:pl-5 text-right rounded-r-xl font-black text-slate-950 dark:text-white">Status</th>
+                <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-white">
+                  <th className="py-4 px-4 sm:px-5 rounded-l-xl font-semibold text-slate-600 dark:text-slate-300">Terminal</th>
+                  <th className="py-4 px-4 sm:px-5 font-semibold text-slate-600 dark:text-slate-300">Form-13 Records Received (Forms / Containers)</th>
+                  <th className="py-4 px-4 sm:px-5 font-semibold text-slate-600 dark:text-slate-300">EIR Records Received</th>
+                  <th className="py-4 px-4 sm:px-5 font-semibold text-slate-600 dark:text-slate-300">All-Time Records Received</th>
+                  <th className="py-4 px-4 sm:px-5 font-semibold text-slate-600 dark:text-slate-300">Last Transmission (IST)</th>
+                  <th className="py-4 pr-4 pl-4 sm:pr-5 sm:pl-5 text-right rounded-r-xl font-semibold text-slate-600 dark:text-slate-300">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -510,7 +510,7 @@ export default function DataIngestionProvidersMatrix() {
                         {/* Terminal Name Badge */}
                         <td className="py-4 px-4 sm:px-5">
                           <span
-                            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-sm sm:text-base font-mono font-black tracking-normal border shadow-sm ${isCitpl
+                            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-sm sm:text-base font-mono font-semibold tracking-normal border shadow-sm ${isCitpl
                               ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
                               : "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/30"
                               }`}
@@ -522,7 +522,7 @@ export default function DataIngestionProvidersMatrix() {
 
                         {/* Form-13 (Forms / Containers) */}
                         <td className="py-4 px-4 sm:px-5 font-mono">
-                          <div className="text-base sm:text-lg font-black text-slate-900 dark:text-stone-100">
+                          <div className="text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-stone-100">
                             {formatNumber(term.form13InRange)}{" "}
                             <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-semibold">
                               forms
@@ -534,13 +534,13 @@ export default function DataIngestionProvidersMatrix() {
                         </td>
 
                         {/* EIR Records */}
-                        <td className="py-4 px-4 sm:px-5 font-mono font-black text-purple-600 dark:text-purple-400 text-base sm:text-lg">
+                        <td className="py-4 px-4 sm:px-5 font-mono font-semibold text-purple-600 dark:text-purple-400 text-sm sm:text-[15px]">
                           {formatNumber(term.eirInRange)}
                         </td>
 
                         {/* All-Time Total */}
                         <td className="py-4 px-4 sm:px-5 font-mono">
-                          <div className="text-base sm:text-lg font-black text-slate-900 dark:text-stone-100">
+                          <div className="text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-stone-100">
                             {formatNumber(term.allTimeTotal)}{" "}
                             <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-semibold">
                               records
@@ -561,7 +561,7 @@ export default function DataIngestionProvidersMatrix() {
                         <td className="py-4 px-4 sm:px-5">
                           <div className="font-mono text-sm sm:text-base font-bold text-slate-900 dark:text-stone-200 flex items-center flex-wrap gap-1.5">
                             <span>{ist.text}</span>
-                            <span className="text-xs font-black text-cyan-700 dark:text-cyan-400 px-1.5 py-0.5 rounded bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800">
+                            <span className="text-xs font-semibold text-cyan-700 dark:text-cyan-400 px-1.5 py-0.5 rounded bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800">
                               IST
                             </span>
                           </div>
@@ -596,7 +596,7 @@ export default function DataIngestionProvidersMatrix() {
                 <Scale className="h-5 w-5" strokeWidth={2.2} />
               </div>
               <div>
-                <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-stone-100 tracking-tight leading-tight">
+                <h3 className="text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-stone-100 tracking-tight leading-tight">
                   IPortman Service — Weighbridge Operators
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-stone-400 mt-0.5">
@@ -611,7 +611,7 @@ export default function DataIngestionProvidersMatrix() {
                 <span className="text-slate-500 dark:text-slate-400 font-bold text-xs uppercase tracking-wider">
                   All-Time:
                 </span>
-                <span className="font-mono font-extrabold text-emerald-600 dark:text-emerald-400 text-base">
+                <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 text-base">
                   {formatNumber(data.weighbridge.totalAllTimeRecords)}
                 </span>
               </div>
@@ -619,7 +619,7 @@ export default function DataIngestionProvidersMatrix() {
                 <span className="text-slate-500 dark:text-slate-400 font-bold text-xs uppercase tracking-wider">
                   Weight (T):
                 </span>
-                <span className="font-mono font-extrabold text-amber-600 dark:text-amber-400 text-base">
+                <span className="font-mono font-semibold text-amber-600 dark:text-amber-400 text-base">
                   {formatWeight(data.weighbridge.totalInRangeWeight)}
                 </span>
               </div>
@@ -628,16 +628,16 @@ export default function DataIngestionProvidersMatrix() {
 
           {/* Table */}
           <div className="overflow-x-auto scrollbar-thin">
-            <table className="w-full text-left text-sm sm:text-base">
+            <table className="w-full min-w-[820px] text-left text-sm sm:text-base">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-xs sm:text-sm font-black uppercase tracking-wider text-slate-950 dark:text-white">
-                  <th className="py-4 px-4 sm:px-5 rounded-l-xl font-black text-slate-950 dark:text-white">Weighbridge / Company Name</th>
-                  <th className="py-4 px-4 sm:px-5 font-black text-slate-950 dark:text-white">Records Sent (Date Filter)</th>
-                  <th className="py-4 px-4 sm:px-5 font-black text-slate-950 dark:text-white">Movement (Exp / Imp)</th>
-                  <th className="py-4 px-4 sm:px-5 font-black text-slate-950 dark:text-white">Net Cargo Weight (Total / Avg)</th>
-                  <th className="py-4 px-4 sm:px-5 font-black text-slate-950 dark:text-white">Total Records (All-Time)</th>
-                  <th className="py-4 px-4 sm:px-5 font-black text-slate-950 dark:text-white">Last Weighment (IST)</th>
-                  <th className="py-4 pr-4 pl-4 sm:pr-5 sm:pl-5 text-right rounded-r-xl font-black text-slate-950 dark:text-white">Status</th>
+                <tr className="border-b border-slate-200 dark:border-slate-700/80 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-white">
+                  <th className="py-4 px-4 sm:px-5 rounded-l-xl font-semibold text-slate-600 dark:text-slate-300">Weighbridge / Company Name</th>
+                  <th className="py-4 px-4 sm:px-5 font-semibold text-slate-600 dark:text-slate-300">Records Sent (Date Filter)</th>
+                  <th className="py-4 px-4 sm:px-5 font-semibold text-slate-600 dark:text-slate-300">Movement (Exp / Imp)</th>
+                  <th className="py-4 px-4 sm:px-5 font-semibold text-slate-600 dark:text-slate-300">Net Cargo Weight (Total / Avg)</th>
+                  <th className="py-4 px-4 sm:px-5 font-semibold text-slate-600 dark:text-slate-300">Total Records (All-Time)</th>
+                  <th className="py-4 px-4 sm:px-5 font-semibold text-slate-600 dark:text-slate-300">Last Weighment (IST)</th>
+                  <th className="py-4 pr-4 pl-4 sm:pr-5 sm:pl-5 text-right rounded-r-xl font-semibold text-slate-600 dark:text-slate-300">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -670,13 +670,13 @@ export default function DataIngestionProvidersMatrix() {
                       >
                         {/* Operator / Weighbridge Name */}
                         <td className="py-4 px-4 sm:px-5">
-                          <div className="font-black text-slate-900 dark:text-stone-100 text-base sm:text-lg tracking-tight">
+                          <div className="font-semibold text-slate-900 dark:text-stone-100 text-sm sm:text-[15px] tracking-tight">
                             {op.weighBridgeName}
                           </div>
                         </td>
 
                         {/* Records in range */}
-                        <td className="py-4 px-4 sm:px-5 font-mono font-black text-cyan-600 dark:text-cyan-400 text-base sm:text-lg">
+                        <td className="py-4 px-4 sm:px-5 font-mono font-semibold text-cyan-600 dark:text-cyan-400 text-sm sm:text-[15px]">
                           {formatNumber(op.recordsInRange)}
                         </td>
 
@@ -684,11 +684,11 @@ export default function DataIngestionProvidersMatrix() {
                         <td className="py-4 px-4 sm:px-5 font-mono text-sm sm:text-base">
                           <span className="text-slate-600 dark:text-slate-300 font-semibold">
                             Exp:{" "}
-                            <strong className="text-emerald-600 dark:text-emerald-400 font-black">
+                            <strong className="text-emerald-600 dark:text-emerald-400 font-semibold">
                               {formatNumber(op.exportCountInRange)}
                             </strong>{" "}
                             / Imp:{" "}
-                            <strong className="text-cyan-600 dark:text-cyan-400 font-black">
+                            <strong className="text-cyan-600 dark:text-cyan-400 font-semibold">
                               {formatNumber(op.importCountInRange)}
                             </strong>
                           </span>
@@ -696,7 +696,7 @@ export default function DataIngestionProvidersMatrix() {
 
                         {/* Net Cargo Weight (Date Filter & All-Time) */}
                         <td className="py-4 px-4 sm:px-5 font-mono">
-                          <div className="font-black text-amber-600 dark:text-amber-400 text-base sm:text-lg">
+                          <div className="font-semibold text-amber-600 dark:text-amber-400 text-sm sm:text-[15px]">
                             {formatWeight(op.totalWeightInRange)}{" "}
                             <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-semibold">
 
@@ -716,7 +716,7 @@ export default function DataIngestionProvidersMatrix() {
                         </td>
 
                         {/* Total records all time */}
-                        <td className="py-4 px-4 sm:px-5 font-mono text-slate-900 dark:text-stone-100 font-black text-base sm:text-lg">
+                        <td className="py-4 px-4 sm:px-5 font-mono text-slate-900 dark:text-stone-100 font-semibold text-sm sm:text-[15px]">
                           {formatNumber(op.allTimeRecords)}
                         </td>
 
@@ -725,7 +725,7 @@ export default function DataIngestionProvidersMatrix() {
                           <div className="font-mono text-sm sm:text-base font-bold text-slate-900 dark:text-stone-200 flex items-center flex-wrap gap-1.5">
                             <span>{ist.text}</span>
                             {ist.raw && (
-                              <span className="text-xs font-black text-cyan-700 dark:text-cyan-400 px-1.5 py-0.5 rounded bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800">
+                              <span className="text-xs font-semibold text-cyan-700 dark:text-cyan-400 px-1.5 py-0.5 rounded bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800">
                                 IST
                               </span>
                             )}

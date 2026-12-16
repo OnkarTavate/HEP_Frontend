@@ -1236,3 +1236,6 @@
     #ffffff;
 }
 .fi-shell .fi-rev-line .recharts-line-curve { filter: drop-shadow(0 3px 5px rgba(8, 145, 178, 0.28)); }
+
+.admin-split{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+@media (max-width:1100px){.admin-split{grid-template-columns:minmax(0,1fr)}}

@@ -621,7 +621,7 @@ export default function AdminDashboard() {
         {/* ─────────────────────────────────────────
             HEADER
         ───────────────────────────────────────── */}
-        <div className="anim-fade-up" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 20, animationDelay: "60ms" }}>
+        <div className="anim-fade-up" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", animationDelay: "60ms" }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
               <div style={{
@@ -632,7 +632,7 @@ export default function AdminDashboard() {
               }}>
                 <Shield style={{ width: 17, height: 17, color: "#fff" }} />
               </div>
-              <h1 style={{ fontSize: 24, fontWeight: 800, color: T.textPrimary, letterSpacing: "-0.03em", lineHeight: 1 }}>
+              <h1 style={{ fontSize: 24, fontWeight: 700, color: T.textPrimary, letterSpacing: "-0.03em", lineHeight: 1 }}>
                 Admin Console
               </h1>
             </div>
@@ -650,7 +650,7 @@ export default function AdminDashboard() {
               padding: "11px 22px", borderRadius: 14,
               background: "linear-gradient(135deg, #f59e0b, #f97316)",
               border: "none", color: "#0f1219",
-              fontSize: 13.5, fontWeight: 800, cursor: "pointer",
+              fontSize: 13.5, fontWeight: 700, cursor: "pointer",
               flexShrink: 0,
               boxShadow: "0 4px 20px rgba(251,191,36,0.28)",
               transition: "transform 0.18s, box-shadow 0.18s",
@@ -694,7 +694,7 @@ export default function AdminDashboard() {
             </button>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 14 }}>
             {cardOrder.map((cardKey, index) => {
               const card = cardDefs[cardKey];
               const IconComp = card.icon;
@@ -762,7 +762,7 @@ export default function AdminDashboard() {
 
                   {/* Value */}
                   <p style={{
-                    fontSize: 36, fontWeight: 900, color: "#ffffff",
+                    fontSize: 36, fontWeight: 700, color: "#ffffff",
                     lineHeight: 1, fontVariantNumeric: "tabular-nums",
                     letterSpacing: "-0.03em",
                   }}>
@@ -782,7 +782,7 @@ export default function AdminDashboard() {
         {/* ─────────────────────────────────────────
             MAIN GRID — approval + pending | health
         ───────────────────────────────────────── */}
-        <div className="anim-fade-up" style={{ display: "grid", gridTemplateColumns: "1fr 300px", gap: 16, animationDelay: "180ms" }}>
+        <div className="anim-fade-up admin-split" style={{ animationDelay: "180ms" }}>
 
           {/* Left column */}
           <div style={{ display: "grid", gridTemplateRows: "auto auto", gap: 16 }}>
@@ -791,10 +791,10 @@ export default function AdminDashboard() {
             <div
               className="card-lift"
               style={{
-                borderRadius: 22, padding: "26px 28px",
+                borderRadius: 22, padding: "clamp(16px, 3vw, 26px) clamp(16px, 3vw, 28px)",
                 background: "#ffffff",
                 border: `1px solid ${T.borderBase}`,
-                display: "flex", alignItems: "center", gap: 28,
+                display: "flex", alignItems: "center", flexWrap: "wrap", gap: 20,
                 overflow: "hidden", position: "relative",
                 boxShadow: T.shadowSm,
               }}
@@ -822,16 +822,16 @@ export default function AdminDashboard() {
                   </defs>
                 </svg>
                 <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-                  <span style={{ fontSize: 20, fontWeight: 900, color: T.textPrimary, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{approvalProgress}%</span>
+                  <span style={{ fontSize: 20, fontWeight: 700, color: T.textPrimary, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{approvalProgress}%</span>
                   <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: T.textMuted, marginTop: 3 }}>Done</span>
                 </div>
               </div>
 
               {/* Text + mini stats */}
-              <div style={{ flex: 1 }}>
+              <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 5 }}>
                   <TrendingUp style={{ width: 15, height: 15, color: T.green }} />
-                  <h3 style={{ fontSize: 16, fontWeight: 800, color: T.textPrimary, letterSpacing: "-0.02em" }}>Approval Rate</h3>
+                  <h3 style={{ fontSize: 16, fontWeight: 700, color: T.textPrimary, letterSpacing: "-0.02em" }}>Approval Rate</h3>
                 </div>
                 <p style={{ fontSize: 12.5, color: T.textSecondary, marginBottom: 18 }}>Approved out of total submissions</p>
                 <div style={{ display: "flex", gap: 8 }}>
@@ -841,7 +841,7 @@ export default function AdminDashboard() {
                   ].map(({ label, val, color, bg, border }) => (
                     <div key={label} style={{ flex: 1, padding: "10px 14px", borderRadius: 12, background: bg, border: `1px solid ${border}` }}>
                       <p style={{ fontSize: 10.5, color: T.textMuted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em" }}>{label}</p>
-                      <p style={{ fontSize: 20, fontWeight: 900, color, fontVariantNumeric: "tabular-nums", marginTop: 3 }}>{val}</p>
+                      <p style={{ fontSize: 20, fontWeight: 700, color, fontVariantNumeric: "tabular-nums", marginTop: 3 }}>{val}</p>
                     </div>
                   ))}
                 </div>
@@ -868,7 +868,7 @@ export default function AdminDashboard() {
             <div
               className="card-lift"
               style={{
-                borderRadius: 22, padding: "26px 28px",
+                borderRadius: 22, padding: "clamp(16px, 3vw, 26px) clamp(16px, 3vw, 28px)",
                 background: "#ffffff",
                 border: `1px solid ${T.borderBase}`,
                 position: "relative", overflow: "hidden",
@@ -881,12 +881,12 @@ export default function AdminDashboard() {
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 5 }}>
                     <Activity style={{ width: 15, height: 15, color: T.orange }} />
-                    <h3 style={{ fontSize: 16, fontWeight: 800, color: T.textPrimary, letterSpacing: "-0.02em" }}>Pending Workload</h3>
+                    <h3 style={{ fontSize: 16, fontWeight: 700, color: T.textPrimary, letterSpacing: "-0.02em" }}>Pending Workload</h3>
                   </div>
                   <p style={{ fontSize: 12.5, color: T.textSecondary }}>Applications awaiting review</p>
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  <p style={{ fontSize: 38, fontWeight: 900, color: T.orange, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{pendingCount}</p>
+                  <p style={{ fontSize: 38, fontWeight: 700, color: T.orange, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{pendingCount}</p>
                   <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.09em", color: T.textMuted, marginTop: 4 }}>Open</p>
                 </div>
               </div>
@@ -930,7 +930,7 @@ export default function AdminDashboard() {
                 }}>
                   <Sparkles style={{ width: 16, height: 16, color: "#d97706" }} />
                 </div>
-                <h2 style={{ fontSize: 15, fontWeight: 800, color: T.textPrimary }}>Console Health</h2>
+                <h2 style={{ fontSize: 15, fontWeight: 700, color: T.textPrimary }}>Console Health</h2>
               </div>
               <span className="chip" style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#059669" }}>
                 <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#059669", display: "inline-block" }} className="anim-pulse" />
@@ -953,14 +953,14 @@ export default function AdminDashboard() {
                   onMouseLeave={(e) => { e.currentTarget.style.transform = ""; }}
                 >
                   <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.textMuted, marginBottom: 7 }}>{label}</p>
-                  <p style={{ fontSize: 26, fontWeight: 900, color, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{value}</p>
+                  <p style={{ fontSize: 26, fontWeight: 700, color, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{value}</p>
                 </div>
               ))}
             </div>
 
             {/* System status */}
             <div style={{ borderRadius: 14, padding: "14px 16px", background: "#f8fafc", border: `1px solid ${T.borderBase}` }}>
-              <p style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.09em", textTransform: "uppercase", color: T.textMuted, marginBottom: 12 }}>System Status</p>
+              <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.09em", textTransform: "uppercase", color: T.textMuted, marginBottom: 12 }}>System Status</p>
               {[
                 { name: "Auth Service", ok: true },
                 { name: "Approval Engine", ok: true },
@@ -984,32 +984,32 @@ export default function AdminDashboard() {
         <div
           className="anim-fade-up"
           style={{
-            borderRadius: 22, padding: "24px",
-            background: "#0f172a",
-            border: "1px solid rgba(255,255,255,0.07)",
-            boxShadow: "0 8px 30px rgba(0,0,0,0.20), 0 20px 50px rgba(0,0,0,0.10)",
+            borderRadius: 22, padding: "clamp(16px, 3vw, 24px)",
+            background: "#ffffff",
+            border: "1px solid #e2e8f0",
+            boxShadow: "0 1px 2px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.06)",
             display: "flex", flexDirection: "column", gap: 16,
             animationDelay: "240ms",
           }}
         >
           {/* Header row */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <div style={{
                 width: 36, height: 36, borderRadius: 10,
-                background: "rgba(245,158,11,0.15)", border: "1px solid rgba(245,158,11,0.30)",
+                background: "#fffbeb", border: "1px solid #fde68a",
                 display: "flex", alignItems: "center", justifyContent: "center",
               }}>
-                <Shield style={{ width: 17, height: 17, color: "#fbbf24" }} />
+                <Shield style={{ width: 17, height: 17, color: "#d97706" }} />
               </div>
               <div>
-                <h2 style={{ fontSize: 15.5, fontWeight: 800, color: "#f1f5f9" }}>System Pass Overview</h2>
-                <p style={{ fontSize: 12, color: "#64748b", marginTop: 1 }}>{paginationMeta.totalRecords} total records</p>
+                <h2 style={{ fontSize: 15.5, fontWeight: 600, color: "#0f172a" }}>System Pass Overview</h2>
+                <p style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>{paginationMeta.totalRecords} total records</p>
               </div>
             </div>
 
             {/* Search */}
-            <div style={{ position: "relative", width: 240 }}>
+            <div style={{ position: "relative", flex: "1 1 220px", maxWidth: 320 }}>
               <Search style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)", width: 15, height: 15, color: "#64748b" }} />
               <input
                 type="text"
@@ -1019,21 +1019,21 @@ export default function AdminDashboard() {
                 style={{
                   width: "100%", padding: "10px 14px 10px 40px",
                   borderRadius: 12,
-                  background: "rgba(255,255,255,0.05)",
-                  border: "1.5px solid rgba(255,255,255,0.10)",
-                  color: "#e2e8f0",
+                  background: "#f8fafc",
+                  border: "1.5px solid #e2e8f0",
+                  color: "#0f172a",
                   fontSize: 13.5, fontWeight: 500,
                   outline: "none", boxSizing: "border-box",
                   transition: "border-color 0.18s, box-shadow 0.18s",
                 }}
                 onFocus={(e) => { e.target.style.borderColor = "#f59e0b"; e.target.style.boxShadow = "0 0 0 3px rgba(245,158,11,0.15)"; }}
-                onBlur={(e) => { e.target.style.borderColor = "rgba(255,255,255,0.10)"; e.target.style.boxShadow = "none"; }}
+                onBlur={(e) => { e.target.style.borderColor = "#e2e8f0"; e.target.style.boxShadow = "none"; }}
               />
             </div>
           </div>
 
           {/* Divider */}
-          <div style={{ height: 1, background: "rgba(255,255,255,0.07)" }} />
+          <div style={{ height: 1, background: "#e2e8f0" }} />
 
           {/* Row list */}
           <div className="scb" style={{ maxHeight: 360, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
@@ -1041,9 +1041,9 @@ export default function AdminDashboard() {
               const status = (req.status || "pending").toLowerCase();
               const initial = (req.entityName || "?").charAt(0).toUpperCase();
               const darkBadge = {
-                approved: { bg: "rgba(16,185,129,0.15)", border: "rgba(16,185,129,0.30)", color: "#6ee7b7" },
-                pending:  { bg: "rgba(245,158,11,0.15)", border: "rgba(245,158,11,0.30)", color: "#fcd34d" },
-                rejected: { bg: "rgba(239,68,68,0.15)",  border: "rgba(239,68,68,0.30)",  color: "#fca5a5" },
+                approved: { bg: "#ecfdf5", border: "#a7f3d0", color: "#047857" },
+                pending:  { bg: "#fffbeb", border: "#fde68a", color: "#b45309" },
+                rejected: { bg: "#fef2f2", border: "#fecaca", color: "#b91c1c" },
               };
               const badge = darkBadge[status] || darkBadge.pending;
               return (
@@ -1052,13 +1052,13 @@ export default function AdminDashboard() {
                   style={{
                     display: "flex", alignItems: "center", justifyContent: "space-between",
                     padding: "12px 14px", borderRadius: 14,
-                    background: "rgba(255,255,255,0.04)",
-                    border: "1px solid rgba(255,255,255,0.07)",
+                    background: "#f8fafc",
+                    border: "1px solid #e2e8f0",
                     gap: 14,
                     transition: "background 0.15s, border-color 0.15s",
                   }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.08)"; e.currentTarget.style.borderColor = "rgba(255,255,255,0.13)"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.04)"; e.currentTarget.style.borderColor = "rgba(255,255,255,0.07)"; }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = "#f1f5f9"; e.currentTarget.style.borderColor = "#cbd5e1"; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = "#f8fafc"; e.currentTarget.style.borderColor = "#e2e8f0"; }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 13, minWidth: 0 }}>
                     {/* Avatar */}
@@ -1066,18 +1066,18 @@ export default function AdminDashboard() {
                       width: 40, height: 40, borderRadius: 12, flexShrink: 0,
                       background: "linear-gradient(135deg, #f59e0b, #f97316)",
                       display: "flex", alignItems: "center", justifyContent: "center",
-                      fontSize: 15, fontWeight: 900, color: "#0f172a",
+                      fontSize: 15, fontWeight: 700, color: "#ffffff",
                       boxShadow: "0 2px 8px rgba(245,158,11,0.25)",
                     }}>
                       {initial}
                     </div>
                     <div style={{ minWidth: 0 }}>
-                      <h4 style={{ fontSize: 13.5, fontWeight: 700, color: "#f1f5f9", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      <h4 style={{ fontSize: 13.5, fontWeight: 600, color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {req.entityName || "Unknown"}
                       </h4>
                       <p style={{ fontSize: 11.5, color: "#64748b", marginTop: 2 }}>
                         {req.referenceNumber}
-                        {req.email && <span style={{ color: "#475569" }}> · {req.email}</span>}
+                        {req.email && <span style={{ color: "#94a3b8" }}> · {req.email}</span>}
                       </p>
                     </div>
                   </div>
@@ -1092,7 +1092,7 @@ export default function AdminDashboard() {
                       color: badge.color,
                       textTransform: "uppercase",
                       letterSpacing: "0.07em",
-                      fontWeight: 800, fontSize: 10.5,
+                      fontWeight: 600, fontSize: 10.5,
                     }}
                   >
                     {status}
@@ -1103,15 +1103,15 @@ export default function AdminDashboard() {
 
             {filteredData.length === 0 && (
               <div style={{ padding: "56px 0", textAlign: "center" }}>
-                <ShieldAlert style={{ width: 38, height: 38, color: "#475569", margin: "0 auto 12px", opacity: 0.5 }} />
+                <ShieldAlert style={{ width: 38, height: 38, color: "#94a3b8", margin: "0 auto 12px", opacity: 0.5 }} />
                 <p style={{ fontSize: 13.5, color: "#64748b", fontWeight: 600 }}>No records found</p>
-                <p style={{ fontSize: 12, color: "#475569", marginTop: 4, opacity: 0.7 }}>Try adjusting your search query.</p>
+                <p style={{ fontSize: 12, color: "#94a3b8", marginTop: 4 }}>Try adjusting your search query.</p>
               </div>
             )}
           </div>
 
           {/* Pagination */}
-          <div style={{ paddingTop: 12, borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+          <div style={{ paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
             <PaginationBar
               currentPage={paginationMeta.currentPage}
               totalPages={paginationMeta.totalPages}
@@ -1196,7 +1196,7 @@ export default function AdminDashboard() {
 
               {/* Body */}
               <div style={{ padding: "56px 32px 32px" }}>
-                <h2 style={{ fontSize: 22, fontWeight: 800, color: T.textPrimary, letterSpacing: "-0.03em", marginBottom: 5 }}>
+                <h2 style={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, letterSpacing: "-0.03em", marginBottom: 5 }}>
                   Create new account
                 </h2>
                 <p style={{ fontSize: 13.5, color: T.textSecondary, marginBottom: 26 }}>
@@ -1376,7 +1376,7 @@ export default function AdminDashboard() {
                       disabled={submitting}
                       style={{
                         padding: "11px 24px", borderRadius: 12,
-                        fontSize: 13.5, fontWeight: 800,
+                        fontSize: 13.5, fontWeight: 700,
                         background: submitting
                           ? "rgba(251,191,36,0.45)"
                           : "linear-gradient(135deg, #f59e0b, #f97316)",

@@ -48,13 +48,20 @@ const PIN_HTML = `
     <circle cx="16" cy="15.5" r="5.5" fill="#fff"/>
   </svg>`;
 
+// Amber pin = selected but not yet confirmed.
+const PENDING_PIN_HTML = `
+  <svg width="32" height="44" viewBox="0 0 32 44" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 3px 4px rgba(15,23,42,.35))">
+    <path d="M16 1.5C8 1.5 1.5 7.9 1.5 15.8c0 10.6 12.7 25.3 13.3 25.9a1.6 1.6 0 0 0 2.4 0c.6-.6 13.3-15.3 13.3-25.9C30.5 7.9 24 1.5 16 1.5Z" fill="#f59e0b" stroke="#fff" stroke-width="2.5" stroke-dasharray="4 2"/>
+    <circle cx="16" cy="15.5" r="5.5" fill="#fff"/>
+  </svg>`;
+
 const toNum = (v) => {
   const n = parseFloat(v);
   return Number.isFinite(n) ? n : null;
 };
 
 const accuracyMeta = (acc) => {
-  if (acc === null || acc <= 0) return { label: "Picked on map", cls: "bg-blue-50 text-blue-700 ring-blue-200" };
+  if (acc === null || acc <= 0) return { label: "Confirmed on map", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
   if (acc <= 10) return { label: `±${Math.round(acc)} m · Excellent GPS`, cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
   if (acc <= 30) return { label: `±${Math.round(acc)} m · Good GPS`, cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
   if (acc <= 80) return { label: `±${Math.round(acc)} m · Fair GPS`, cls: "bg-amber-50 text-amber-700 ring-amber-200" };
@@ -68,7 +75,8 @@ const accuracyMeta = (acc) => {
  * @param {string}   props.accuracy     form value in metres ("0" = picked on map)
  * @param {boolean}  props.gpsLoading   device GPS in progress
  * @param {string}   [props.statusText] last GPS status/error message from the page
- * @param {Function} props.onPick       (lat, lon) => void — map click / pin drag
+ * @param {Function} props.onPick       (lat, lon) => void — called only when the user presses
+ *                                      "Confirm location" (map click / pin drag first make a pending pin)
  * @param {Function} props.onUseGps     () => void — start device GPS
  * @param {Function} props.onClear      () => void — remove the tagged location
  * @param {number}   [props.height]
@@ -89,6 +97,8 @@ export default function GeotagMapPicker({
   const [base, setBase] = useState("street");
   const [tileProblem, setTileProblem] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Selected on the map but not yet confirmed: { lat, lon } | null
+  const [pending, setPending] = useState(null);
 
   const lat = toNum(latitude);
   const lon = toNum(longitude);
@@ -98,6 +108,12 @@ export default function GeotagMapPicker({
   useEffect(() => {
     onPickRef.current = onPick;
   });
+
+  const confirmPending = () => {
+    if (!pending) return;
+    onPick?.(pending.lat, pending.lon);
+    setPending(null);
+  };
 
   /* ── Create the map once ── */
   useEffect(() => {
@@ -156,7 +172,8 @@ export default function GeotagMapPicker({
       layersRef.current = { street, satellite };
       street.addTo(map);
 
-      map.on("click", (e) => onPickRef.current?.(e.latlng.lat, e.latlng.lng));
+      // A click only selects; the form is updated when the user confirms.
+      map.on("click", (e) => setPending({ lat: e.latlng.lat, lon: e.latlng.lng }));
 
       // The form scrolls/animates — keep Leaflet's size in sync with the box.
       resizeObserver = new ResizeObserver(() => map.invalidateSize());
@@ -198,7 +215,7 @@ export default function GeotagMapPicker({
     const L = leafletRef.current;
     if (!ready || !map || !L) return;
 
-    if (!hasPoint) {
+    if (!hasPoint && !pending) {
       markerRef.current?.remove();
       circleRef.current?.remove();
       markerRef.current = null;
@@ -206,23 +223,32 @@ export default function GeotagMapPicker({
       return;
     }
 
-    const point = [lat, lon];
+    // The pending selection wins over the confirmed value while it exists.
+    const point = pending ? [pending.lat, pending.lon] : [lat, lon];
+    const icon = L.divIcon({
+      className: "apacs-map-pin",
+      html: pending ? PENDING_PIN_HTML : PIN_HTML,
+      iconSize: [32, 44],
+      iconAnchor: [16, 42],
+    });
     if (!markerRef.current) {
       markerRef.current = L.marker(point, {
         draggable: true,
         autoPan: true,
         title: "Drag to adjust",
-        icon: L.divIcon({ className: "apacs-map-pin", html: PIN_HTML, iconSize: [32, 44], iconAnchor: [16, 42] }),
+        icon,
       }).addTo(map);
+      // Dragging always produces a new selection that must be confirmed again.
       markerRef.current.on("dragend", () => {
         const ll = markerRef.current.getLatLng();
-        onPickRef.current?.(ll.lat, ll.lng);
+        setPending({ lat: ll.lat, lon: ll.lng });
       });
     } else {
       markerRef.current.setLatLng(point);
+      markerRef.current.setIcon(icon);
     }
 
-    if (acc && acc > 0) {
+    if (!pending && acc && acc > 0) {
       if (!circleRef.current) {
         circleRef.current = L.circle(point, {
           radius: acc, color: "#2563eb", weight: 1.5, fillColor: "#3b82f6", fillOpacity: 0.12, interactive: false,
@@ -239,7 +265,7 @@ export default function GeotagMapPicker({
     if (!map.getBounds().pad(-0.1).contains(point)) {
       map.setView(point, Math.max(map.getZoom(), PICKED_ZOOM));
     }
-  }, [ready, hasPoint, lat, lon, acc]);
+  }, [ready, hasPoint, lat, lon, acc, pending]);
 
   const recenterPort = () => mapRef.current?.setView(PORT_CENTER, PORT_ZOOM);
   const focusPin = () => hasPoint && mapRef.current?.setView([lat, lon], Math.max(mapRef.current.getZoom(), PICKED_ZOOM));
@@ -289,7 +315,7 @@ export default function GeotagMapPicker({
           </button>
           <button
             type="button"
-            onClick={onUseGps}
+            onClick={() => { setPending(null); onUseGps?.(); }}
             disabled={gpsLoading}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
               gpsLoading
@@ -323,9 +349,47 @@ export default function GeotagMapPicker({
           </div>
         )}
 
-        {ready && !hasPoint && (
+        {ready && !pending && (
           <div className="pointer-events-none absolute left-3 top-3 z-[1000] flex items-center gap-1.5 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 shadow-md ring-1 ring-slate-200">
-            <Crosshair className="h-3.5 w-3.5 text-red-500" /> Click the map to drop a pin
+            <Crosshair className="h-3.5 w-3.5 text-red-500" />
+            {hasPoint ? "Click elsewhere to change the location" : "Click the map to select the location"}
+          </div>
+        )}
+
+        {/* Confirm card for a selected (unconfirmed) point */}
+        {ready && pending && (
+          <div
+            className="absolute inset-x-3 bottom-3 z-[1000] rounded-xl bg-white/97 p-3 shadow-lg ring-1 ring-amber-200 sm:inset-x-auto sm:left-1/2 sm:w-[340px] sm:-translate-x-1/2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50">
+                <MapPin className="h-4 w-4 text-amber-600" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-slate-800">Use this location?</p>
+                <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                  {pending.lat.toFixed(6)}, {pending.lon.toFixed(6)}
+                </p>
+                <p className="mt-0.5 text-[10.5px] text-slate-400">Drag the pin to fine-tune before confirming.</p>
+              </div>
+            </div>
+            <div className="mt-2.5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setPending(null)}
+                className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmPending}
+                className="inline-flex flex-[1.4] items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
+              >
+                <Check className="h-3.5 w-3.5" /> Confirm location
+              </button>
+            </div>
           </div>
         )}
 
@@ -342,6 +406,11 @@ export default function GeotagMapPicker({
         {gpsLoading ? (
           <p className="flex items-center gap-2 text-xs font-semibold text-amber-700">
             <Loader2 className="h-4 w-4 animate-spin" /> {statusText || "Acquiring GPS signal…"}
+          </p>
+        ) : pending ? (
+          <p className="flex items-center gap-2 text-xs font-semibold text-amber-700">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            Location selected but not confirmed — press “Confirm location” on the map.
           </p>
         ) : hasPoint ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -370,7 +439,7 @@ export default function GeotagMapPicker({
               </button>
               <button
                 type="button"
-                onClick={onClear}
+                onClick={() => { setPending(null); onClear?.(); }}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-slate-500 hover:bg-red-50 hover:text-red-600"
               >
                 <X className="h-3.5 w-3.5" /> Clear
@@ -380,7 +449,7 @@ export default function GeotagMapPicker({
         ) : (
           <p className="flex items-center gap-2 text-xs font-medium text-slate-500">
             <Crosshair className="h-4 w-4 shrink-0 text-slate-400" />
-            {showStatusText ? statusText : "No location yet — click the map, drag the pin, or use GPS."}
+            {showStatusText ? statusText : "No location yet — click the map and confirm, or use GPS."}
           </p>
         )}
       </div>

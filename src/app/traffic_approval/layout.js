@@ -1,5 +1,6 @@
 "use client";
 
+import LocationPermissionPrompt from "@/components/LocationPermissionPrompt";
 import { useState, useEffect, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -1059,6 +1060,7 @@ export default function TrafficLayout({ children }) {
           </header>
 
           <main className="flex-1 px-4 sm:px-6 lg:px-8 pb-4 min-h-0 overflow-y-auto scroll-smooth [scrollbar-width:thin] [scrollbar-color:theme(colors.stone.300)_transparent]">
+            <LocationPermissionPrompt role={user?.role} />
             <div>{children}</div>
           </main>
         </div>

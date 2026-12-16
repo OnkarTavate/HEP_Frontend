@@ -353,7 +353,8 @@ const nextConfig = {
             value: [
               "camera=(self)",
               "microphone=()",
-              "geolocation=()",
+              // Blacklist/ATM pages geotag records via navigator.geolocation — allow same-origin only
+              "geolocation=(self)",
               "fullscreen=(self)",
               "payment=(self \"https://checkout.razorpay.com\" \"https://api.razorpay.com\")",
               "usb=()",
