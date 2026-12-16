@@ -11,7 +11,7 @@
 /* Tailwind v4 + Plugins */
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@import "./shadcn-tailwind.css";
 
 /* Dark-mode variant (class strategy) */
 @custom-variant dark (&:is(.dark *));

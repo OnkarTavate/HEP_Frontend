@@ -1,0 +1,3 @@
+# Third-party minified runtime assets copied from node_modules by scripts/sync-mediapipe-assets.mjs
+public/mediapipe/
+public/pdfjs/

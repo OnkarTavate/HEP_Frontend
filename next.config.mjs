@@ -1,6 +1,5 @@
 /** @type {import('next').NextConfig} */
 
-const isDev = process.env.NODE_ENV === "development";
 // Check if running on HTTPS (production domain) vs HTTP (local network)
 const isHttps =
   process.env.USE_HTTPS === "true" ||
@@ -11,28 +10,6 @@ const isHttps =
 // Use 0.0.0.0 or localhost depending on environment
 // This allows the frontend to work on both localhost and IP addresses
 const backendHost = process.env.BACKEND_HOST || "localhost";
-
-// In development, the frontend (port 3000) calls backend services on different
-// ports (5001, 5005, 5006) and needs ws:// for Next.js HMR.  In production
-// everything should go through the same origin via a reverse proxy.
-const connectSrc = isDev
-  ? [
-    "'self'",
-    `http://${backendHost}:5001`,
-    `http://${backendHost}:5005`,
-    `http://${backendHost}:5006`,
-    `http://${backendHost}:5007`,
-    `http://${backendHost}:5008`,
-    `http://${backendHost}:5009`,
-    `http://${backendHost}:5010`,
-    `http://${backendHost}:5011`,
-    `http://${backendHost}:5013`,
-    `http://${backendHost}:7000`,
-    "http://localhost:*",
-    "ws://localhost:*",     // Next.js HMR websocket
-    "wss://localhost:*",
-  ].join(" ")
-  : "'self'";
 
 const razorpayMode = (process.env.NEXT_PUBLIC_RAZORPAY_MODE || process.env.RAZORPAY_MODE || "").trim().toLowerCase();
 
@@ -337,7 +314,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "img-src 'self' data: blob: http: https: https://*.razorpay.com",
               "font-src 'self' data: https://fonts.gstatic.com",
-              "connect-src 'self' http://localhost:* http://127.0.0.1:* http://10.184.38.219:* http://10.184.3.133:* http://14.139.180.41:* https://cdnjs.cloudflare.com http://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com https://lumberjack.razorpay.com https://lumberjack-metrics.razorpay.com ws: wss:",
+              `connect-src 'self' http://localhost:* http://127.0.0.1:* http://10.184.38.219:* http://10.184.3.133:* http://14.139.180.41:* https://cdnjs.cloudflare.com http://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com https://lumberjack.razorpay.com https://lumberjack-metrics.razorpay.com ${forceHttps ? "wss:" : "ws: wss:"}`,
               "frame-src 'self' http://localhost:* http://127.0.0.1:* http://10.184.38.219:* http://10.184.3.133:* http://14.139.180.41:* https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com blob: data:",
               "object-src 'none'",
               "base-uri 'self'",

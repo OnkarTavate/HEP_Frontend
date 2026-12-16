@@ -1,10 +1,9 @@
 "use client";
 
-import * as pdfjsLib from "pdfjs-dist/build/pdf";
+import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
 import Tesseract from "tesseract.js";
 
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-  "//cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // OPTIMIZATIONS (confirmed by benchmarking Aadhar_3.pdf):
@@ -131,13 +130,18 @@ function _mark(phase, label, ms, found = false) {
 }
 
 function _printSummary(result) {
+  if (process.env.NODE_ENV !== "development") return;
+
   const totalMs = performance.now() - _t0;
+  const statusLabel = result ? "✅ Found" : "❌ Not found";
 
   console.groupCollapsed(
-    `%c[Aadhaar] %c${result ? "✅ " + result : "❌ Not found"} %c— ${totalMs.toFixed(0)} ms total`,
+    "%c[Aadhaar] %c%s %c— %s ms total",
     "color:#6366f1;font-weight:bold;font-size:12px",
     result ? "color:#16a34a;font-weight:bold" : "color:#dc2626;font-weight:bold",
-    "color:#94a3b8"
+    statusLabel,
+    "color:#94a3b8",
+    totalMs.toFixed(0)
   );
 
   const maxMs = Math.max(..._log.map((r) => r.ms), 1);
@@ -146,8 +150,9 @@ function _printSummary(result) {
     const bar  = "█".repeat(Math.max(1, Math.round((ms / maxMs) * 20)));
     const pct  = ((ms / totalMs) * 100).toFixed(0);
     console.log(
-      `%c${found ? "✅" : "  "}%c %-12s %c%-38s %c%6.0f ms %3s%%  %c%s`,
+      "%c%s%c %-12s %c%-38s %c%6.0f ms %3s%%  %c%s",
       found ? "color:#16a34a;font-weight:bold" : "",
+      found ? "✅" : "  ",
       "color:#475569",
       phase,
       "color:#334155",
@@ -163,8 +168,10 @@ function _printSummary(result) {
   const slowest = [..._log].sort((a, b) => b.ms - a.ms)[0];
   if (slowest) {
     console.log(
-      `%c  Slowest → ${slowest.label}  (${slowest.ms.toFixed(0)} ms)`,
-      "color:#94a3b8;font-size:11px"
+      "%c  Slowest → %s  (%s ms)",
+      "color:#94a3b8;font-size:11px",
+      slowest.label,
+      slowest.ms.toFixed(0)
     );
   }
   console.groupEnd();

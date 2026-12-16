@@ -10,6 +10,8 @@ const wasmSource = path.join(projectRoot, "node_modules", "@mediapipe", "tasks-v
 const wasmDest = path.join(projectRoot, "public", "mediapipe");
 const selfieSource = path.join(projectRoot, "node_modules", "@mediapipe", "selfie_segmentation");
 const selfieDest = path.join(projectRoot, "public", "mediapipe", "selfie_segmentation");
+const pdfjsSource = path.join(projectRoot, "node_modules", "pdfjs-dist", "build");
+const pdfjsDest = path.join(projectRoot, "public", "pdfjs");
 const modelDestDir = path.join(projectRoot, "public", "models");
 const modelDest = path.join(modelDestDir, "face_landmarker.task");
 
@@ -32,6 +34,10 @@ const REQUIRED_SELFIE_FILES = [
   "selfie_segmentation_solution_simd_wasm_bin.wasm",
   "selfie_segmentation_solution_wasm_bin.js",
   "selfie_segmentation_solution_wasm_bin.wasm",
+];
+
+const REQUIRED_PDFJS_FILES = [
+  "pdf.worker.min.mjs",
 ];
 
 const MODEL_URL =
@@ -71,6 +77,10 @@ async function copySelfieSegmentationAssets() {
   await copyRequiredFiles(selfieSource, selfieDest, REQUIRED_SELFIE_FILES, "MediaPipe selfie segmentation");
 }
 
+async function copyPdfjsAssets() {
+  await copyRequiredFiles(pdfjsSource, pdfjsDest, REQUIRED_PDFJS_FILES, "PDF.js worker");
+}
+
 async function ensureModelFile() {
   await fs.mkdir(modelDestDir, { recursive: true });
 
@@ -92,6 +102,7 @@ async function ensureModelFile() {
 async function main() {
   await copyWasmAssets();
   await copySelfieSegmentationAssets();
+  await copyPdfjsAssets();
   await ensureModelFile();
 }
 
