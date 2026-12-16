@@ -71,8 +71,11 @@ const PASS_TYPE_META = {
 
 // --- Request-level status → badge styling (request status is only ever
 // SUBMITTED or COMPLETED; RESUBMITTED overrides both when isResubmitted is true) ---
-const getOverallStatusBadgeClass = (status, isResubmitted, currentStage, revertedToFireSafetyFromCisf) => {
+const getOverallStatusBadgeClass = (status, isResubmitted, currentStage, revertedToFireSafetyFromCisf, revertedToDepartment) => {
   if (revertedToFireSafetyFromCisf && currentStage === "PENDING_FIRE_SAFETY_OFFICER") {
+    return "bg-amber-100 text-amber-900 border-amber-400 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30 font-bold";
+  }
+  if (revertedToDepartment && (currentStage === "PENDING_DEPARTMENT" || currentStage === "PENDING_CONCERNED_DEPT" || !currentStage)) {
     return "bg-amber-100 text-amber-900 border-amber-400 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30 font-bold";
   }
   if (isResubmitted) {
@@ -97,8 +100,9 @@ const getOverallStatusBadgeClass = (status, isResubmitted, currentStage, reverte
   return "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/20";
 };
 
-const getOverallStatusLabel = (status, isResubmitted, currentStage, isSafetyApprover, revertedToFireSafetyFromCisf) => {
+const getOverallStatusLabel = (status, isResubmitted, currentStage, isSafetyApprover, revertedToFireSafetyFromCisf, revertedToDepartment) => {
   if (revertedToFireSafetyFromCisf && currentStage === "PENDING_FIRE_SAFETY_OFFICER") return "REVERTED FROM CISF";
+  if (revertedToDepartment && (currentStage === "PENDING_DEPARTMENT" || currentStage === "PENDING_CONCERNED_DEPT" || !currentStage)) return "REVERTED TO DEPT";
   if (isResubmitted) return "RESUBMITTED";
   if ((status || "").toLowerCase() === "rejected" || currentStage === "REJECTED") return "REJECTED";
   if ((status || "").toLowerCase() === "completed" || currentStage === "COMPLETED") return "COMPLETED";
@@ -1969,7 +1973,7 @@ export default function MaterialPassPage() {
     currentStage === "PENDING_TRAFFIC_DEPARTMENT" ||
     currentStage === "PENDING_CISF_ASSISTANT_COMMANDANT" ||
     isCompleted ||
-    Boolean(selectedRequest?.deptApprovedBy)
+    (!selectedRequest?.revertedToDepartment && Boolean(selectedRequest?.deptApprovedBy))
   );
 
   // Traffic approver (reviewing Stage 3 traffic movement)
@@ -2086,6 +2090,18 @@ export default function MaterialPassPage() {
   const getAvailableRevertOptions = () => {
     if (!selectedRequest) return [];
     const isVendor = selectedRequest.originType === "VENDOR" || workflowTab === "VENDOR";
+    const applicantOption = {
+      target: isVendor ? "VENDOR" : "APPLICANT",
+      label: isVendor ? "Original Vendor / Company" : "Applicant / User",
+      description: isVendor
+        ? "Revert directly to vendor to edit and resubmit their application"
+        : "Returns the pass request to the applicant to revise items/quantities",
+    };
+    const departmentOption = {
+      target: "DEPARTMENT",
+      label: "Concerned Department",
+      description: "Returns the pass request to the concerned department for re-review",
+    };
 
     if (isCisfApprover || currentStage === "PENDING_CISF_ASSISTANT_COMMANDANT") {
       return [
@@ -2094,25 +2110,19 @@ export default function MaterialPassPage() {
           label: "DC / Fire Safety Officer",
           description: "Revert back to Fire Safety Officer for review",
         },
-        {
-          target: isVendor ? "VENDOR" : "APPLICANT",
-          label: isVendor ? "Original Vendor / Company" : "Applicant / User",
-          description: isVendor
-            ? "Revert directly to vendor to edit and resubmit their application"
-            : "Returns the pass request to the applicant to revise items/quantities",
-        },
+        departmentOption,
+        applicantOption,
       ];
     }
 
-    return [
-      {
-        target: isVendor ? "VENDOR" : "APPLICANT",
-        label: isVendor ? "Original Vendor / Company" : "Applicant / User",
-        description: isVendor
-          ? "Revert directly to vendor to edit and resubmit their application"
-          : "Returns the pass request to the applicant to revise items/quantities",
-      },
-    ];
+    if (
+      currentStage === "PENDING_FIRE_SAFETY_OFFICER" ||
+      currentStage === "PENDING_TRAFFIC_DEPARTMENT"
+    ) {
+      return [departmentOption, applicantOption];
+    }
+
+    return [applicantOption];
   };
 
   const actionablePassKeys = applicablePassKeys;
@@ -2468,6 +2478,8 @@ export default function MaterialPassPage() {
         : decision === "REVERTED"
         ? revertTarget === "FIRE_SAFETY" || revertTarget === "FIRE_SAFETY_OFFICER"
           ? "Reverting pass request to DC / Fire Safety Officer..."
+          : revertTarget === "DEPARTMENT"
+          ? "Reverting pass request to Concerned Department..."
           : isVendor
           ? "Reverting pass request to vendor..."
           : "Reverting pass request to applicant..."
@@ -2638,6 +2650,8 @@ export default function MaterialPassPage() {
           : decision === "REVERTED"
           ? revertTarget === "FIRE_SAFETY" || revertTarget === "FIRE_SAFETY_OFFICER"
             ? "Pass Request Reverted to DC / Fire Safety Officer"
+            : revertTarget === "DEPARTMENT"
+            ? "Pass Request Reverted to Concerned Department"
             : isVendor
             ? "Pass Request Reverted to Vendor"
             : "Pass Request Reverted to Applicant"
@@ -3342,14 +3356,16 @@ export default function MaterialPassPage() {
                         pass.status,
                         pass.isResubmitted,
                         pass.currentStage,
-                        pass.revertedToFireSafetyFromCisf
+                        pass.revertedToFireSafetyFromCisf,
+                        pass.revertedToDepartment
                       );
                       const statusLabel = getOverallStatusLabel(
                         pass.status,
                         pass.isResubmitted,
                         pass.currentStage,
                         isSafetyApprover,
-                        pass.revertedToFireSafetyFromCisf
+                        pass.revertedToFireSafetyFromCisf,
+                        pass.revertedToDepartment
                       );
                       const passTypeLabel = pass.surplusPass
                         ? "Surplus"
@@ -3419,6 +3435,12 @@ export default function MaterialPassPage() {
                             {pass.revertedToFireSafetyFromCisf && pass.currentStage === "PENDING_FIRE_SAFETY_OFFICER" ? (
                               <div className="text-[10px] text-amber-700 dark:text-amber-400 mt-1 font-bold flex items-center justify-center gap-1">
                                 <span>From: CISF Reversion</span>
+                              </div>
+                            ) : pass.revertedToDepartment && (pass.currentStage === "PENDING_DEPARTMENT" || pass.currentStage === "PENDING_CONCERNED_DEPT" || !pass.currentStage) ? (
+                              <div className="text-[10px] text-amber-700 dark:text-amber-400 mt-1 font-bold flex items-center justify-center gap-1">
+                                <span>
+                                  From: {(pass.departmentRevertedFromStage || "Reviewer").replace(/^PENDING_/, "").replace(/_/g, " ")} Reversion
+                                </span>
                               </div>
                             ) : pass.currentStage === "PENDING_FIRE_SAFETY_OFFICER" && pass.deptApprovedBy ? (
                               <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 font-medium">
@@ -3579,6 +3601,83 @@ export default function MaterialPassPage() {
                           {cisfOfficer && (
                             <p className="text-xs text-amber-700 mt-1.5 font-medium">
                               — Officer: <span className="font-bold text-amber-900">{cisfOfficer}</span>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* DEPARTMENT REVERSION ALERT BANNER */}
+              {selectedRequest.revertedToDepartment &&
+                (selectedRequest.currentStage === "PENDING_DEPARTMENT" ||
+                  selectedRequest.currentStage === "PENDING_CONCERNED_DEPT" ||
+                  !selectedRequest.currentStage) && (() => {
+                const deptRevertHistory = (selectedRequest.workflowHistory || []).slice().reverse().find(
+                  (h) =>
+                    (h.decision?.startsWith("REVERTED") || h.action?.startsWith("REVERTED")) &&
+                    (h.revertTarget === "DEPARTMENT" || h.decision === "REVERTED_TO_DEPARTMENT")
+                );
+                const deptRemarks =
+                  selectedRequest.departmentRevertRemarks ||
+                  deptRevertHistory?.remarks ||
+                  selectedRequest.revertRemarks ||
+                  selectedRequest.returnablePass?.rejectedReason ||
+                  selectedRequest.nonReturnablePass?.rejectedReason;
+                const deptOfficer =
+                  selectedRequest.departmentRevertedBy ||
+                  deptRevertHistory?.approverUserName ||
+                  deptRevertHistory?.actorUserName;
+                const deptFromStage = (
+                  selectedRequest.departmentRevertedFromStage ||
+                  deptRevertHistory?.approvalStage ||
+                  deptRevertHistory?.stage ||
+                  "REVIEWING AUTHORITY"
+                ).replace(/^PENDING_/, "").replace(/_/g, " ");
+                const deptDate =
+                  selectedRequest.departmentRevertedAt ||
+                  deptRevertHistory?.createdAt;
+
+                return (
+                  <div className="rounded-2xl border-2 border-amber-500 bg-amber-50/95 p-5 shadow-sm">
+                    <div className="flex items-start gap-3.5">
+                      <div className="p-2.5 rounded-xl bg-amber-500 text-white shrink-0 mt-0.5 shadow-sm">
+                        <AlertTriangle className="h-6 w-6" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-amber-600 text-white shadow-xs">
+                              REVERTED TO DEPT
+                            </span>
+                            <span className="text-sm font-bold text-amber-950">
+                              Reverted by {deptFromStage} for Department Re-review
+                            </span>
+                          </div>
+                          {deptDate && (
+                            <span className="text-xs font-semibold text-amber-800">
+                              {new Date(deptDate).toLocaleDateString("en-IN", {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          )}
+                        </div>
+                        <div className="p-3.5 bg-white/95 rounded-xl border border-amber-300 shadow-2xs">
+                          <span className="text-[11px] font-black text-amber-900 uppercase tracking-wider block mb-1">
+                            Reviewer Remarks / Instructions:
+                          </span>
+                          <p className="text-sm font-bold text-amber-950 italic">
+                            &ldquo;{cleanRemarks(deptRemarks) || "Please re-verify the request details before re-approval"}&rdquo;
+                          </p>
+                          {deptOfficer && (
+                            <p className="text-xs text-amber-700 mt-1.5 font-medium">
+                              — Officer: <span className="font-bold text-amber-900">{deptOfficer}</span>
                             </p>
                           )}
                         </div>
@@ -3951,6 +4050,7 @@ export default function MaterialPassPage() {
                           selectedRequest.isResubmitted,
                           selectedRequest.currentStage,
                           selectedRequest.revertedToFireSafetyFromCisf,
+                          selectedRequest.revertedToDepartment,
                         )}`}
                       >
                         {getOverallStatusLabel(
@@ -3959,6 +4059,7 @@ export default function MaterialPassPage() {
                           selectedRequest.currentStage,
                           isSafetyApprover,
                           selectedRequest.revertedToFireSafetyFromCisf,
+                          selectedRequest.revertedToDepartment,
                         )}
                       </span>
                     </div>
@@ -4227,12 +4328,18 @@ export default function MaterialPassPage() {
                                 </span>
                               </span>
                             ) : isDeptCurrent ? (
-                              <span className="rounded-lg bg-blue-100 px-2.5 py-1 text-blue-900 border border-blue-400 ring-2 ring-blue-400/40 shadow-2xs flex items-center gap-1.5 font-bold animate-pulse">
-                                <Building2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                              <span className={`rounded-lg px-2.5 py-1 border ring-2 shadow-2xs flex items-center gap-1.5 font-bold animate-pulse ${selectedRequest.revertedToDepartment ? "bg-amber-100 text-amber-950 border-amber-400 ring-amber-400/50" : "bg-blue-100 text-blue-900 border-blue-400 ring-blue-400/40"}`}>
+                                <Building2 className={`h-3.5 w-3.5 shrink-0 ${selectedRequest.revertedToDepartment ? "text-amber-600" : "text-blue-600"}`} />
                                 <span>{concernedDeptDisplayName}</span>
-                                <span className="text-[9px] bg-blue-200 text-blue-900 px-1.5 py-0.5 rounded-full uppercase font-black tracking-wider">
-                                  In Review
-                                </span>
+                                {selectedRequest.revertedToDepartment ? (
+                                  <span className="text-[9px] bg-rose-200 text-rose-900 px-1.5 py-0.5 rounded-full uppercase font-black tracking-wider border border-rose-300">
+                                    Reverted
+                                  </span>
+                                ) : (
+                                  <span className="text-[9px] bg-blue-200 text-blue-900 px-1.5 py-0.5 rounded-full uppercase font-black tracking-wider">
+                                    In Review
+                                  </span>
+                                )}
                               </span>
                             ) : (
                               <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-600 border border-slate-200 shadow-2xs flex items-center gap-1.5">
