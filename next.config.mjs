@@ -47,7 +47,8 @@ const nextConfig = {
     NEXT_PUBLIC_RAZORPAY_MODE: razorpayMode,
   },
   outputFileTracingRoot: process.cwd(),
-  allowedDevOrigins: ['10.184.3.133', '14.139.180.47', 'apacs.chennaiport.gov.in', '127.0.0.1'],
+  // cisf.localhost = local test host for the CISF gate subdomain (see src/proxy.js)
+  allowedDevOrigins: ['10.184.3.133', '14.139.180.47', 'apacs.chennaiport.gov.in', '127.0.0.1', 'cisf.localhost'],
 
   // Remove the "X-Powered-By: Next.js" header from all responses
   poweredByHeader: false,

@@ -25,24 +25,24 @@ const PICKED_ZOOM = 17;
 
 // Esri World Street Map: clean, keyless, same provider as the satellite layer.
 // (CARTO basemaps now return "API key required" watermark tiles, so not used.)
-const STREET = {
+export const STREET = {
   url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
   options: { maxZoom: 20, maxNativeZoom: 19, attribution: "Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors" },
 };
-const STREET_FALLBACK = {
+export const STREET_FALLBACK = {
   url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
   options: { subdomains: "abc", maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" },
 };
-const SATELLITE = {
+export const SATELLITE = {
   url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
   options: { maxZoom: 20, maxNativeZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics" },
 };
-const SATELLITE_LABELS = [
+export const SATELLITE_LABELS = [
   "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
   "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
 ];
 
-const PIN_HTML = `
+export const PIN_HTML = `
   <svg width="32" height="44" viewBox="0 0 32 44" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 3px 4px rgba(15,23,42,.35))">
     <path d="M16 1.5C8 1.5 1.5 7.9 1.5 15.8c0 10.6 12.7 25.3 13.3 25.9a1.6 1.6 0 0 0 2.4 0c.6-.6 13.3-15.3 13.3-25.9C30.5 7.9 24 1.5 16 1.5Z" fill="#dc2626" stroke="#fff" stroke-width="2.5"/>
     <circle cx="16" cy="15.5" r="5.5" fill="#fff"/>
