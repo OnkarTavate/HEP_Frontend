@@ -29,6 +29,8 @@ import {
   ArrowUpRight,
   BadgeCheck,
   Building2,
+  CalendarDays,
+  CalendarRange,
   Car,
   CheckCircle2,
   ChevronRight,
@@ -37,6 +39,7 @@ import {
   FileText,
   Flame,
   Gauge,
+  Landmark,
   Layers,
   ShieldBan,
   Sparkles,
@@ -131,8 +134,9 @@ function CountUp({ value, format = fmtNum, duration = 1000 }) {
 }
 
 /* ── building blocks ────────────────────────────────────────────────────── */
+const PAD = "p-4 sm:p-5";
 const SURFACE =
-  "tm-rise relative overflow-hidden rounded-[28px] bg-white ring-1 ring-slate-200/70 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_22px_44px_-30px_rgba(15,23,42,0.4)]";
+  "tm-rise relative overflow-hidden rounded-[20px] sm:rounded-3xl xl:rounded-[28px] bg-white ring-1 ring-slate-200/70 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_22px_44px_-30px_rgba(15,23,42,0.4)]";
 const delay = (ms) => ({ animationDelay: `${ms}ms` });
 
 function Shimmer({ className = "" }) {
@@ -143,7 +147,7 @@ function Shimmer({ className = "" }) {
 function Kicker({ n, title, hint, accent = "from-orange-500 to-amber-400" }) {
   return (
     <div className="tm-rise flex items-end gap-3 px-1 pt-2">
-      <span className={`bg-gradient-to-br ${accent} bg-clip-text text-[34px] sm:text-[40px] font-black leading-[0.8] tracking-tighter text-transparent tabular-nums`}>
+      <span className={`bg-gradient-to-br ${accent} bg-clip-text text-[30px] sm:text-[40px] font-black leading-[0.8] tracking-tighter text-transparent tabular-nums`}>
         {n}
       </span>
       <div className="min-w-0 pb-0.5">
@@ -155,20 +159,30 @@ function Kicker({ n, title, hint, accent = "from-orange-500 to-amber-400" }) {
   );
 }
 
-function CardHead({ icon: Icon, tint, title, subtitle, action, href, onAction }) {
+/**
+ * Card header band: midnight aurora + interactive dots, bleeding to the card
+ * edges. The parent card must use the shared `PAD` padding so the negative
+ * margins line up at every breakpoint.
+ */
+function CardHead({ icon: Icon, tint, glow = ["bg-indigo-600/55", "bg-orange-500/35"], title, subtitle, action, href, onAction, right }) {
   const btnCls =
-    "group/a inline-flex items-center gap-1 shrink-0 rounded-full bg-[#0a1e4d] px-3 py-1.5 text-[11px] font-bold text-white shadow-md shadow-[#0a1e4d]/20 transition-all hover:-translate-y-0.5 hover:bg-orange-500 hover:shadow-orange-500/30";
+    "group/a relative inline-flex items-center gap-1 shrink-0 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-md shadow-orange-500/30 ring-1 ring-inset ring-white/25 transition-transform hover:-translate-y-0.5";
   return (
-    <div className="flex items-start justify-between gap-3">
-      <div className="flex items-center gap-3 min-w-0">
-        <span className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-lg shrink-0 ${tint}`}>
-          <Icon className="h-5 w-5" strokeWidth={2.3} />
+    <div className="relative isolate -mx-4 -mt-4 flex items-center justify-between gap-3 overflow-hidden bg-[#070f2b] px-4 py-3.5 sm:-mx-5 sm:-mt-5 sm:px-5 sm:py-4">
+      <span aria-hidden className={`pointer-events-none absolute -left-10 -top-16 -z-10 h-40 w-56 rounded-full ${glow[0]} blur-3xl`} />
+      <span aria-hidden className={`pointer-events-none absolute -right-10 -bottom-16 -z-10 h-36 w-48 rounded-full ${glow[1]} blur-3xl`} />
+      <InteractiveDots spacing={16} influence={90} strength={26} />
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+      <div className="relative flex items-center gap-3 min-w-0">
+        <span className={`flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-br text-white shadow-lg ring-1 ring-inset ring-white/25 shrink-0 ${tint}`}>
+          <Icon className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={2.3} />
         </span>
         <div className="min-w-0">
-          <h3 className="text-[16px] font-black tracking-tight text-[#0a1e4d] leading-tight truncate">{title}</h3>
-          {subtitle && <p className="text-[11.5px] font-medium text-slate-500 leading-tight mt-0.5 truncate">{subtitle}</p>}
+          <h3 className="text-[15px] sm:text-[16px] font-black tracking-tight text-white leading-tight line-clamp-2 sm:line-clamp-1">{title}</h3>
+          {subtitle && <p className="text-[11px] sm:text-[11.5px] font-medium text-white/60 leading-snug mt-0.5 line-clamp-2 sm:line-clamp-1">{subtitle}</p>}
         </div>
       </div>
+      {right && <div className="relative shrink-0">{right}</div>}
       {action && href && (
         <Link href={href} className={btnCls}>
           {action}
@@ -187,6 +201,7 @@ function CardHead({ icon: Icon, tint, title, subtitle, action, href, onAction })
 
 /** Multi-segment SVG ring that spins in on mount. segments: [{ value, color }] */
 function Ring({ segments, size = 168, stroke = 16, children, track = "#eef2f7" }) {
+  const gid = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const total = segments.reduce((s, x) => s + num(x.value), 0);
@@ -196,6 +211,16 @@ function Ring({ segments, size = 168, stroke = 16, children, track = "#eef2f7" }
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <div className="tm-spin-in absolute inset-0">
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+          <defs>
+            {segments.map((s, i) =>
+              s.grad ? (
+                <linearGradient key={i} id={`${gid}g${i}`} x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor={s.grad[0]} />
+                  <stop offset="100%" stopColor={s.grad[1]} />
+                </linearGradient>
+              ) : null,
+            )}
+          </defs>
           <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
           {total > 0 &&
             segments.map((s, i) => {
@@ -209,7 +234,7 @@ function Ring({ segments, size = 168, stroke = 16, children, track = "#eef2f7" }
                   cy={size / 2}
                   r={r}
                   fill="none"
-                  stroke={s.color}
+                  stroke={s.grad ? `url(#${gid}g${i})` : s.color}
                   strokeWidth={stroke}
                   strokeLinecap="round"
                   strokeDasharray={`${dash} ${c - dash}`}
@@ -296,7 +321,7 @@ function VividTile({ label, value, format, sub, icon: Icon, tone, href, loading,
     <Wrap
       {...(href ? { href } : {})}
       style={style}
-      className={`tm-rise group/v relative isolate flex min-h-[150px] flex-col overflow-hidden rounded-[26px] bg-gradient-to-br ${VIVID[tone]} p-4 text-white shadow-xl ring-1 ring-inset ring-white/15 transition-all duration-300 ${href ? "hover:-translate-y-1.5 hover:shadow-2xl" : ""}`}
+      className={`tm-rise group/v relative isolate flex min-h-[138px] sm:min-h-[150px] min-w-0 flex-col overflow-hidden rounded-[18px] sm:rounded-[22px] xl:rounded-[26px] bg-gradient-to-br ${VIVID[tone]} p-3.5 sm:p-4 text-white shadow-xl ring-1 ring-inset ring-white/15 transition-all duration-300 ${href ? "hover:-translate-y-1.5 hover:shadow-2xl" : ""}`}
     >
       <Icon aria-hidden className="pointer-events-none absolute -bottom-5 -right-4 -z-10 h-24 w-24 rotate-[-12deg] text-white/[0.12] transition-transform duration-500 group-hover/v:rotate-0 group-hover/v:scale-110" strokeWidth={1.5} />
       <div className="pointer-events-none absolute -left-8 -top-10 -z-10 h-28 w-28 rounded-full bg-white/20 blur-2xl" />
@@ -306,7 +331,7 @@ function VividTile({ label, value, format, sub, icon: Icon, tone, href, loading,
           <Icon className="h-[18px] w-[18px]" strokeWidth={2.3} />
         </span>
         {alert ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[9.5px] font-black uppercase tracking-wider text-orange-600 shadow">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-orange-600 shadow">
             <span className="relative flex h-1.5 w-1.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-500 opacity-75" />
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-orange-500" />
@@ -317,11 +342,11 @@ function VividTile({ label, value, format, sub, icon: Icon, tone, href, loading,
           <ArrowUpRight className="h-4 w-4 text-white/60 transition-all group-hover/v:translate-x-0.5 group-hover/v:-translate-y-0.5 group-hover/v:text-white" />
         ) : null}
       </div>
-      <p className="mt-3 text-[10.5px] font-bold uppercase tracking-[0.14em] text-white/75 leading-tight">{label}</p>
+      <p className="mt-2.5 sm:mt-3 text-[10px] sm:text-[10.5px] font-bold uppercase tracking-[0.1em] sm:tracking-[0.14em] text-white/75 leading-tight">{label}</p>
       {loading ? (
         <Shimmer className="mt-1.5 h-8 w-20 bg-white/25" />
       ) : (
-        <p className="mt-0.5 text-[30px] font-black leading-none tracking-tighter tabular-nums drop-shadow-sm">
+        <p className="mt-0.5 text-[26px] sm:text-[30px] font-black leading-none tracking-tighter tabular-nums drop-shadow-sm">
           <CountUp value={value} format={format} />
         </p>
       )}
@@ -333,7 +358,7 @@ function VividTile({ label, value, format, sub, icon: Icon, tone, href, loading,
 
 function Legend({ items }) {
   return (
-    <div className="space-y-2 w-full">
+    <div className="space-y-2 w-full min-w-0">
       {items.map((it) => (
         <div key={it.label} className="flex items-center justify-between gap-3 text-[12px]">
           <span className="flex items-center gap-2 font-semibold text-slate-600 min-w-0">
@@ -437,8 +462,8 @@ export default function ModernDashboard({
   const statusSum = statusSegments.reduce((s, x) => s + num(x.value), 0);
 
   const revSegments = [
-    { label: "Account (HEP)", value: rev.accountTotal, color: "#0a1e4d" },
-    { label: "E-cash", value: rev.ecashTotal, color: "#f97316" },
+    { label: "Account (HEP)", value: rev.accountTotal, color: "#4338ca", grad: ["#6366f1", "#1e1b4b"] },
+    { label: "E-cash", value: rev.ecashTotal, color: "#f97316", grad: ["#fbbf24", "#ea580c"] },
   ];
   const revSplitSum = num(rev.accountTotal) + num(rev.ecashTotal);
 
@@ -509,7 +534,7 @@ export default function ModernDashboard({
       {/* ── ROW 1: queue hero · status ring · vivid tiles ────────────────── */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
         {/* Queue hero */}
-        <section className="tm-rise relative isolate overflow-hidden rounded-[30px] bg-[#070f2b] p-5 sm:p-6 text-white shadow-[0_34px_70px_-30px_rgba(10,30,77,0.95)] ring-1 ring-white/10 md:col-span-2 xl:col-span-5">
+        <section className="tm-rise relative isolate overflow-hidden rounded-[22px] sm:rounded-[26px] xl:rounded-[30px] bg-[#070f2b] p-4 sm:p-6 text-white shadow-[0_34px_70px_-30px_rgba(10,30,77,0.95)] ring-1 ring-white/10 md:col-span-2 xl:col-span-5">
           <div aria-hidden className="tm-float pointer-events-none absolute -left-16 -top-20 -z-10 h-64 w-64 rounded-full bg-indigo-600/60 blur-3xl" />
           <div aria-hidden className="tm-float pointer-events-none absolute -right-10 top-6 -z-10 h-56 w-56 rounded-full bg-orange-500/45 blur-3xl" style={{ animationDelay: "-5s" }} />
           <div aria-hidden className="pointer-events-none absolute bottom-[-30%] left-1/3 -z-10 h-56 w-56 rounded-full bg-fuchsia-500/25 blur-3xl" />
@@ -536,28 +561,28 @@ export default function ModernDashboard({
             {loading ? (
               <Shimmer className="h-20 w-36 bg-white/15" />
             ) : (
-              <p className="text-[80px] sm:text-[96px] font-black leading-[0.8] tracking-tighter tabular-nums bg-gradient-to-br from-white via-orange-100 to-orange-400 bg-clip-text text-transparent drop-shadow-[0_6px_24px_rgba(251,146,60,0.35)]">
+              <p className="text-[64px] min-[400px]:text-[76px] sm:text-[88px] xl:text-[96px] font-black leading-[0.8] tracking-tighter tabular-nums bg-gradient-to-br from-white via-orange-100 to-orange-400 bg-clip-text text-transparent drop-shadow-[0_6px_24px_rgba(251,146,60,0.35)]">
                 <CountUp value={d.pass.pending} />
               </p>
             )}
-            <p className="pb-2 text-[15px] font-bold text-white/80 leading-tight">
+            <p className="pb-1.5 sm:pb-2 text-[13px] sm:text-[15px] font-bold text-white/80 leading-tight">
               passes need
               <br />
               <span className="bg-gradient-to-r from-orange-300 to-amber-200 bg-clip-text text-transparent">your clearance</span>
             </p>
           </div>
 
-          <div className="mt-5 grid grid-cols-3 gap-2">
+          <div className="mt-4 sm:mt-5 grid grid-cols-3 gap-1.5 sm:gap-2">
             {[
               { label: "Persons", value: d.pendingQueue.persons, icon: Users, c: "text-indigo-300" },
               { label: "Vehicles", value: d.pendingQueue.vehicles, icon: Car, c: "text-cyan-300" },
               { label: "Companies", value: d.pendingQueue.companies, icon: Building2, c: "text-orange-300" },
             ].map(({ label, value, icon: Icon, c }) => (
-              <div key={label} className="rounded-2xl bg-white/[0.07] px-3 py-2.5 ring-1 ring-white/10 backdrop-blur-sm transition-colors hover:bg-white/[0.12]">
-                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-white/55">
-                  <Icon className={`h-3.5 w-3.5 ${c}`} /> {label}
+              <div key={label} className="min-w-0 rounded-xl sm:rounded-2xl bg-white/[0.07] px-2.5 py-2 sm:px-3 sm:py-2.5 ring-1 ring-white/10 backdrop-blur-sm transition-colors hover:bg-white/[0.12]">
+                <p className="flex items-center gap-1 sm:gap-1.5 text-[10px] font-bold uppercase tracking-wide sm:tracking-wider text-white/55 truncate">
+                  <Icon className={`h-3.5 w-3.5 shrink-0 ${c}`} /> {label}
                 </p>
-                <p className="mt-1 text-xl font-black tabular-nums leading-none">{loading ? "—" : <CountUp value={value} />}</p>
+                <p className="mt-1 text-lg sm:text-xl font-black tabular-nums leading-none">{loading ? "—" : <CountUp value={value} />}</p>
               </div>
             ))}
           </div>
@@ -576,14 +601,14 @@ export default function ModernDashboard({
           <div className="mt-5 flex flex-wrap gap-2">
             <Link
               href="/traffic_approval/passes?tab=pending"
-              className="tm-sheen group/c relative inline-flex items-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-orange-500 via-orange-400 to-amber-300 px-5 py-3 text-[13.5px] font-black text-[#1a0f00] shadow-lg shadow-orange-500/40 transition-transform hover:-translate-y-0.5"
+              className="tm-sheen group/c relative inline-flex items-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-orange-500 via-orange-400 to-amber-300 px-4 py-2.5 sm:px-5 sm:py-3 text-[13px] sm:text-[13.5px] font-black text-[#1a0f00] shadow-lg shadow-orange-500/40 transition-transform hover:-translate-y-0.5"
             >
               Start reviewing
               <ArrowRight className="h-4 w-4 transition-transform group-hover/c:translate-x-1" />
             </Link>
             <Link
               href="/traffic_approval/passes?tab=processed"
-              className="inline-flex items-center gap-2 rounded-2xl bg-white/10 px-4 py-3 text-[13px] font-bold text-white ring-1 ring-white/15 backdrop-blur transition-colors hover:bg-white/20"
+              className="inline-flex items-center gap-2 rounded-2xl bg-white/10 px-4 py-2.5 sm:py-3 text-[13px] font-bold text-white ring-1 ring-white/15 backdrop-blur transition-colors hover:bg-white/20"
             >
               Processed
             </Link>
@@ -591,8 +616,8 @@ export default function ModernDashboard({
         </section>
 
         {/* Status ring */}
-        <section className={`${SURFACE} flex flex-col p-5 xl:col-span-3`} style={delay(80)}>
-          <CardHead icon={CheckCircle2} tint="from-emerald-400 to-teal-600 shadow-emerald-500/30" title="Clearance Mix" subtitle="Status of all applications" />
+        <section className={`${SURFACE} flex flex-col ${PAD} xl:col-span-3`} style={delay(80)}>
+          <CardHead icon={CheckCircle2} tint="from-emerald-400 to-teal-600 shadow-emerald-500/30" glow={["bg-emerald-500/45", "bg-indigo-600/45"]} title="Clearance Mix" subtitle="Status of all applications" />
           <div className="flex flex-1 flex-col items-center justify-center gap-4 pt-4 min-[480px]:flex-row md:flex-col">
             {loading ? (
               <Shimmer className="h-[156px] w-[156px] rounded-full" />
@@ -643,7 +668,7 @@ export default function ModernDashboard({
         <div className="tm-rise -mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={delay(380)}>
           <div className="flex w-max gap-3 xl:w-full">
             {insights.map(({ icon: Icon, tone, text, sub }) => (
-              <div key={text} className="group/i relative flex min-w-[230px] flex-1 items-center gap-3 rounded-2xl bg-white/90 p-3 pr-4 ring-1 ring-slate-200/70 shadow-[0_10px_24px_-20px_rgba(15,23,42,0.5)] backdrop-blur transition-transform hover:-translate-y-0.5">
+              <div key={text} className="group/i relative flex min-w-[220px] flex-1 items-center gap-3 rounded-xl sm:rounded-2xl bg-white/90 p-3 pr-4 ring-1 ring-slate-200/70 shadow-[0_10px_24px_-20px_rgba(15,23,42,0.5)] backdrop-blur transition-transform hover:-translate-y-0.5">
                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${INSIGHT_TONE[tone]} text-white shadow-md transition-transform group-hover/i:rotate-[-8deg] group-hover/i:scale-110`}>
                   <Icon className="h-[18px] w-[18px]" strokeWidth={2.4} />
                 </span>
@@ -662,111 +687,221 @@ export default function ModernDashboard({
 
       {/* ── ROW 2: intake trend · revenue ─────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <section className={`${SURFACE} p-5 xl:col-span-8`} style={delay(60)}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <CardHead icon={TrendingUp} tint="from-indigo-500 to-violet-600 shadow-indigo-500/30" title="Application Flow" subtitle="Daily intake vs clearance · last 14 days" />
-            {!loading && peak && peak.received > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-500 to-orange-500 px-3 py-1.5 text-[11px] font-black text-white shadow-md shadow-rose-500/30">
-                <Flame className="h-3.5 w-3.5" /> Peak {dayLabel(peak.day)} · {fmtNum(peak.received)}
-              </span>
-            )}
-          </div>
-          <div className="mt-4 grid grid-cols-3 gap-2">
+        <section className={`${SURFACE} ${PAD} flex flex-col xl:col-span-8`} style={delay(60)}>
+          <CardHead
+            icon={TrendingUp}
+            tint="from-indigo-500 to-violet-600 shadow-indigo-500/30"
+            glow={["bg-indigo-600/60", "bg-fuchsia-500/35"]}
+            title="Application Flow"
+            subtitle="Daily intake vs clearance · last 14 days"
+            right={
+              !loading && peak && peak.received > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-500 to-orange-500 px-2.5 py-1.5 text-[11px] font-black text-white shadow-md shadow-rose-500/30 ring-1 ring-inset ring-white/25">
+                  <Flame className="h-3.5 w-3.5" /> <span className="hidden min-[420px]:inline">Peak</span> {dayLabel(peak.day)} · {fmtNum(peak.received)}
+                </span>
+              ) : null
+            }
+          />
+          <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
             {[
-              { label: "Received", value: trendTotals.received, bar: "from-indigo-500 to-violet-500" },
-              { label: "Approved", value: trendTotals.approved, bar: "from-emerald-500 to-teal-400" },
-              { label: "Rejected", value: trendTotals.rejected, bar: "from-rose-500 to-pink-400" },
-            ].map((s) => (
-              <div key={s.label} className="relative overflow-hidden rounded-2xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-200/70">
-                <span className={`absolute inset-y-0 left-0 w-1 bg-gradient-to-b ${s.bar}`} />
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{s.label}</p>
-                <p className="mt-0.5 text-[22px] font-black leading-none tabular-nums text-[#0a1e4d]">{loading ? "—" : <CountUp value={s.value} />}</p>
+              { key: "received", label: "Received", value: trendTotals.received, bg: "from-indigo-500 via-violet-500 to-purple-600 shadow-indigo-500/30", icon: FileText, sub: `${fmtNum(Math.round(trendTotals.received / Math.max(1, trend.length)))}/day avg` },
+              { key: "approved", label: "Approved", value: trendTotals.approved, bg: "from-emerald-500 via-teal-500 to-cyan-600 shadow-emerald-500/30", icon: CheckCircle2, sub: `${Math.round(pctOf(trendTotals.approved, trendTotals.received))}% of intake` },
+              { key: "rejected", label: "Rejected", value: trendTotals.rejected, bg: "from-rose-500 via-pink-500 to-fuchsia-600 shadow-rose-500/30", icon: XCircle, sub: `${Math.round(pctOf(trendTotals.rejected, trendTotals.received))}% of intake` },
+            ].map((s, i) => (
+              <div key={s.label} className={`tm-rise group/f relative isolate flex min-w-0 flex-col overflow-hidden rounded-2xl sm:rounded-[20px] bg-gradient-to-br ${s.bg} p-2.5 sm:p-3.5 text-white shadow-lg ring-1 ring-inset ring-white/15 transition-transform duration-300 hover:-translate-y-1`} style={delay(120 + i * 70)}>
+                <span aria-hidden className="pointer-events-none absolute -left-6 -top-8 -z-10 h-20 w-20 rounded-full bg-white/25 blur-2xl" />
+                <InteractiveDots spacing={13} size={0.8} baseAlpha={0.14} influence={70} strength={18} glow={false} />
+                <div className="flex items-center justify-between gap-1.5">
+                  <p className="min-w-0 truncate text-[10px] sm:text-[10.5px] font-bold uppercase tracking-wide sm:tracking-[0.12em] text-white/85">{s.label}</p>
+                  <span className="hidden min-[400px]:flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg sm:rounded-xl bg-white/20 ring-1 ring-white/30 backdrop-blur transition-transform group-hover/f:rotate-[-8deg] group-hover/f:scale-110">
+                    <s.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={2.4} />
+                  </span>
+                </div>
+                <p className="mt-1.5 sm:mt-2 text-[22px] sm:text-[30px] font-black leading-none tracking-tighter tabular-nums drop-shadow-sm">{loading ? "—" : <CountUp value={s.value} />}</p>
+                <p className="mt-1 truncate text-[10px] sm:text-[11px] font-semibold text-white/80">{loading ? "\u00a0" : s.sub}</p>
+                {!trendEmpty && !loading && <Spark values={trend.map((r) => r[s.key])} stroke="rgba(255,255,255,0.95)" fill="rgba(255,255,255,0.18)" className="-mx-2.5 -mb-2.5 mt-2 h-8 w-[calc(100%+20px)] sm:-mx-3.5 sm:-mb-3.5 sm:h-9 sm:w-[calc(100%+28px)]" />}
               </div>
             ))}
           </div>
-          <div className="mt-3 h-[230px] sm:h-[260px] -ml-3 sm:-ml-2">
-            {loading ? (
-              <Shimmer className="ml-3 h-full w-[calc(100%-12px)] rounded-2xl" />
-            ) : trendEmpty ? (
-              <div className="flex h-full flex-col items-center justify-center gap-2 text-slate-400">
-                <TrendingUp className="h-9 w-9 opacity-40" />
-                <p className="text-xs font-semibold">No applications in the last 14 days</p>
+
+          <div className="mt-3 flex min-h-[250px] flex-1 flex-col rounded-2xl sm:rounded-[22px] bg-gradient-to-b from-slate-50 via-white to-white p-3 sm:p-4 ring-1 ring-slate-200/70">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  ["Received", "bg-gradient-to-r from-indigo-500 to-violet-600", "solid"],
+                  ["Approved", "bg-emerald-500", "solid"],
+                  ["Rejected", "border-t-2 border-dashed border-rose-500 h-0", "dash"],
+                ].map(([l, c, kind]) => (
+                  <span key={l} className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[10.5px] font-bold text-slate-600 ring-1 ring-slate-200/80 shadow-sm">
+                    <span className={kind === "dash" ? `w-3.5 ${c}` : `h-2 w-3.5 rounded-full ${c}`} />
+                    {l}
+                  </span>
+                ))}
               </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={trend} margin={{ top: 14, right: 12, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="mdReceived" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#6366f1" stopOpacity={0.45} />
-                      <stop offset="100%" stopColor="#a855f7" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="mdApproved" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#10b981" stopOpacity={0.35} />
-                      <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="mdReceivedStroke" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stopColor="#818cf8" />
-                      <stop offset="100%" stopColor="#7c3aed" />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 6" stroke="#eef1f6" vertical={false} />
-                  <XAxis dataKey="day" tickFormatter={dayLabel} tick={{ fontSize: 10, fill: "#64748b", fontWeight: 600 }} axisLine={false} tickLine={false} tickMargin={8} minTickGap={12} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={34} />
-                  <Tooltip content={<TrendTip />} cursor={{ stroke: "#a5b4fc", strokeWidth: 1.5, strokeDasharray: "4 4" }} />
-                  <Area type="monotone" dataKey="received" stroke="url(#mdReceivedStroke)" strokeWidth={3} fill="url(#mdReceived)" dot={(p) => <TodayDot key={p.index} {...p} dataLength={trend.length} />} activeDot={{ r: 6, fill: "#6366f1", stroke: "#fff", strokeWidth: 2.5 }} />
-                  <Area type="monotone" dataKey="approved" stroke="#10b981" strokeWidth={2.5} fill="url(#mdApproved)" dot={false} activeDot={{ r: 5, fill: "#10b981", stroke: "#fff", strokeWidth: 2 }} />
-                  <Area type="monotone" dataKey="rejected" stroke="#f43f5e" strokeWidth={1.8} strokeDasharray="5 4" fill="none" dot={false} activeDot={{ r: 4, fill: "#f43f5e", stroke: "#fff", strokeWidth: 2 }} />
-                </AreaChart>
-              </ResponsiveContainer>
-            )}
+              {!loading && !trendEmpty && todayRow && (
+                <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-slate-500">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-400 opacity-70" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-indigo-500" />
+                  </span>
+                  Today <b className="font-black tabular-nums text-[#0a1e4d]">{fmtNum(todayRow.received)}</b> in
+                </span>
+              )}
+            </div>
+            <div className="relative mt-2 min-h-[200px] flex-1">
+              {loading ? (
+                <Shimmer className="absolute inset-0 rounded-xl" />
+              ) : trendEmpty ? (
+                <div className="absolute inset-0 flex flex-col">
+                  <div aria-hidden className="relative flex flex-1 items-end gap-1 sm:gap-2 border-b border-dashed border-slate-200 px-1">
+                    {[34, 52, 41, 66, 55, 74, 48, 60, 80, 57, 69, 46, 63, 38].map((h, i) => (
+                      <span key={i} className="tm-rise flex-1 rounded-t-md sm:rounded-t-lg bg-gradient-to-t from-indigo-100 via-violet-100/80 to-fuchsia-50/40" style={{ height: `${h}%`, ...delay(i * 35) }} />
+                    ))}
+                    {[25, 50, 75].map((y) => (
+                      <span key={y} className="absolute inset-x-0 border-t border-dashed border-slate-200/70" style={{ bottom: `${y}%` }} />
+                    ))}
+                  </div>
+                  <div aria-hidden className="mt-1.5 flex gap-1 sm:gap-2 px-1">
+                    {(trend.length ? trend : Array.from({ length: 14 }, () => null)).slice(-14).map((r, i) => (
+                      <span key={i} className={`flex-1 text-center text-[10px] font-semibold text-slate-400 ${i % 2 ? "hidden sm:block" : ""}`}>
+                        {r ? dayLabel(r.day).split(" ")[0] : "·"}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="absolute inset-0 flex items-center justify-center p-3">
+                    <div className="tm-rise flex max-w-[340px] items-center gap-3 rounded-2xl bg-white/85 p-3 pr-4 text-left shadow-[0_18px_40px_-18px_rgba(79,70,229,0.45)] ring-1 ring-indigo-100 backdrop-blur-md" style={delay(200)}>
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/30">
+                        <TrendingUp className="h-5 w-5" strokeWidth={2.4} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-black leading-tight text-[#0a1e4d]">No applications in the last 14 days</p>
+                        <p className="mt-0.5 text-[11.5px] font-medium leading-snug text-slate-500">The flow chart fills in as passes come in.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="absolute inset-0 -ml-3 sm:-ml-2">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={trend} margin={{ top: 14, right: 8, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="mdReceived" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#6366f1" stopOpacity={0.45} />
+                          <stop offset="100%" stopColor="#a855f7" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="mdApproved" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#10b981" stopOpacity={0.35} />
+                          <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="mdReceivedStroke" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stopColor="#818cf8" />
+                          <stop offset="100%" stopColor="#7c3aed" />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 6" stroke="#e8ecf3" vertical={false} />
+                      <XAxis dataKey="day" tickFormatter={dayLabel} tick={{ fontSize: 10, fill: "#64748b", fontWeight: 600 }} axisLine={false} tickLine={false} tickMargin={8} minTickGap={12} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} width={34} />
+                      <Tooltip content={<TrendTip />} cursor={{ stroke: "#a5b4fc", strokeWidth: 1.5, strokeDasharray: "4 4" }} />
+                      <Area type="monotone" dataKey="received" stroke="url(#mdReceivedStroke)" strokeWidth={3} fill="url(#mdReceived)" dot={(p) => <TodayDot key={p.index} {...p} dataLength={trend.length} />} activeDot={{ r: 6, fill: "#6366f1", stroke: "#fff", strokeWidth: 2.5 }} />
+                      <Area type="monotone" dataKey="approved" stroke="#10b981" strokeWidth={2.5} fill="url(#mdApproved)" dot={false} activeDot={{ r: 5, fill: "#10b981", stroke: "#fff", strokeWidth: 2 }} />
+                      <Area type="monotone" dataKey="rejected" stroke="#f43f5e" strokeWidth={1.8} strokeDasharray="5 4" fill="none" dot={false} activeDot={{ r: 4, fill: "#f43f5e", stroke: "#fff", strokeWidth: 2 }} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
           </div>
         </section>
 
-        <section className="tm-rise relative isolate flex flex-col overflow-hidden rounded-[28px] bg-gradient-to-br from-[#fff7ed] via-white to-[#eef2ff] p-5 ring-1 ring-orange-100 shadow-[0_22px_44px_-30px_rgba(234,88,12,0.45)] xl:col-span-4" style={delay(120)}>
-          <div aria-hidden className="tm-float pointer-events-none absolute -right-16 -top-16 -z-10 h-48 w-48 rounded-full bg-orange-300/30 blur-3xl" />
-          <CardHead icon={Wallet} tint="from-orange-400 to-red-500 shadow-orange-500/30" title="Pass Revenue" subtitle="HEP collections" action="Details" href="/traffic_approval/revenue" />
-          <div className="mt-4 flex items-center gap-4">
-            {loading ? (
-              <Shimmer className="h-[124px] w-[124px] rounded-full" />
-            ) : (
-              <Ring segments={revSegments} size={124} stroke={15} track="#ffedd5">
-                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-orange-500">Total</p>
-                <p className="text-[19px] font-black leading-tight tracking-tight text-[#0a1e4d] tabular-nums">
-                  <CountUp value={rev.total} format={fmtCompact} />
-                </p>
-              </Ring>
-            )}
-            <Legend items={revSegments.map((s) => ({ ...s, display: fmtCompact(s.value), pct: pctOf(s.value, revSplitSum) }))} />
+        <section className="tm-rise relative isolate flex flex-col overflow-hidden rounded-[20px] sm:rounded-3xl xl:rounded-[28px] bg-gradient-to-br from-[#fff7ed] via-white to-[#eef2ff] p-4 sm:p-5 ring-1 ring-orange-100 shadow-[0_22px_44px_-30px_rgba(234,88,12,0.45)] xl:col-span-4" style={delay(120)}>
+          <div aria-hidden className="tm-float pointer-events-none absolute -right-16 top-24 -z-10 h-48 w-48 rounded-full bg-orange-300/30 blur-3xl" />
+          <div aria-hidden className="pointer-events-none absolute -left-16 bottom-10 -z-10 h-44 w-44 rounded-full bg-indigo-300/25 blur-3xl" />
+          <CardHead icon={Wallet} tint="from-orange-400 to-red-500 shadow-orange-500/30" glow={["bg-orange-500/50", "bg-rose-600/40"]} title="Pass Revenue" subtitle="HEP collections" action="Details" href="/traffic_approval/revenue" />
+
+          <div className="@container mt-4">
+            <div className="flex flex-col items-center gap-4 @[340px]:flex-row @[340px]:items-center">
+              <div className="relative shrink-0">
+                <span aria-hidden className="absolute inset-3 rounded-full bg-gradient-to-br from-orange-400/40 to-indigo-500/30 blur-xl" />
+                {loading ? (
+                  <Shimmer className="h-[136px] w-[136px] rounded-full" />
+                ) : (
+                  <Ring segments={revSegments} size={136} stroke={13} track="#ffedd5">
+                    <div className="flex h-[94px] w-[94px] flex-col items-center justify-center rounded-full bg-white shadow-[inset_0_2px_10px_rgba(15,23,42,0.06),0_10px_24px_-12px_rgba(234,88,12,0.5)]">
+                      <p className="text-[10px] font-black uppercase tracking-[0.18em] text-orange-500">Total</p>
+                      <p className="text-[20px] font-black leading-tight tracking-tight text-[#0a1e4d] tabular-nums">
+                        <CountUp value={rev.total} format={fmtCompact} />
+                      </p>
+                    </div>
+                  </Ring>
+                )}
+              </div>
+              <div className="w-full min-w-0 space-y-2">
+                {revSegments.map((sg) => {
+                  const p = pctOf(sg.value, revSplitSum);
+                  const g = `linear-gradient(90deg, ${sg.grad[0]}, ${sg.grad[1]})`;
+                  return (
+                    <div key={sg.label} className="rounded-xl bg-white/85 px-3 py-2 ring-1 ring-slate-200/60 shadow-[0_6px_16px_-14px_rgba(15,23,42,0.5)] backdrop-blur">
+                      <div className="flex items-center justify-between gap-2 text-[12px]">
+                        <span className="flex min-w-0 items-center gap-2 font-semibold text-slate-600">
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-white shadow" style={{ background: g }} />
+                          <span className="truncate">{sg.label}</span>
+                        </span>
+                        <span className="shrink-0 font-black tabular-nums text-[#0a1e4d]">
+                          {loading ? "—" : fmtCompact(sg.value)}
+                          <span className="ml-1.5 text-[10.5px] font-bold text-slate-400">{loading ? "" : `${Math.round(p)}%`}</span>
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                        <div className="h-full rounded-full transition-[width] duration-700" style={{ width: loading ? "0%" : `${p}%`, background: g }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
-          <div className="mt-5 rounded-2xl bg-white/80 p-3 ring-1 ring-slate-200/70 backdrop-blur">
-            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              <span>Billed entities</span>
-              <span className="tabular-nums">{loading ? "—" : fmtNum(num(rev.totalPersons) + num(rev.totalVehicles))}</span>
+
+          <div className="mt-4 rounded-2xl bg-white/85 p-3 ring-1 ring-slate-200/60 shadow-[0_10px_24px_-20px_rgba(15,23,42,0.5)] backdrop-blur">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Billed entities</span>
+              <span className="rounded-full bg-[#0a1e4d] px-2 py-0.5 text-[10.5px] font-black tabular-nums text-white">{loading ? "—" : fmtNum(num(rev.totalPersons) + num(rev.totalVehicles))}</span>
             </div>
-            <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-slate-200/70">
-              <div className="h-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-[width] duration-700" style={{ width: loading ? "0%" : `${pctOf(rev.totalPersons, num(rev.totalPersons) + num(rev.totalVehicles))}%` }} />
-              <div className="h-full flex-1 bg-gradient-to-r from-sky-400 to-cyan-400" />
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              {[
+                { label: "Persons", value: rev.totalPersons, icon: Users, c: "from-indigo-500 to-violet-600 shadow-indigo-500/30" },
+                { label: "Vehicles", value: rev.totalVehicles, icon: Car, c: "from-sky-500 to-cyan-500 shadow-sky-500/30" },
+              ].map((e) => (
+                <div key={e.label} className="flex min-w-0 items-center gap-2.5 rounded-xl bg-slate-50/80 p-2 ring-1 ring-slate-100">
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${e.c} text-white shadow-md`}>
+                    <e.icon className="h-4 w-4" strokeWidth={2.3} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[16px] font-black leading-none tabular-nums text-[#0a1e4d]">{loading ? "—" : fmtNum(e.value)}</p>
+                    <p className="mt-0.5 truncate text-[10.5px] font-semibold text-slate-500">{e.label}</p>
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="mt-2 flex items-center justify-between text-[12px]">
-              <span className="flex items-center gap-1.5 font-semibold text-slate-600">
-                <Users className="h-3.5 w-3.5 text-indigo-500" /> Persons
-                <b className="font-black tabular-nums text-[#0a1e4d]">{loading ? "—" : fmtNum(rev.totalPersons)}</b>
-              </span>
-              <span className="flex items-center gap-1.5 font-semibold text-slate-600">
-                <Car className="h-3.5 w-3.5 text-sky-500" /> Vehicles
-                <b className="font-black tabular-nums text-[#0a1e4d]">{loading ? "—" : fmtNum(rev.totalVehicles)}</b>
-              </span>
+            <div className="mt-2.5 flex h-2 gap-0.5 overflow-hidden rounded-full bg-slate-200/70">
+              <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-[width] duration-700" style={{ width: loading ? "0%" : `${pctOf(rev.totalPersons, num(rev.totalPersons) + num(rev.totalVehicles))}%` }} />
+              {num(rev.totalVehicles) > 0 && <div className="h-full flex-1 rounded-full bg-gradient-to-r from-sky-400 to-cyan-400" />}
             </div>
           </div>
+
           <div className="mt-auto grid grid-cols-3 gap-2 pt-4">
             {[
-              { label: "Today", value: rev.todayTotal, c: "text-orange-600" },
-              { label: "Month", value: rev.monthTotal, c: "text-indigo-600" },
-              { label: "All time", value: rev.allTimeTotal ?? rev.total, c: "text-[#0a1e4d]" },
+              { label: "Today", value: rev.todayTotal, icon: CalendarDays, c: "from-orange-500 via-orange-500 to-red-500 shadow-orange-500/35" },
+              { label: "Month", value: rev.monthTotal, icon: CalendarRange, c: "from-indigo-500 via-violet-500 to-purple-600 shadow-indigo-500/35" },
+              { label: "All time", value: rev.allTimeTotal ?? rev.total, icon: Landmark, c: "from-[#0a1e4d] via-[#13296b] to-[#1e3a8a] shadow-[#0a1e4d]/35" },
             ].map((x) => (
-              <div key={x.label} className="rounded-2xl bg-white px-2.5 py-2 ring-1 ring-slate-200/70 shadow-sm">
-                <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">{x.label}</p>
-                <p className={`mt-0.5 text-[15px] font-black tabular-nums truncate ${x.c}`} title={fmtMoney(x.value)}>
+              <div key={x.label} className={`group/t relative isolate min-w-0 overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-br ${x.c} p-2.5 sm:p-3 text-white shadow-lg ring-1 ring-inset ring-white/15 transition-transform duration-300 hover:-translate-y-1`}>
+                <span aria-hidden className="pointer-events-none absolute -right-5 -top-5 -z-10 h-14 w-14 rounded-full bg-white/20 blur-lg" />
+                <x.icon aria-hidden className="pointer-events-none absolute -bottom-2 -right-2 -z-10 h-10 w-10 text-white/10 transition-transform duration-500 group-hover/t:scale-110 group-hover/t:rotate-[-8deg]" strokeWidth={1.6} />
+                <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide sm:tracking-wider text-white/80">
+                  <x.icon className="h-3 w-3 shrink-0" strokeWidth={2.4} />
+                  <span className="truncate">{x.label}</span>
+                </p>
+                <p className="mt-1.5 text-[16px] sm:text-[18px] font-black leading-none tracking-tight tabular-nums truncate" title={fmtMoney(x.value)}>
                   {loading ? "—" : fmtCompact(x.value)}
                 </p>
               </div>
@@ -779,10 +914,11 @@ export default function ModernDashboard({
 
       {/* ── ROW 3: live queue · security & overstay ──────────────────────── */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <section className={`${SURFACE} p-5 xl:col-span-7`} style={delay(60)}>
+        <section className={`${SURFACE} ${PAD} xl:col-span-7`} style={delay(60)}>
           <CardHead
             icon={Clock}
             tint="from-amber-400 to-orange-500 shadow-amber-500/30"
+            glow={["bg-amber-500/45", "bg-rose-600/40"]}
             title="Live Clearance Queue"
             subtitle={`Latest submissions · ${fmtNum(d.pass.pending)} waiting`}
             action="Review all"
@@ -814,18 +950,18 @@ export default function ModernDashboard({
                     key={p.id ?? p.referenceNo ?? i}
                     href="/traffic_approval/passes?tab=pending"
                     style={delay(120 + i * 50)}
-                    className="tm-rise group/q relative flex items-center gap-3 overflow-hidden rounded-2xl bg-white py-2.5 pl-4 pr-3 ring-1 ring-slate-200/70 transition-all duration-200 hover:-translate-y-[2px] hover:ring-orange-300 hover:shadow-[0_16px_28px_-20px_rgba(234,88,12,0.7)]"
+                    className="tm-rise group/q relative flex items-center gap-2.5 sm:gap-3 overflow-hidden rounded-xl sm:rounded-2xl bg-white py-2.5 pl-3.5 pr-2.5 sm:pl-4 sm:pr-3 ring-1 ring-slate-200/70 transition-all duration-200 hover:-translate-y-[2px] hover:ring-orange-300 hover:shadow-[0_16px_28px_-20px_rgba(234,88,12,0.7)]"
                   >
                     <span className={`absolute inset-y-0 left-0 w-1.5 ${heat.bar}`} />
-                    <span className={`flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br ${AVATAR_TONES[i % AVATAR_TONES.length]} text-[12px] font-black text-white shadow-md transition-transform group-hover/q:rotate-[-6deg] group-hover/q:scale-105 shrink-0`}>
+                    <span className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-br ${AVATAR_TONES[i % AVATAR_TONES.length]} text-[12px] font-black text-white shadow-md transition-transform group-hover/q:rotate-[-6deg] group-hover/q:scale-105 shrink-0`}>
                       {initials(p.entityName)}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-[13px] font-black tracking-tight text-[#0a1e4d] truncate">
+                        <span className="font-mono text-[12.5px] sm:text-[13px] font-black tracking-tight text-[#0a1e4d] truncate">
                           {p.referenceNo || (p.id ? `REQ-${p.id}` : "—")}
                         </span>
-                        <span className={`hidden sm:inline-flex shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ring-1 ${STATUS_PILL[status] || "bg-slate-100 text-slate-600 ring-slate-200"}`}>
+                        <span className={`hidden sm:inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ring-1 ${STATUS_PILL[status] || "bg-slate-100 text-slate-600 ring-slate-200"}`}>
                           {status.replace(/_/g, " ")}
                         </span>
                       </div>
@@ -853,7 +989,7 @@ export default function ModernDashboard({
           )}
         </section>
 
-        <section className="tm-rise relative isolate flex flex-col overflow-hidden rounded-[28px] bg-[#1a0b14] p-5 text-white ring-1 ring-white/10 shadow-[0_30px_60px_-32px_rgba(136,19,55,0.9)] xl:col-span-5" style={delay(120)}>
+        <section className="tm-rise relative isolate flex flex-col overflow-hidden rounded-[20px] sm:rounded-3xl xl:rounded-[28px] bg-[#1a0b14] p-4 sm:p-5 text-white ring-1 ring-white/10 shadow-[0_30px_60px_-32px_rgba(136,19,55,0.9)] xl:col-span-5" style={delay(120)}>
           <div aria-hidden className="tm-float pointer-events-none absolute -right-16 -top-20 -z-10 h-60 w-60 rounded-full bg-rose-600/45 blur-3xl" />
           <div aria-hidden className="tm-float pointer-events-none absolute -bottom-20 -left-10 -z-10 h-52 w-52 rounded-full bg-orange-500/30 blur-3xl" style={{ animationDelay: "-6s" }} />
           <InteractiveDots color="255,228,230" spacing={17} influence={120} strength={36} />
@@ -873,7 +1009,7 @@ export default function ModernDashboard({
           </div>
 
           <div className="mt-4 flex items-end gap-2">
-            <p className="text-[52px] font-black leading-[0.85] tracking-tighter tabular-nums bg-gradient-to-br from-white to-rose-300 bg-clip-text text-transparent">
+            <p className="text-[44px] sm:text-[52px] font-black leading-[0.85] tracking-tighter tabular-nums bg-gradient-to-br from-white to-rose-300 bg-clip-text text-transparent">
               {slow ? "—" : <CountUp value={d.bl.active_blacklisted} />}
             </p>
             <p className="pb-1 text-[12px] font-bold text-rose-100/75 leading-tight">active<br />restrictions</p>
@@ -926,7 +1062,7 @@ export default function ModernDashboard({
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-400" />
                   </span>
                   <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] font-bold uppercase">{e.identifier}</span>
-                  <span className="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-[9.5px] font-bold uppercase text-rose-100/80">{e.entity_type}</span>
+                  <span className="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-100/80">{e.entity_type}</span>
                   <span className="w-14 shrink-0 text-right text-[10.5px] font-semibold text-rose-100/55">{timeAgo(e.createdAt)}</span>
                 </Link>
               ))}
@@ -939,10 +1075,11 @@ export default function ModernDashboard({
 
       {/* ── ROW 4: top companies · registry ──────────────────────────────── */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <section className={`${SURFACE} p-5 xl:col-span-7`} style={delay(60)}>
+        <section className={`${SURFACE} ${PAD} xl:col-span-7`} style={delay(60)}>
           <CardHead
             icon={Crown}
             tint="from-amber-400 to-orange-500 shadow-amber-500/30"
+            glow={["bg-sky-500/45", "bg-amber-500/35"]}
             title="Top Companies"
             subtitle="By pass revenue · tap a row for the ledger"
             action={(rev.companyList || []).length > 0 ? `All ${fmtNum((rev.companyList || []).length)}` : null}
@@ -990,14 +1127,14 @@ export default function ModernDashboard({
           </div>
         </section>
 
-        <section className={`${SURFACE} flex flex-col p-5 xl:col-span-5`} style={delay(120)}>
-          <CardHead icon={Layers} tint="from-violet-500 to-fuchsia-600 shadow-violet-500/30" title="Registry & Bulk Pass" subtitle="Companies, bulk batches & profile updates" />
+        <section className={`${SURFACE} flex flex-col ${PAD} xl:col-span-5`} style={delay(120)}>
+          <CardHead icon={Layers} tint="from-violet-500 to-fuchsia-600 shadow-violet-500/30" glow={["bg-violet-600/55", "bg-teal-500/35"]} title="Registry & Bulk Pass" subtitle="Companies, bulk batches & profile updates" />
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             {[
               { label: "Companies approved", value: d.company.approved, of: d.company.total, href: "/traffic_approval/companies?tab=processed", ring: "#6366f1", bg: "from-indigo-50 to-sky-50" },
               { label: "Bulk approved", value: d.bulk.approved, of: d.bulk.total, href: "/traffic_approval/bulk-pass?tab=approved", ring: "#14b8a6", bg: "from-teal-50 to-emerald-50" },
             ].map((x) => (
-              <Link key={x.label} href={x.href} className={`group/g flex items-center gap-3 rounded-2xl bg-gradient-to-br ${x.bg} p-3 ring-1 ring-slate-200/70 transition-transform hover:-translate-y-0.5`}>
+              <Link key={x.label} href={x.href} className={`group/g flex min-w-0 flex-col items-start gap-2 min-[480px]:flex-row min-[480px]:items-center min-[480px]:gap-3 rounded-xl sm:rounded-2xl bg-gradient-to-br ${x.bg} p-3 ring-1 ring-slate-200/70 transition-transform hover:-translate-y-0.5`}>
                 {slow ? (
                   <Shimmer className="h-14 w-14 rounded-full" />
                 ) : (
@@ -1006,7 +1143,7 @@ export default function ModernDashboard({
                   </Ring>
                 )}
                 <div className="min-w-0">
-                  <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500 leading-tight">{x.label}</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 leading-tight">{x.label}</p>
                   <p className="mt-1 text-[20px] font-black leading-none tabular-nums text-[#0a1e4d]">
                     {slow ? "—" : fmtNum(x.value)}
                     <span className="ml-1 text-[11px] font-bold text-slate-400">/ {slow ? "—" : fmtNum(x.of)}</span>
@@ -1022,13 +1159,13 @@ export default function ModernDashboard({
               { label: "Bulk rejected", value: d.bulk.rejected, icon: XCircle, href: "/traffic_approval/bulk-pass?tab=rejected", tint: "bg-rose-500/10 text-rose-600" },
               { label: "Profile updates", value: d.profileUpdates, icon: UserCircle, href: "/traffic_approval/companies", tint: "bg-indigo-500/10 text-indigo-600" },
             ].map(({ label, value, icon: Icon, href, tint }) => (
-              <Link key={label} href={href} className="group/l flex items-center gap-2.5 rounded-2xl px-2.5 py-2.5 ring-1 ring-slate-200/70 transition-all hover:-translate-y-0.5 hover:shadow-md">
+              <Link key={label} href={href} className="group/l flex min-w-0 items-center gap-2 sm:gap-2.5 rounded-xl sm:rounded-2xl px-2.5 py-2.5 ring-1 ring-slate-200/70 transition-all hover:-translate-y-0.5 hover:shadow-md">
                 <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tint} transition-transform group-hover/l:scale-110`}>
                   <Icon className="h-4 w-4" strokeWidth={2.3} />
                 </span>
                 <div className="min-w-0">
                   <p className="text-[18px] font-black leading-none tabular-nums text-[#0a1e4d]">{slow ? "—" : fmtNum(value)}</p>
-                  <p className="mt-0.5 truncate text-[10.5px] font-semibold text-slate-500">{label}</p>
+                  <p className="mt-0.5 text-[10.5px] font-semibold leading-tight text-slate-500">{label}</p>
                 </div>
               </Link>
             ))}
@@ -1037,14 +1174,14 @@ export default function ModernDashboard({
       </div>
 
       {/* ── Quick action dock ────────────────────────────────────────────── */}
-      <nav aria-label="Quick actions" className="tm-rise relative isolate overflow-hidden rounded-[28px] bg-[#0a1e4d] p-3 sm:p-4 shadow-[0_24px_48px_-28px_rgba(10,30,77,0.9)] ring-1 ring-white/10" style={delay(60)}>
+      <nav aria-label="Quick actions" className="tm-rise relative isolate overflow-hidden rounded-[20px] sm:rounded-3xl xl:rounded-[28px] bg-[#0a1e4d] p-2.5 sm:p-4 shadow-[0_24px_48px_-28px_rgba(10,30,77,0.9)] ring-1 ring-white/10" style={delay(60)}>
         <InteractiveDots spacing={16} influence={110} strength={32} />
         <div aria-hidden className="pointer-events-none absolute -left-10 -top-16 h-40 w-64 rounded-full bg-indigo-500/40 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -right-10 -bottom-16 h-40 w-64 rounded-full bg-orange-500/30 blur-3xl" />
         <div className="relative grid grid-cols-4 gap-1 sm:grid-cols-8 sm:gap-2">
           {QUICK_LINKS.map(({ label, href, icon: Icon, tint }) => (
             <Link key={label} href={href} className="group/d flex flex-col items-center gap-2 rounded-2xl px-1 py-2.5 text-center transition-colors hover:bg-white/[0.07]">
-              <span className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${tint} text-white shadow-lg ring-1 ring-inset ring-white/20 transition-transform duration-300 group-hover/d:-translate-y-1.5 group-hover/d:rotate-[-8deg] group-hover/d:scale-110`}>
+              <span className={`flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-br ${tint} text-white shadow-lg ring-1 ring-inset ring-white/20 transition-transform duration-300 group-hover/d:-translate-y-1.5 group-hover/d:rotate-[-8deg] group-hover/d:scale-110`}>
                 <Icon className="h-5 w-5" strokeWidth={2.2} />
               </span>
               <span className="text-[11px] font-bold leading-tight text-white/75 group-hover/d:text-white">{label}</span>

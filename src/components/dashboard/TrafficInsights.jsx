@@ -89,7 +89,7 @@ const HEAD = {
 function CardHeader({ icon: Icon, title, subtitle, right, theme = "indigo" }) {
   const h = HEAD[theme] || HEAD.indigo;
   return (
-    <div className="relative isolate mb-4 flex items-center justify-between gap-3 overflow-hidden bg-[#070f2b] px-5 py-4">
+    <div className="relative isolate mb-3.5 sm:mb-4 flex items-center justify-between gap-3 overflow-hidden bg-[#070f2b] px-4 py-3.5 sm:px-5 sm:py-4">
       <span aria-hidden className={`pointer-events-none absolute -left-10 -top-16 -z-10 h-40 w-56 rounded-full ${h.a} blur-3xl`} />
       <span aria-hidden className={`pointer-events-none absolute -right-10 -bottom-16 -z-10 h-36 w-48 rounded-full ${h.b} blur-3xl`} />
       <InteractiveDots spacing={16} influence={90} strength={26} />
@@ -102,8 +102,8 @@ function CardHeader({ icon: Icon, title, subtitle, right, theme = "indigo" }) {
           </span>
         )}
         <div className="min-w-0">
-          <h3 className="text-sm font-extrabold text-white leading-tight truncate">{title}</h3>
-          {subtitle && <p className="text-[11px] text-white/60 font-medium mt-0.5">{subtitle}</p>}
+          <h3 className="text-[13.5px] sm:text-sm font-extrabold text-white leading-tight line-clamp-2 sm:line-clamp-1">{title}</h3>
+          {subtitle && <p className="text-[11px] text-white/60 font-medium leading-snug mt-0.5 line-clamp-2">{subtitle}</p>}
         </div>
       </div>
       {right && <div className="relative shrink-0">{right}</div>}
@@ -114,7 +114,7 @@ function CardHeader({ icon: Icon, title, subtitle, right, theme = "indigo" }) {
 // ── 1. Hero: the approver's actionable number ────────────────────────────────
 export function QueueHeroCard({ pending, persons, vehicles, companies, avgApprovalMins, myProcessed, loading, mineLoading }) {
   return (
-    <div className="relative isolate overflow-hidden rounded-2xl bg-[#070f2b] p-5 text-white shadow-[0_24px_50px_-24px_rgba(10,30,77,0.9)] ring-1 ring-inset ring-white/10 flex flex-col min-h-[300px]">
+    <div className="relative isolate overflow-hidden rounded-2xl bg-[#070f2b] p-4 sm:p-5 text-white shadow-[0_24px_50px_-24px_rgba(10,30,77,0.9)] ring-1 ring-inset ring-white/10 flex flex-col min-h-[260px] lg:min-h-[300px]">
       <div className="pointer-events-none absolute -left-16 -top-20 -z-10 h-64 w-64 rounded-full bg-indigo-600/60 blur-3xl" />
       <div className="pointer-events-none absolute -right-10 top-8 -z-10 h-56 w-56 rounded-full bg-orange-500/40 blur-3xl" />
       <div className="pointer-events-none absolute bottom-[-30%] left-1/3 -z-10 h-52 w-52 rounded-full bg-fuchsia-500/20 blur-3xl" />
@@ -134,7 +134,7 @@ export function QueueHeroCard({ pending, persons, vehicles, companies, avgApprov
       {loading ? (
         <div className="relative mt-4 h-14 w-28 rounded-xl bg-white/15 animate-pulse" />
       ) : (
-        <p className="relative mt-3 text-[56px] font-extrabold leading-none tracking-tight">{nf(pending)}</p>
+        <p className="relative mt-3 text-[46px] sm:text-[56px] font-extrabold leading-none tracking-tight">{nf(pending)}</p>
       )}
       <p className="relative mt-2 text-[13px] font-medium text-blue-100/85">
         {loading ? "\u00a0" : `${nf(persons)} persons · ${nf(vehicles)} vehicles · ${nf(companies)} companies`}
@@ -256,7 +256,7 @@ export function ApplicationsTrendChart({ data, loading }) {
       />
 
       {/* Summary + legend (legend carries 14-day totals as visible labels) */}
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-4 sm:px-5">
         <div>
           <p className="text-[28px] font-extrabold leading-none text-[#0a1e4d]">{loading ? "—" : nf(totals.received)}</p>
           <p className="mt-1 text-[11px] font-semibold text-slate-500">
@@ -448,7 +448,7 @@ export function StatusSplitCard({ approved, pending, rejected, reverted, loading
   return (
     <div className={`${CARD} flex flex-col`}>
       <CardHeader icon={ListChecks} theme="emerald" title="Application status" subtitle={`Share of all applications · ${periodLabel}`} />
-      <div className="px-5 pb-5 flex-1 flex flex-col">
+      <div className="px-4 sm:px-5 pb-5 flex-1 flex flex-col">
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-[28px] font-extrabold leading-none text-[#0a1e4d]">
@@ -560,7 +560,7 @@ export function CompositionCard({ persons, vehicles, account, ecash, loading }) 
   return (
     <div className={`${CARD} flex flex-col`}>
       <CardHeader icon={Users} theme="blue" title="Composition" subtitle="Who passes cover, and how they were paid" />
-      <div className={`px-5 pb-5 space-y-5 ${loading ? "opacity-40" : ""}`}>
+      <div className={`px-4 sm:px-5 pb-5 space-y-5 ${loading ? "opacity-40" : ""}`}>
         <ThinSplit
           title="Entities on passes"
           a={{ name: "Persons", value: persons, color: C.s1 }}
@@ -600,7 +600,7 @@ export function BlacklistByTypeCard({ byType, active, pending, loading }) {
           </Link>
         }
       />
-      <div className={`px-5 pb-5 flex-1 flex flex-col ${loading ? "opacity-40" : ""}`}>
+      <div className={`px-4 sm:px-5 pb-5 flex-1 flex flex-col ${loading ? "opacity-40" : ""}`}>
         <ul className="space-y-3 mb-4">
           {rows.map((r) => (
             <li key={r.name} className="grid grid-cols-[76px_1fr] items-center gap-3" title={`${r.name}: ${nf(r.value)}`}>
@@ -658,7 +658,7 @@ export function TopCompaniesCard({ companies, loading }) {
           </Link>
         }
       />
-      <div className={`px-5 pb-5 flex-1 ${loading ? "opacity-40" : ""}`}>
+      <div className={`px-4 sm:px-5 pb-5 flex-1 ${loading ? "opacity-40" : ""}`}>
         {rows.length === 0 ? (
           <p className="py-10 text-center text-[12px] font-semibold text-slate-400">No company revenue in this period</p>
         ) : (

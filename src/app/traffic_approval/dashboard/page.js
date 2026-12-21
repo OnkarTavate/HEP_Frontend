@@ -303,16 +303,16 @@ function EmptyRow({ label }) {
 
 function SectionDivider({ label, icon: Icon }) {
   return (
-    <div className="flex items-center gap-3 pt-4 pb-1">
+    <div className="flex items-center gap-2.5 sm:gap-3 pt-3 sm:pt-4 pb-1">
       {Icon && (
         <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#0a1e4d] text-white shrink-0">
           <Icon className="h-3.5 w-3.5" />
         </span>
       )}
-      <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-slate-500 shrink-0">
+      <span className="min-w-0 text-[10.5px] sm:text-[11px] font-extrabold uppercase tracking-[0.12em] sm:tracking-[0.16em] leading-snug text-slate-500">
         {label}
       </span>
-      <div className="flex-1 h-px bg-slate-200" />
+      <div className="flex-1 min-w-4 h-px bg-slate-200" />
     </div>
   );
 }
@@ -350,7 +350,7 @@ function Panel({
   const th = themeOf(tone);
   return (
     <section className={`relative overflow-hidden ${CARD} flex flex-col ${className}`}>
-      <div className="relative isolate flex items-center justify-between gap-2 overflow-hidden bg-[#070f2b] px-5 py-4">
+      <div className="relative isolate flex items-center justify-between gap-2 overflow-hidden bg-[#070f2b] px-4 py-3.5 sm:px-5 sm:py-4">
         <span aria-hidden className={`pointer-events-none absolute -left-10 -top-16 -z-10 h-40 w-56 rounded-full ${th.auroraA} blur-3xl`} />
         <span aria-hidden className={`pointer-events-none absolute -right-10 -bottom-16 -z-10 h-36 w-48 rounded-full ${th.auroraB} blur-3xl`} />
         <InteractiveDots spacing={16} influence={90} strength={26} />
@@ -363,8 +363,8 @@ function Panel({
             </span>
           )}
           <div className="min-w-0">
-            <h3 className="text-sm font-extrabold text-white truncate leading-tight">{title}</h3>
-            {subtitle && <p className="text-[11px] text-white/60 font-medium truncate mt-0.5">{subtitle}</p>}
+            <h3 className="text-[13.5px] sm:text-sm font-extrabold text-white leading-tight line-clamp-2 sm:line-clamp-1">{title}</h3>
+            {subtitle && <p className="text-[11px] text-white/60 font-medium leading-snug mt-0.5 line-clamp-2 sm:line-clamp-1">{subtitle}</p>}
           </div>
         </div>
         {action && (
@@ -377,7 +377,7 @@ function Panel({
           </Link>
         )}
       </div>
-      <div className="px-5 pt-4 pb-5 flex-1">{children}</div>
+      <div className="px-3.5 pt-3.5 pb-4 sm:px-5 sm:pt-4 sm:pb-5 flex-1 min-w-0">{children}</div>
     </section>
   );
 }
@@ -399,11 +399,11 @@ function MiniStat({
   const wp = href ? { href } : {};
   const displayVal = rawValue != null ? rawValue : money ? fmtMoney(value) : fmtNum(value);
   const valLen = String(displayVal).length;
-  const valFontCls = valLen > 10 ? "text-lg" : valLen > 7 ? "text-xl" : "text-2xl";
+  const valFontCls = valLen > 10 ? "text-base sm:text-lg" : valLen > 7 ? "text-lg sm:text-xl" : "text-xl sm:text-2xl";
   return (
     <Wrapper
       {...wp}
-      className={`group/ms relative block isolate overflow-hidden rounded-xl bg-[#070f2b] ${th.card} px-3.5 py-3 text-white shadow-lg ring-1 ring-inset ring-white/15 transition-all duration-200 ${href ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-xl" : ""}`}
+      className={`group/ms relative block min-w-0 isolate overflow-hidden rounded-xl bg-[#070f2b] ${th.card} px-3 py-2.5 sm:px-3.5 sm:py-3 text-white shadow-lg ring-1 ring-inset ring-white/15 transition-all duration-200 ${href ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-xl" : ""}`}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
       <div className={`pointer-events-none absolute -left-8 -top-10 -z-10 h-28 w-28 rounded-full ${th.auroraA} blur-2xl`} />
@@ -415,7 +415,7 @@ function MiniStat({
         </div>
       )}
       <div className="relative flex items-start justify-between gap-1.5">
-        <p className={`text-[10px] font-bold uppercase tracking-wider ${th.label} leading-tight pr-1`}>{label}</p>
+        <p className={`min-w-0 text-[10px] font-bold uppercase tracking-wide sm:tracking-wider ${th.label} leading-tight pr-1 [overflow-wrap:anywhere]`}>{label}</p>
         {Icon && (
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 ring-1 ring-white/20 shadow-inner shrink-0">
             <Icon className={`h-3.5 w-3.5 ${th.icon}`} strokeWidth={2.2} />
@@ -602,12 +602,12 @@ function KpiCard({
   const wp = href ? { href } : {};
   const pctVal = progress ? Math.max(0, Math.min(100, Math.round(progress.value || 0))) : 0;
   const display = isMoney ? fmtMoney(value) : fmtNum(value);
-  const numCls = String(display).length > 9 ? "text-[28px]" : String(display).length > 6 ? "text-[32px]" : "text-4xl";
+  const numCls = String(display).length > 9 ? "text-[24px] sm:text-[28px]" : String(display).length > 6 ? "text-[28px] sm:text-[32px]" : "text-[32px] sm:text-4xl";
 
   return (
     <Wrapper
       {...wp}
-      className={`group relative isolate overflow-hidden rounded-2xl bg-[#070f2b] ${t.card} p-5 text-white shadow-xl ring-1 ring-inset ring-white/15 min-h-[156px] flex flex-col justify-between transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${href ? "cursor-pointer hover:-translate-y-1.5 hover:shadow-2xl" : ""}`}
+      className={`group relative isolate overflow-hidden rounded-2xl bg-[#070f2b] ${t.card} p-4 sm:p-5 text-white shadow-xl ring-1 ring-inset ring-white/15 min-h-[148px] sm:min-h-[156px] flex flex-col justify-between transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${href ? "cursor-pointer hover:-translate-y-1.5 hover:shadow-2xl" : ""}`}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
       <div className={`pointer-events-none absolute -left-12 -top-16 -z-10 h-48 w-48 rounded-full ${t.auroraA} blur-3xl`} />
@@ -1895,7 +1895,7 @@ export default function TrafficManagerDashboard() {
   }, [displayData.hepRevenue.companyList, allCompaniesSearch]);
 
   return (
-    <div className="relative space-y-5 font-sans text-slate-800 p-6 pb-8 bg-slate-50 min-h-screen">
+    <div className="relative space-y-4 sm:space-y-5 font-sans text-slate-800 p-3 pb-8 sm:p-5 lg:p-6 bg-slate-50 min-h-screen">
       {/* HEADER STRIP */}
       <div className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-[#0a1e4d] via-[#12275f] to-[#1b1856] ring-1 ring-inset ring-white/15 px-4 py-4 sm:px-5 text-white shadow-[0_12px_32px_-14px_rgba(10,30,77,0.65)]">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
@@ -1937,7 +1937,7 @@ export default function TrafficManagerDashboard() {
                 />
               </button>
               <div className="leading-tight">
-                <span className="text-[9px] font-bold uppercase tracking-widest text-blue-200/70 block">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-blue-200/70 block">
                   Last Updated
                 </span>
                 {lastUpdated ? (
@@ -2342,13 +2342,13 @@ export default function TrafficManagerDashboard() {
                     "/traffic_approval/passes?tab=pending",
                     `Review ${p.referenceNo || "pass request"}`,
                   )}
-                  className="group/row relative flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 cursor-pointer shadow-sm transition-all duration-200 hover:border-amber-300 hover:shadow-md hover:-translate-y-[1px] hover:bg-amber-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 overflow-hidden"
+                  className="group/row relative flex items-center gap-2.5 sm:gap-3 rounded-xl sm:rounded-2xl border border-slate-200 bg-white pl-3.5 pr-3 py-2.5 sm:px-4 sm:py-3 cursor-pointer shadow-sm transition-all duration-200 hover:border-amber-300 hover:shadow-md hover:-translate-y-[1px] hover:bg-amber-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 overflow-hidden"
                 >
                   {/* Left accent stripe */}
-                  <div className="absolute left-0 inset-y-0 w-[3px] rounded-l-2xl bg-amber-400" />
+                  <div className="absolute left-0 inset-y-0 w-[3px] bg-amber-400" />
 
                   {/* Serial number */}
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 text-[12px] font-black group-hover/row:bg-amber-100 group-hover/row:text-amber-700 transition-colors">
+                  <span className="hidden min-[400px]:flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 text-[12px] font-black group-hover/row:bg-amber-100 group-hover/row:text-amber-700 transition-colors">
                     {i + 1}
                   </span>
 
@@ -2356,7 +2356,7 @@ export default function TrafficManagerDashboard() {
                   <div className="flex-1 min-w-0">
                     {/* Row 1: Reference number + Status */}
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[14px] font-mono font-black text-slate-900 tracking-tight leading-none">
+                      <span className="text-[12.5px] sm:text-[14px] font-mono font-black text-slate-900 tracking-tight leading-none whitespace-nowrap">
                         {p.referenceNo || (p.id ? `REQ-${p.id}` : "—")}
                       </span>
                       <span
@@ -2369,7 +2369,7 @@ export default function TrafficManagerDashboard() {
                     <p className="text-[12px] text-slate-600 font-semibold truncate mt-0.5 leading-snug">
                       {p.entityName || "—"}
                       {p.email ? (
-                        <span className="text-slate-400 font-normal">
+                        <span className="hidden md:inline text-slate-400 font-normal">
                           {" "}
                           · {p.email}
                         </span>
@@ -2379,11 +2379,11 @@ export default function TrafficManagerDashboard() {
 
                   {/* Person / Vehicle count badges */}
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 px-2.5 py-1 text-[11px] font-bold ring-1 ring-inset ring-slate-200">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 px-1.5 sm:px-2.5 py-1 text-[11px] font-bold ring-1 ring-inset ring-slate-200">
                       <Users className="h-3.5 w-3.5" />
                       {p.persons?.length || 0}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 px-2.5 py-1 text-[11px] font-bold ring-1 ring-inset ring-slate-200">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-700 px-1.5 sm:px-2.5 py-1 text-[11px] font-bold ring-1 ring-inset ring-slate-200">
                       <Car className="h-3.5 w-3.5" />
                       {p.vehicles?.length || 0}
                     </span>
@@ -2422,7 +2422,7 @@ export default function TrafficManagerDashboard() {
           icon={Globe}
           tone="cyan"
         >
-          <div className="grid grid-cols-2 gap-3 mb-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 mb-4">
             <MiniStat
               label="Total Pass Applications"
               value={displayData.pass.total}
@@ -2486,7 +2486,7 @@ export default function TrafficManagerDashboard() {
                 <InteractiveDots spacing={13} size={0.9} influence={70} strength={18} glow={false} />
                 <div className="flex items-center justify-center gap-1 mb-0.5">
                   <span className="text-xs">{item.icon}</span>
-                  <p className="text-[9px] font-extrabold uppercase tracking-wider text-white/80">
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/80">
                     {item.label}
                   </p>
                 </div>
@@ -2599,7 +2599,7 @@ export default function TrafficManagerDashboard() {
           action="View All"
           actionHref="/traffic_approval/passes"
         >
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
             <MiniStat
               label="Approved"
               value={displayData.pass.processed}
@@ -2670,7 +2670,7 @@ export default function TrafficManagerDashboard() {
           action="Review"
           actionHref="/traffic_approval/passes?tab=pending"
         >
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
             <MiniStat
               label="Total Pending"
               value={displayData.pass.pending}
@@ -2715,7 +2715,7 @@ export default function TrafficManagerDashboard() {
           action="View"
           actionHref="/traffic_approval/passes?tab=processed"
         >
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
             <MiniStat
               label="Total Processed"
               value={displayData.pass.processed}
@@ -2741,7 +2741,7 @@ export default function TrafficManagerDashboard() {
               href="/traffic_approval/passes?tab=processed"
             />
           </div>
-          <div className="grid grid-cols-3 gap-3 mt-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 mt-3">
             <MiniStat
               label="Persons"
               value={displayData.processedQueue.persons}
@@ -2781,7 +2781,7 @@ export default function TrafficManagerDashboard() {
           action="View All"
           actionHref="/traffic_approval/blacklist"
         >
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 mb-3">
             <MiniStat
               label="Companies"
               value={displayData.blType.COMPANY}
@@ -2854,7 +2854,7 @@ export default function TrafficManagerDashboard() {
                     "/traffic_approval/blacklist",
                     `Review ${e.identifier || "blacklist entry"}`,
                   )}
-                  className="flex items-center gap-3 rounded-2xl border border-amber-100 bg-gradient-to-r from-white to-amber-50/40 px-4 py-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-8px_rgba(10,30,77,0.12)] hover:border-amber-200"
+                  className="flex items-center gap-2.5 sm:gap-3 rounded-xl sm:rounded-2xl border border-amber-100 bg-gradient-to-r from-white to-amber-50/40 px-3 py-2.5 sm:px-4 sm:py-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-8px_rgba(10,30,77,0.12)] hover:border-amber-200"
                 >
                   <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-600 shrink-0">
                     <AlertTriangle className="h-4 w-4" />
@@ -2864,15 +2864,15 @@ export default function TrafficManagerDashboard() {
                       {e.identifier}
                     </p>
                     {e.entity_name && e.entity_name !== e.identifier && (
-                      <p className="text-[9px] text-slate-400 truncate">
+                      <p className="text-[10px] text-slate-400 truncate">
                         {e.entity_name}
                       </p>
                     )}
                   </div>
-                  <span className="text-[9px] font-bold text-slate-400 uppercase shrink-0">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">
                     {e.entity_type}
                   </span>
-                  <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                  <span className="text-[10px] font-semibold text-slate-400 shrink-0 hidden min-[420px]:block">
                     {fmtDate(e.createdAt)}
                   </span>
                   <ChevronRight className="h-4 w-4 text-amber-300 shrink-0" />
@@ -2899,7 +2899,7 @@ export default function TrafficManagerDashboard() {
           className="lg:col-span-2"
         >
           {/* Period breakdown */}
-          <div className="grid grid-cols-3 gap-3 mb-5">
+          <div className="grid grid-cols-1 min-[440px]:grid-cols-3 gap-2.5 sm:gap-3 mb-4 sm:mb-5">
             {[
               {
                 label: "Today",
@@ -2928,17 +2928,17 @@ export default function TrafficManagerDashboard() {
             ].map((r) => {
               const val = fmtMoney(r.value);
               const valLen = val.length;
-              const valCls = valLen > 10 ? "text-base" : valLen > 7 ? "text-lg" : "text-xl";
+              const valCls = valLen > 10 ? "text-lg min-[440px]:text-sm lg:text-base" : valLen > 7 ? "text-lg min-[440px]:text-base lg:text-lg" : "text-xl";
               return (
                 <div
                   key={r.label}
-                  className={`relative isolate overflow-hidden bg-[#070f2b] rounded-xl text-white shadow-lg px-4 py-4 ring-1 ring-inset ring-white/15`}
+                  className={`relative isolate min-w-0 overflow-hidden bg-[#070f2b] rounded-xl text-white shadow-lg px-3.5 py-3 sm:px-4 sm:py-4 ring-1 ring-inset ring-white/15`}
                 >
                 <span aria-hidden className={`pointer-events-none absolute -left-6 -top-8 -z-10 h-24 w-3/4 rounded-full bg-gradient-to-br ${r.grad} opacity-70 blur-2xl`} />
                 <span aria-hidden className={`pointer-events-none absolute -right-6 -bottom-8 -z-10 h-16 w-1/2 rounded-full bg-gradient-to-br ${r.grad} opacity-40 blur-2xl`} />
                 <InteractiveDots spacing={13} size={0.9} influence={70} strength={18} glow={false} />
                   <div className="relative flex items-center justify-between mb-2">
-                    <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-white/80 leading-tight">
+                    <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/80 leading-tight">
                       {r.label}
                     </p>
                     <span className={`flex h-6 w-6 items-center justify-center rounded-lg ${r.iconBg} text-xs shadow-sm`}>{r.icon}</span>
@@ -2956,7 +2956,7 @@ export default function TrafficManagerDashboard() {
           </div>
 
           {/* Payment mode & Entity split */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mb-4">
             <MiniStat
               label="Total Amount"
               value={displayData.hepRevenue.total}
@@ -3000,8 +3000,8 @@ export default function TrafficManagerDashboard() {
             <div className="space-y-2">
               {/* Header row */}
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <p className="text-[11px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                  <p className="text-[11px] font-black uppercase tracking-wide sm:tracking-wider text-slate-700 flex items-center gap-1.5">
                     <Receipt className="h-3.5 w-3.5 text-emerald-600" />
                     Company Revenue Ledger ({filterRange.label})
                   </p>
@@ -3042,7 +3042,7 @@ export default function TrafficManagerDashboard() {
                 style={{ maxHeight: "260px" }}
               >
                 {/* Table header */}
-                <div className="sticky top-0 z-10 grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[9px] font-black uppercase tracking-wider text-slate-500">
+                <div className="sticky top-0 z-10 grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
                   <span className="text-center">#</span>
                   <span>Company</span>
                   <span className="text-right">Revenue</span>
@@ -3098,7 +3098,7 @@ export default function TrafficManagerDashboard() {
                       >
                         {/* Rank badge */}
                         <span
-                          className={`flex h-5 w-5 shrink-0 mx-auto items-center justify-center rounded-md text-[9px] font-black shadow-sm ${badgeCls}`}
+                          className={`flex h-5 w-5 shrink-0 mx-auto items-center justify-center rounded-md text-[10px] font-black shadow-sm ${badgeCls}`}
                         >
                           {originalRank + 1}
                         </span>
@@ -3109,12 +3109,12 @@ export default function TrafficManagerDashboard() {
                             {c.name}
                           </p>
                           <div className="flex items-center gap-2 mt-0.5">
-                            <span className="text-[9px] text-slate-400 font-semibold">
+                            <span className="text-[10px] text-slate-400 font-semibold">
                               {c.passCount} passes · {c.persons}P · {c.vehicles}
                               V
                             </span>
                             {pct > 0 && (
-                              <span className="text-[9px] font-bold text-emerald-600">
+                              <span className="text-[10px] font-bold text-emerald-600">
                                 {pct}%
                               </span>
                             )}
@@ -3164,7 +3164,7 @@ export default function TrafficManagerDashboard() {
           ) : displayData.blRecent.length === 0 ? (
             <EmptyRow label="No blacklist records in this period" />
           ) : (
-            <div className="space-y-2">
+            <div className="@container space-y-2">
               {displayData.blRecent.map((e, i) => (
                 <div
                   key={e.id ?? i}
@@ -3172,7 +3172,7 @@ export default function TrafficManagerDashboard() {
                     "/traffic_approval/blacklist",
                     `View ${e.identifier || "blacklist entry"}`,
                   )}
-                  className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-gradient-to-r from-white to-slate-50/60 px-4 py-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-8px_rgba(10,30,77,0.12)] hover:border-slate-200"
+                  className="flex items-center gap-2.5 sm:gap-3 rounded-xl sm:rounded-2xl border border-slate-100 bg-gradient-to-r from-white to-slate-50/60 px-3 py-2.5 sm:px-4 sm:py-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-8px_rgba(10,30,77,0.12)] hover:border-slate-200"
                 >
                   <div
                     className={`flex h-8 w-8 items-center justify-center rounded-xl shrink-0 ${e.entity_type === "VEHICLE" ? "bg-amber-100 text-amber-600" : e.entity_type === "COMPANY" ? "bg-red-100 text-red-600" : "bg-rose-100 text-rose-600"}`}
@@ -3190,20 +3190,20 @@ export default function TrafficManagerDashboard() {
                       {e.identifier}
                     </p>
                     {e.entity_name && e.entity_name !== e.identifier && (
-                      <p className="text-[9px] text-slate-400 truncate">
+                      <p className="text-[10px] text-slate-400 truncate">
                         {e.entity_name}
                       </p>
                     )}
                   </div>
-                  <span className="text-[9px] font-bold text-slate-400 uppercase shrink-0">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0 hidden @[380px]:block">
                     {e.entity_type}
                   </span>
                   <span
-                    className={`inline-block px-2 py-0.5 rounded-full font-bold text-[9px] border shrink-0 ${BL_STATUS_TONE[e.status] || "bg-slate-100 text-slate-600 border-slate-200"}`}
+                    className={`inline-block px-2 py-0.5 rounded-full font-bold text-[10px] border shrink-0 ${BL_STATUS_TONE[e.status] || "bg-slate-100 text-slate-600 border-slate-200"}`}
                   >
                     {String(e.status || "").replace(/_/g, " ")}
                   </span>
-                  <span className="text-[10px] font-semibold text-slate-400 shrink-0 hidden sm:block">
+                  <span className="text-[10px] font-semibold text-slate-400 shrink-0 hidden @[460px]:block">
                     {fmtDate(e.createdAt)}
                   </span>
                 </div>
@@ -3224,7 +3224,7 @@ export default function TrafficManagerDashboard() {
           action="View All"
           actionHref="/traffic_approval/companies"
         >
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
             <MiniStat
               label="Total Registered"
               value={displayData.company.total}
@@ -3284,7 +3284,7 @@ export default function TrafficManagerDashboard() {
           action="View All"
           actionHref="/traffic_approval/bulk-pass"
         >
-          <div className="grid grid-cols-2 gap-3 mb-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 mb-4">
             <MiniStat
               label="Total Applications"
               value={displayData.bulk.total}
@@ -3350,7 +3350,7 @@ export default function TrafficManagerDashboard() {
                       <span className="text-[10px] font-bold text-blue-200/90 bg-white/10 px-2.5 py-0.5 rounded-full ring-1 ring-white/15">
                         {filterRange.label}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-emerald-300 bg-emerald-500/20 border border-emerald-400/30 px-2 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-300 bg-emerald-500/20 border border-emerald-400/30 px-2 py-0.5 rounded-full">
                         <BadgeCheck className="h-3 w-3" />
                         Verified Port Entity
                       </span>
@@ -3390,7 +3390,7 @@ export default function TrafficManagerDashboard() {
               {/* 6 Key Financial & Volume KPIs */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5 mt-4 pt-3 border-t border-white/10 [&>div]:min-h-[60px]">
                 <div className="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-inset ring-white/15">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-blue-200/80 block">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200/80 block">
                     Total Net Revenue
                   </span>
                   <span className="text-lg sm:text-xl font-black text-emerald-400 tabular-nums">
@@ -3400,10 +3400,10 @@ export default function TrafficManagerDashboard() {
 
                 <div className="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-inset ring-white/15">
                   <div className="flex items-center justify-between">
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-blue-200/80 block">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200/80 block">
                       Account (HEP)
                     </span>
-                    <span className="text-[9px] font-extrabold text-teal-300">
+                    <span className="text-[10px] font-extrabold text-teal-300">
                       {companyFinancials.accountPct}%
                     </span>
                   </div>
@@ -3414,10 +3414,10 @@ export default function TrafficManagerDashboard() {
 
                 <div className="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-inset ring-white/15">
                   <div className="flex items-center justify-between">
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-blue-200/80 block">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200/80 block">
                       E-Cash Direct
                     </span>
-                    <span className="text-[9px] font-extrabold text-violet-300">
+                    <span className="text-[10px] font-extrabold text-violet-300">
                       {companyFinancials.ecashPct}%
                     </span>
                   </div>
@@ -3428,10 +3428,10 @@ export default function TrafficManagerDashboard() {
 
                 <div className="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-inset ring-white/15">
                   <div className="flex items-center justify-between">
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-blue-200/80 block">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200/80 block">
                       Pass Volume
                     </span>
-                    <span className="text-[9px] font-extrabold text-amber-300">
+                    <span className="text-[10px] font-extrabold text-amber-300">
                       {activeModalCompany.approvalRate || 100}% Appr.
                     </span>
                   </div>
@@ -3441,7 +3441,7 @@ export default function TrafficManagerDashboard() {
                 </div>
 
                 <div className="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-inset ring-white/15">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-blue-200/80 block">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200/80 block">
                     Registered Fleet
                   </span>
                   <span className="text-sm sm:text-base font-black text-white tabular-nums truncate block">
@@ -3451,7 +3451,7 @@ export default function TrafficManagerDashboard() {
                 </div>
 
                 <div className="rounded-xl bg-white/10 px-3 py-2 ring-1 ring-inset ring-white/15">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-blue-200/80 block">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200/80 block">
                     Avg Per Pass
                   </span>
                   <span className="text-base sm:text-lg font-black text-amber-300 tabular-nums">
@@ -3638,14 +3638,14 @@ export default function TrafficManagerDashboard() {
                                     )}
                                   </button>
                                   <span
-                                    className={`inline-block px-2 py-0.5 rounded-full font-extrabold text-[9px] border ${PASS_STATUS_TONE[p.status] ||
+                                    className={`inline-block px-2 py-0.5 rounded-full font-extrabold text-[10px] border ${PASS_STATUS_TONE[p.status] ||
                                       "bg-slate-100 text-slate-600 border-slate-200"
                                       }`}
                                   >
                                     {p.status.replace(/_/g, " ")}
                                   </span>
                                   <span
-                                    className={`inline-block px-2 py-0.5 rounded-full font-extrabold text-[9px] ${p.paymentMode === "E-CASH" ||
+                                    className={`inline-block px-2 py-0.5 rounded-full font-extrabold text-[10px] ${p.paymentMode === "E-CASH" ||
                                       p.paymentMode === "ECASH"
                                       ? "bg-violet-50 text-violet-700 border border-violet-200"
                                       : "bg-teal-50 text-teal-700 border border-teal-200"
@@ -3718,7 +3718,7 @@ export default function TrafficManagerDashboard() {
                                                 psn.fullName ||
                                                 "Personnel"}
                                             </p>
-                                            <p className="text-[9px] text-slate-400 truncate">
+                                            <p className="text-[10px] text-slate-400 truncate">
                                               {psn.designation || "Staff"} · ID:{" "}
                                               {psn.aadhaarNo ||
                                                 psn.idNumber ||
@@ -3767,7 +3767,7 @@ export default function TrafficManagerDashboard() {
                                                 veh.vehicleNo ||
                                                 "Vehicle"}
                                             </p>
-                                            <p className="text-[9px] text-slate-400 truncate">
+                                            <p className="text-[10px] text-slate-400 truncate">
                                               {veh.vehicleType || "Commercial"}{" "}
                                               {veh.driverName
                                                 ? `· Driver: ${veh.driverName}`
@@ -3872,7 +3872,7 @@ export default function TrafficManagerDashboard() {
                         <span className="text-lg font-black text-teal-700 tabular-nums">
                           {fmtMoney(activeModalCompany.accountTotal)}
                         </span>
-                        <p className="text-[9px] text-teal-600/80 mt-0.5">
+                        <p className="text-[10px] text-teal-600/80 mt-0.5">
                           Credit Ledger Dues
                         </p>
                       </div>
@@ -3883,7 +3883,7 @@ export default function TrafficManagerDashboard() {
                         <span className="text-lg font-black text-violet-700 tabular-nums">
                           {fmtMoney(activeModalCompany.ecashTotal)}
                         </span>
-                        <p className="text-[9px] text-violet-600/80 mt-0.5">
+                        <p className="text-[10px] text-violet-600/80 mt-0.5">
                           Counter / Instant Dues
                         </p>
                       </div>
@@ -3915,7 +3915,7 @@ export default function TrafficManagerDashboard() {
                         <span className="text-lg font-black text-blue-700 tabular-nums">
                           {fmtMoney(activeModalCompany.personPassFee || 0)}
                         </span>
-                        <p className="text-[9px] text-blue-600/80 mt-0.5">
+                        <p className="text-[10px] text-blue-600/80 mt-0.5">
                           {activeModalCompany.persons} Authorized Persons
                         </p>
                       </div>
@@ -3932,7 +3932,7 @@ export default function TrafficManagerDashboard() {
                         <span className="text-lg font-black text-violet-700 tabular-nums">
                           {fmtMoney(activeModalCompany.vehiclePassFee || 0)}
                         </span>
-                        <p className="text-[9px] text-violet-600/80 mt-0.5">
+                        <p className="text-[10px] text-violet-600/80 mt-0.5">
                           {activeModalCompany.vehicles} Fleet Vehicles
                         </p>
                       </div>
@@ -4023,16 +4023,16 @@ export default function TrafficManagerDashboard() {
                                 {psn.designation} · ID: {psn.idProof}
                               </p>
                               <div className="flex items-center gap-2 mt-1">
-                                <span className="text-[9px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">
+                                <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">
                                   {psn.passRef}
                                 </span>
-                                <span className="text-[9px] text-slate-400">
+                                <span className="text-[10px] text-slate-400">
                                   {fmtDate(psn.date)}
                                 </span>
                               </div>
                             </div>
                             <span
-                              className={`px-2 py-0.5 rounded-full font-black text-[9px] border shrink-0 ${PASS_STATUS_TONE[psn.passStatus] ||
+                              className={`px-2 py-0.5 rounded-full font-black text-[10px] border shrink-0 ${PASS_STATUS_TONE[psn.passStatus] ||
                                 "bg-slate-100 text-slate-600 border-slate-200"
                                 }`}
                             >
@@ -4074,16 +4074,16 @@ export default function TrafficManagerDashboard() {
                                 {veh.type} · Driver: {veh.driver}
                               </p>
                               <div className="flex items-center gap-2 mt-1">
-                                <span className="text-[9px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">
+                                <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">
                                   {veh.passRef}
                                 </span>
-                                <span className="text-[9px] text-slate-400">
+                                <span className="text-[10px] text-slate-400">
                                   {fmtDate(veh.date)}
                                 </span>
                               </div>
                             </div>
                             <span
-                              className={`px-2 py-0.5 rounded-full font-black text-[9px] border shrink-0 ${PASS_STATUS_TONE[veh.passStatus] ||
+                              className={`px-2 py-0.5 rounded-full font-black text-[10px] border shrink-0 ${PASS_STATUS_TONE[veh.passStatus] ||
                                 "bg-slate-100 text-slate-600 border-slate-200"
                                 }`}
                             >
