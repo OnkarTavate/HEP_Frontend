@@ -9,7 +9,6 @@ import { useSessionHeartbeat } from "@/lib/useSessionHeartbeat";
 import NotificationPanel from "@/components/NotificationPanel";
 import NavUnreadBadge from "@/components/NavUnreadBadge";
 import { useNotificationCounts, unreadForHref } from "@/lib/notificationCounts";
-import GlowingBorderButton from "@/components/ui/GlowingBorderButton";
 import { enforceRouteGuard } from "@/lib/roleRouting";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import {
@@ -43,6 +42,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import LiveStatusPill from "@/components/ui/LiveStatusPill";
 
 const AUTH_API = process.env.NEXT_PUBLIC_AUTH_API || "http://localhost:5006/api";
 const ADMIN_API = process.env.NEXT_PUBLIC_ADMIN_API || "http://localhost:5005/api";
@@ -531,38 +531,12 @@ export default function TrafficManagerLayout({ children }) {
 
             {/* Right: glowing status button + notifications + profile */}
             <div className="flex items-center gap-2.5">
-              <GlowingBorderButton
-                onClick={() => {
-                  toast.success("Port Traffic System Active", {
-                    description: `Approver node online • Synced at ${currentTime || new Date().toLocaleTimeString("en-IN")}`,
-                  });
-                }}
-                title="Port Traffic Active — Click to verify status"
+              <LiveStatusPill
                 color="yellow"
-                borderWidth="p-[3px]"
-                className="hidden sm:inline-flex"
-                innerClassName="px-3 sm:px-3.5 py-1.5 gap-2.5"
-              >
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-400" />
-                </span>
-                <span className="text-xs font-extrabold tracking-widest uppercase text-amber-400">
-                  LIVE
-                </span>
-                {currentTime && (
-                  <>
-                    <span className="w-px h-3.5 bg-white/20" />
-                    <span className="hidden md:inline text-xs font-medium text-stone-300">
-                      {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
-                    </span>
-                    <span className="w-px h-3.5 bg-white/20 hidden md:inline" />
-                    <span className="text-xs sm:text-sm font-mono font-bold tracking-wider text-amber-100/95 px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07]">
-                      {currentTime}
-                    </span>
-                  </>
-                )}
-              </GlowingBorderButton>
+                toastTitle="Port Traffic System Active"
+                toastDescription="Approver node online"
+                title="Port Traffic Active — Click to verify status"
+              />
 
               <NotificationPanel role="approver" />
 

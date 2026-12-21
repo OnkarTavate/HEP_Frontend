@@ -9,7 +9,6 @@ import { useSessionHeartbeat } from "@/lib/useSessionHeartbeat";
 import { enforceRouteGuard } from "@/lib/roleRouting";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import GlowingBorderButton from "@/components/ui/GlowingBorderButton";
 import {
   LayoutDashboard,
   FileText,
@@ -37,6 +36,7 @@ import {
   ChevronDown,
   Bell,
 } from "lucide-react";
+import LiveStatusPill from "@/components/ui/LiveStatusPill";
 
 const AUTH_API = process.env.NEXT_PUBLIC_AUTH_API;
 const ADMIN_API = process.env.NEXT_PUBLIC_ADMIN_API || "http://localhost:5005/api";
@@ -356,34 +356,12 @@ export default function PassSectionLayout({ children }) {
             </div>
 
             <div className="flex items-center gap-2.5">
-              <GlowingBorderButton
-                onClick={() => {
-                  toast.success("Pass Section Active", {
-                    description: `Live verification portal operational • Synced ${new Date().toLocaleTimeString("en-IN")}`,
-                  });
-                }}
-                title="Pass Section Live — Click to verify status"
+              <LiveStatusPill
                 color="blue"
-                borderWidth="p-[3px]"
-                className="hidden sm:inline-flex"
-                innerClassName="px-3 sm:px-3.5 py-1.5 gap-2.5"
-              >
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500" />
-                </span>
-                <span className="text-xs font-extrabold tracking-widest uppercase text-blue-400">
-                  LIVE
-                </span>
-                <span className="w-px h-3.5 bg-white/20 hidden md:inline" />
-                <span className="hidden md:inline text-xs font-medium text-stone-300">
-                  {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
-                </span>
-                <span className="w-px h-3.5 bg-white/20" />
-                <span className="text-xs sm:text-sm font-mono font-bold tracking-wider text-blue-100/95 px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07]">
-                  <LiveClock />
-                </span>
-              </GlowingBorderButton>
+                toastTitle="Pass Section Active"
+                toastDescription={`Live verification portal operational • Synced ${new Date().toLocaleTimeString("en-IN")}`}
+                title="Pass Section Live — Click to verify status"
+              />
               <button className="relative text-stone-500 hover:text-stone-700 p-2 rounded-full bg-white shadow-sm hover:bg-stone-50 transition-colors">
                 <Bell className="h-5 w-5" />
                 <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-amber-500" />
@@ -460,14 +438,3 @@ export default function PassSectionLayout({ children }) {
   );
 }
 
-// Live clock component
-function LiveClock() {
-  const [time, setTime] = useState("");
-  useEffect(() => {
-    const update = () => setTime(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }));
-    update();
-    const id = setInterval(update, 1000);
-    return () => clearInterval(id);
-  }, []);
-  return <span className="font-mono font-medium">{time}</span>;
-}

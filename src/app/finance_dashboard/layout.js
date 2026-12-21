@@ -5,7 +5,7 @@
  *
  * Mirrors the Traffic Manager layout pattern exactly:
  *  - Dark collapsible sidebar (desktop) + Sheet drawer (mobile)
- *  - Live clock in header via GlowingBorderButton
+ *  - Live clock in header via LiveStatusPill
  *  - User profile dropdown with change-password
  *  - Session heartbeat + route guard (finance role only)
  *  - Amber accent colour (#f59e0b) instead of teal
@@ -20,7 +20,6 @@ import { useSessionHeartbeat } from "@/lib/useSessionHeartbeat";
 import NotificationPanel from "@/components/NotificationPanel";
 import NavUnreadBadge from "@/components/NavUnreadBadge";
 import { useNotificationCounts, unreadForHref } from "@/lib/notificationCounts";
-import GlowingBorderButton from "@/components/ui/GlowingBorderButton";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -56,6 +55,7 @@ import {
   Settings,
 } from "lucide-react";
 import { jwtDecode } from "jwt-decode";
+import LiveStatusPill from "@/components/ui/LiveStatusPill";
 
 /* ─── API ────────────────────────────────────────────────────────────────── */
 const AUTH_API = process.env.NEXT_PUBLIC_AUTH_API || "http://localhost:5006/api";
@@ -549,39 +549,12 @@ export default function FinanceDashboardLayout({ children }) {
 
             {/* Right: live status + notifications + profile */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              {/* wrapper: GlowingBorderButton's own className doesn't reliably hide it on phones */}
-              <div className="hidden sm:block">
-              <GlowingBorderButton
-                onClick={() =>
-                  toast.success("Finance Portal Active", {
-                    description: `Finance node online · ${currentTime || new Date().toLocaleTimeString("en-IN")}`,
-                  })
-                }
-                title="Finance System Active"
+              <LiveStatusPill
                 color="amber"
-                borderWidth="p-[3px]"
-                className="hidden sm:inline-flex"
-                innerClassName="px-3 sm:px-3.5 py-1.5 gap-2.5"
-              >
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-400" />
-                </span>
-                <span className="text-xs font-extrabold tracking-widest uppercase text-amber-400">LIVE</span>
-                {currentTime && (
-                  <>
-                    <span className="w-px h-3.5 bg-white/20" />
-                    <span className="hidden xl:inline text-xs font-medium text-stone-300 whitespace-nowrap">
-                      {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
-                    </span>
-                    <span className="w-px h-3.5 bg-white/20 hidden xl:inline" />
-                    <span className="text-xs sm:text-sm font-mono font-bold tracking-wider text-amber-100/95 px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07]">
-                      {currentTime}
-                    </span>
-                  </>
-                )}
-              </GlowingBorderButton>
-              </div>
+                toastTitle="Finance Portal Active"
+                toastDescription="Finance node online"
+                title="Finance System Active"
+              />
 
               <NotificationPanel role="approver" />
 

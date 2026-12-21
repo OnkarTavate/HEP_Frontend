@@ -10,7 +10,7 @@ import { enforceRouteGuard, resolveHome } from "@/lib/roleRouting";
 import NotificationPanel from "@/components/NotificationPanel";
 import NavUnreadBadge from "@/components/NavUnreadBadge";
 import { useNotificationCounts, unreadForHref } from "@/lib/notificationCounts";
-import { LiveClock } from "@/components/ui/GlowingBorderButton";
+import LiveStatusPill from "@/components/ui/LiveStatusPill";
 
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -70,6 +70,7 @@ import {
   IdCard,
   Layers,
   PieChart,
+  ShieldBan,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -468,6 +469,7 @@ export default function AdminLayout({ children }) {
             "/admin/pass-approvals",
             "/admin/material-pass",
             "/admin/material-reports",
+            "/admin/blacklist",
           ];
           const isAllowed = allowedCisfPrefixes.some(
             (route) => pathname === route || pathname?.startsWith(route + "/")
@@ -735,6 +737,7 @@ export default function AdminLayout({ children }) {
     ? [
         { name: "Pass Approvals", href: "/admin/pass-approvals", icon: ClipboardCheck, section: "Approvals" },
         { name: "Material Approvals", href: "/admin/material-pass", icon: PackageCheck, section: "Approvals" },
+        { name: "Blacklisting", href: "/admin/blacklist", icon: ShieldBan, section: "Enforcement" },
         { name: "Material Reports", href: "/admin/material-reports", icon: BarChart3, section: "Records" },
       ]
     : [
@@ -1050,30 +1053,11 @@ export default function AdminLayout({ children }) {
 
             <div className="flex items-center gap-2 sm:gap-2.5">
               {/* Live status + clock */}
-              <button
-                type="button"
-                onClick={() => {
-                  toast.success("Admin Console Active", {
-                    description: `Superuser node online • Synced at ${new Date().toLocaleTimeString("en-IN")}`,
-                  });
-                }}
-                title="System live — click to verify status"
-                className="hidden h-9 items-center gap-2.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-colors hover:border-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/60 sm:inline-flex dark:border-white/10 dark:bg-white/5 dark:text-stone-300 dark:hover:bg-white/10"
-              >
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-                </span>
-                <span className="font-bold text-emerald-700 dark:text-emerald-400">Live</span>
-                <span className="hidden h-3.5 w-px bg-slate-200 md:inline dark:bg-white/10" />
-                <span className="hidden md:inline">
-                  {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
-                </span>
-                <span className="h-3.5 w-px bg-slate-200 dark:bg-white/10" />
-                <span className="font-mono text-[12px] font-bold tabular-nums text-slate-800 dark:text-stone-100">
-                  <LiveClock />
-                </span>
-              </button>
+              <LiveStatusPill
+                color="emerald"
+                toastTitle={isCisfAssistantCommandant ? "CISF Console Active" : "Admin Console Active"}
+                toastDescription={isCisfAssistantCommandant ? "CISF approver node online" : "Superuser node online"}
+              />
 
               {/* Theme toggle */}
               <button
