@@ -19,11 +19,12 @@ import { useRouter } from "next/navigation";
 import axios from "axios";
 import { toast } from "sonner";
 import {
-  LogOut, Moon, Sun, Lock, RefreshCw, EyeOff, Eye,
+  Moon, Sun, Lock, RefreshCw, EyeOff, Eye,
   ShieldAlert, CheckCircle,
 } from "lucide-react";
 import { useSessionHeartbeat } from "@/lib/useSessionHeartbeat";
 import LiveStatusPill from "@/components/ui/LiveStatusPill";
+import UserProfilePanel from "@/components/UserProfilePanel";
 
 const AUTH_API = process.env.NEXT_PUBLIC_AUTH_API || "http://localhost:5006";
 const ADMIN_API = process.env.NEXT_PUBLIC_ADMIN_API || "http://localhost:5005/api";
@@ -142,8 +143,6 @@ export default function DeptPortalScaffold({
 
   if (!user) return null;
 
-  const initials = (user.name || user.userName || user.username || "?")
-    .split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
   return (
     <div className={cn("min-h-screen flex flex-col", dark ? "dark bg-slate-900" : "bg-slate-50")}>
@@ -187,30 +186,13 @@ export default function DeptPortalScaffold({
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
 
-          {/* Avatar / name */}
-          <div className="flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-white/10 px-3 py-1.5">
-            <span
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-white text-xs font-bold shrink-0"
-              style={{ backgroundColor: accentColor }}
-            >
-              {initials}
-            </span>
-            <span className="text-xs font-semibold text-slate-700 dark:text-white hidden sm:block truncate max-w-[120px]">
-              {user.name || user.userName || user.username}
-            </span>
-            <span className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider hidden md:block">
-              {user.role}
-            </span>
-          </div>
-
-          {/* Logout */}
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 border border-red-200 dark:border-red-500/30 transition-colors"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Sign Out</span>
-          </button>
+          {/* Profile card + Sign Out (same component as every other portal) */}
+          <UserProfilePanel
+            user={user}
+            departmentName={portalTitle}
+            onChangePassword={() => setShowPwdModal(true)}
+            onLogout={handleLogout}
+          />
         </div>
       </header>
 

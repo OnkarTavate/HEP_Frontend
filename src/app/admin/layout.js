@@ -74,6 +74,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import UserProfilePanel from "@/components/UserProfilePanel";
 
 const AUTH_API = process.env.NEXT_PUBLIC_AUTH_API;
 const ADMIN_API = process.env.NEXT_PUBLIC_ADMIN_API;
@@ -117,187 +118,6 @@ function UserProfileDetailRow({
   );
 }
 
-function UserProfilePanel({
-  user,
-  departmentName,
-  onChangePassword,
-  onLogout,
-}) {
-  const [open, setOpen] = useState(false);
-  const panelRef = useRef(null);
-  const [copiedField, setCopiedField] = useState(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e) => {
-      if (panelRef.current && !panelRef.current.contains(e.target))
-        setOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
-
-  const copyField = (val, key) => {
-    navigator.clipboard.writeText(String(val || "")).then(() => {
-      setCopiedField(key);
-      setTimeout(() => setCopiedField(null), 2000);
-    });
-  };
-
-  const username = user?.username || "Port Admin";
-  const displayName = user?.name || username.split("@")[0] || "Port Admin";
-  const role = user?.role || "Officer";
-  const department =
-    user?.departmentName || departmentName || "Admin Department";
-  const email = user?.email || "—";
-  const mobile = user?.mobile || user?.mobileNo || "—";
-  const initials = displayName.substring(0, 2).toUpperCase();
-
-  const statusMeta = {
-    label: "Active",
-    cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300",
-  };
-
-  return (
-    <div className="relative" ref={panelRef}>
-      <button
-        onClick={() => setOpen((p) => !p)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className={cn(
-          "flex h-10 items-center gap-2.5 rounded-full py-1 pl-1 pr-1 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/60 sm:pr-3 cursor-pointer",
-          open ? "bg-slate-100 dark:bg-white/10" : "hover:bg-slate-100 dark:hover:bg-white/10",
-        )}
-      >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-[12px] font-extrabold text-[#0b1631]">
-          {initials}
-        </span>
-        <span className="hidden min-w-0 flex-col text-left leading-tight sm:flex">
-          <span className="max-w-[140px] truncate text-[13px] font-bold text-slate-900 dark:text-white">{displayName}</span>
-          <span className="truncate text-[11px] font-medium text-slate-500 dark:text-stone-400">{role}</span>
-        </span>
-        <ChevronDown
-          className={cn(
-            "hidden h-4 w-4 text-slate-400 transition-transform duration-200 sm:block",
-            open && "rotate-180",
-          )}
-        />
-      </button>
-
-      {open && (
-        <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-[9999] w-80 origin-top-right overflow-hidden rounded-2xl bg-white shadow-[0_12px_40px_-8px_rgba(15,23,42,0.25)] ring-1 ring-slate-200 animate-in fade-in zoom-in-95 slide-in-from-top-1 duration-150 dark:bg-[#1f232d] dark:ring-white/10">
-          <div className="bg-[#0b1631] px-5 py-4 relative overflow-hidden">
-            <svg
-              aria-hidden
-              viewBox="0 0 320 80"
-              preserveAspectRatio="none"
-              className="absolute inset-x-0 bottom-0 h-10 w-full text-amber-400/10"
-            >
-              <path
-                fill="currentColor"
-                d="M0,40 C80,80 160,0 240,40 C280,60 300,30 320,40 L320,80 L0,80 Z"
-              />
-            </svg>
-            <div className="relative flex items-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-[#0b1631] text-lg font-extrabold shrink-0">
-                {initials}
-              </span>
-              <div className="min-w-0 flex-1 text-left">
-                <p className="text-base font-extrabold text-white leading-tight truncate">
-                  {displayName}
-                </p>
-                <p className="text-xs text-stone-400 font-mono mt-0.5 truncate">
-                  {username}
-                </p>
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold mt-1.5 ${statusMeta.cls}`}
-                >
-                  <BadgeCheck className="h-3 w-3" />
-                  {statusMeta.label}
-                </span>
-              </div>
-              <button
-                onClick={() => setOpen(false)}
-                className="text-white/50 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors shrink-0"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="px-4 pt-2 pb-1 max-h-[340px] overflow-y-auto [scrollbar-width:thin] text-left">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 dark:text-stone-500 mb-2 mt-2">
-              Account Profile
-            </p>
-            <UserProfileDetailRow
-              icon={User}
-              label="Login ID"
-              value={username}
-              copyKey="lid"
-              copiedField={copiedField}
-              onCopy={copyField}
-            />
-            <UserProfileDetailRow
-              icon={Briefcase}
-              label="Role"
-              value={role}
-              copyKey="role"
-              copiedField={copiedField}
-              onCopy={copyField}
-            />
-            <UserProfileDetailRow
-              icon={Building2}
-              label="Department"
-              value={department}
-              copyKey="dept"
-              copiedField={copiedField}
-              onCopy={copyField}
-            />
-            <UserProfileDetailRow
-              icon={Mail}
-              label="Email"
-              value={email}
-              copyKey="email"
-              copiedField={copiedField}
-              onCopy={copyField}
-            />
-            <UserProfileDetailRow
-              icon={Phone}
-              label="Mobile"
-              value={mobile}
-              copyKey="mob"
-              copiedField={copiedField}
-              onCopy={copyField}
-            />
-          </div>
-
-          <div className="p-3 border-t border-stone-100 dark:border-white/5 space-y-1.5">
-            <button
-              onClick={() => {
-                setOpen(false);
-                onChangePassword();
-              }}
-              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-stone-700 dark:text-stone-200 hover:bg-orange-50 dark:hover:bg-orange-400/10 hover:text-orange-700 dark:hover:text-orange-300 transition-colors cursor-pointer text-left"
-            >
-              <KeyRound className="h-4 w-4 shrink-0" />
-              Change Password
-            </button>
-            <button
-              onClick={() => {
-                setOpen(false);
-                onLogout();
-              }}
-              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-400/10 transition-colors cursor-pointer text-left"
-            >
-              <LogOut className="h-4 w-4 shrink-0" />
-              Sign Out
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 export default function AdminLayout({ children }) {
   const router = useRouter();
@@ -870,8 +690,16 @@ export default function AdminLayout({ children }) {
     </div>
   );
 
-  const istHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  const greeting = istHour < 12 ? "Good morning" : istHour < 17 ? "Good afternoon" : "Good evening";
+  // Small uppercase label above the page title (matches "ATM PORTAL" etc.).
+  const portalLabel = isCisfAssistantCommandant
+    ? "CISF Portal"
+    : isCisfGateUser
+      ? "CISF Gate"
+      : isAdmin
+        ? "Admin Console"
+        : user?.departmentName
+          ? `${user.departmentName} Portal`
+          : "Department Portal";
   const currentModule =
     [...navigationItems]
       .sort((a, b) => b.href.length - a.href.length)
@@ -1032,30 +860,38 @@ export default function AdminLayout({ children }) {
         {/* Main content area — fills remaining viewport, never overflows */}
         <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
           {/* Top header */}
-          <header className="relative z-40 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-xl sm:px-5 lg:px-6 dark:border-white/[0.06] dark:bg-slate-900/80">
+          {/* Same header as the ATM / Traffic / HOD / Marine portals: transparent
+              bar, small uppercase portal label over the page title, then the
+              LIVE pill, utilities and profile on the right. */}
+          <header className="relative z-40 flex shrink-0 items-center justify-between gap-3 px-4 pt-4 pb-3 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               {/* Mobile menu trigger */}
               <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
                 <SheetTrigger asChild className="lg:hidden">
-                  <Button variant="ghost" size="icon" aria-label="Open navigation" className="h-9 w-9 rounded-lg text-slate-700 hover:bg-slate-100 dark:text-stone-200 dark:hover:bg-white/10">
+                  <button
+                    type="button"
+                    aria-label="Open menu"
+                    className="shrink-0 rounded-xl p-2 text-[#1f1f1f] transition-all hover:bg-white active:scale-95 dark:text-stone-200 dark:hover:bg-white/10"
+                  >
                     <Menu className="h-5 w-5" />
-                  </Button>
+                  </button>
                 </SheetTrigger>
               </Sheet>
 
               <div className="min-w-0">
-                <h1 className="truncate text-[15px] font-bold leading-5 tracking-tight text-[#0a1e4d] dark:text-stone-100" style={{ fontFamily: "var(--font-heading)" }}>
-                  {greeting}, {user?.username ? user.username.split("@")[0] : "Admin"}
+                <p className="hidden truncate text-xs font-bold uppercase tracking-widest text-stone-400 sm:block">
+                  {portalLabel}
+                </p>
+                <h1 className="truncate text-base font-extrabold leading-tight text-[#1f1f1f] sm:text-lg dark:text-stone-100">
+                  {currentModule}
                 </h1>
-                <p className="hidden truncate text-[12px] font-medium leading-4 text-slate-500 sm:block dark:text-stone-400">{currentModule}</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-2.5">
-              {/* Live status + clock */}
+            <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
               <LiveStatusPill
                 color="emerald"
-                toastTitle={isCisfAssistantCommandant ? "CISF Console Active" : "Admin Console Active"}
+                toastTitle={`${portalLabel} Active`}
                 toastDescription={isCisfAssistantCommandant ? "CISF approver node online" : "Superuser node online"}
               />
 
@@ -1065,22 +901,19 @@ export default function AdminLayout({ children }) {
                 onClick={toggleDarkMode}
                 title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
                 aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-colors hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/60 active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-amber-300 dark:hover:bg-white/10"
+                className="hidden h-9 w-9 items-center justify-center rounded-full text-stone-500 transition-colors hover:bg-white hover:text-[#1f1f1f] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 active:scale-95 sm:flex dark:text-amber-300 dark:hover:bg-white/10"
               >
                 <span key={darkMode ? "sun" : "moon"} className="animate-in fade-in spin-in-45 duration-300">
-                  {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  {darkMode ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
                 </span>
               </button>
 
-              {/* Notifications */}
               <NotificationPanel role="approver" />
-
-              <span className="mx-0.5 hidden h-6 w-px bg-slate-200 sm:block dark:bg-white/10" aria-hidden />
 
               {/* Profile menu: Change Password / Sign Out */}
               <UserProfilePanel
                 user={user}
-                departmentName="Admin Console"
+                departmentName={portalLabel}
                 onChangePassword={() => setShowPasswordChangeModal(true)}
                 onLogout={handleLogout}
               />
@@ -1089,7 +922,7 @@ export default function AdminLayout({ children }) {
 
           {/* Page content — fills remaining vertical space and scrolls
               vertically while the sidebar and header stay fixed. */}
-          <main className="flex-1 px-4 sm:px-5 lg:px-6 pb-5 pt-5 min-h-0 overflow-y-auto scroll-smooth [scrollbar-width:thin] [scrollbar-color:theme(colors.stone.300)_transparent] dark:[scrollbar-color:theme(colors.stone.700)_transparent]">
+          <main className="flex-1 px-4 sm:px-6 lg:px-8 pb-4 pt-1 min-h-0 overflow-y-auto scroll-smooth [scrollbar-width:thin] [scrollbar-color:theme(colors.stone.300)_transparent] dark:[scrollbar-color:theme(colors.stone.700)_transparent]">
             {children}
           </main>
         </div>

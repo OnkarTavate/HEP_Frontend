@@ -56,6 +56,7 @@ import {
 } from "lucide-react";
 import { jwtDecode } from "jwt-decode";
 import LiveStatusPill from "@/components/ui/LiveStatusPill";
+import UserProfilePanel from "@/components/UserProfilePanel";
 
 /* ─── API ────────────────────────────────────────────────────────────────── */
 const AUTH_API = process.env.NEXT_PUBLIC_AUTH_API || "http://localhost:5006/api";
@@ -97,127 +98,6 @@ function getHeaderInfo(pathname) {
   return { eyebrow: "Finance Department", title: "Finance Portal" };
 }
 
-/* ─── User Profile Panel ─────────────────────────────────────────────────── */
-function UserProfilePanel({ user, onChangePassword, onLogout }) {
-  const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(null);
-  const panelRef = useRef(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const h = (e) => { if (panelRef.current && !panelRef.current.contains(e.target)) setOpen(false); };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, [open]);
-
-  const copy = (val, key) => {
-    navigator.clipboard.writeText(String(val || "")).then(() => {
-      setCopied(key);
-      setTimeout(() => setCopied(null), 2000);
-    });
-  };
-
-  const displayName = user?.name || user?.username?.split("@")[0] || "Finance Officer";
-  const role = user?.role || "Finance";
-  const department = user?.departmentName || "Finance Department";
-  const email = user?.email || "—";
-  const mobile = user?.mobile || user?.mobileNo || user?.phoneNumber || "—";
-  const initials = displayName.substring(0, 2).toUpperCase();
-
-  const row = ({ icon: Icon, label, value, copyKey }) => (
-    <div key={copyKey}>
-    <div className="flex items-start gap-3 py-2.5 border-b border-stone-100 last:border-0">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-stone-100 text-stone-500 shrink-0 mt-0.5">
-        <Icon className="h-4 w-4" />
-      </span>
-      <div className="flex-1 min-w-0">
-        <p className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">{label}</p>
-        <p className="text-sm font-semibold text-stone-800 truncate">{value || "—"}</p>
-      </div>
-      {value && value !== "—" && (
-        <button onClick={() => copy(value, copyKey)} className="shrink-0 p-1 rounded text-stone-400 hover:text-amber-600 transition-colors" title="Copy">
-          {copied === copyKey ? <CheckCheck className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-        </button>
-      )}
-    </div>
-    </div>
-  );
-
-  return (
-    <div className="relative" ref={panelRef}>
-      <button
-        onClick={() => setOpen((p) => !p)}
-        aria-label="User Profile Menu"
-        className="flex items-center gap-2.5 rounded-2xl p-1.5 sm:px-3 sm:py-2 bg-black/90 hover:bg-black text-white shadow-md transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-amber-400/40 active:scale-95"
-      >
-        {/* Avatar */}
-        <span className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white text-sm sm:text-base font-extrabold shrink-0 shadow-md ring-2 ring-amber-300/30">
-          {initials}
-        </span>
-        {/* Name + role */}
-        <span className="hidden sm:flex flex-col text-left leading-tight min-w-0 pr-1">
-          <span className="text-sm font-extrabold truncate max-w-[140px]">{displayName}</span>
-          <span className="text-[10px] uppercase tracking-wider text-amber-400 font-bold truncate">Finance Dept</span>
-        </span>
-        <ChevronDown className={cn("h-4 w-4 text-stone-400 transition-transform duration-200 hidden sm:block", open && "rotate-180")} />
-      </button>
-
-      {open && (
-        <div className="absolute right-0 top-[calc(100%+10px)] z-[9999] w-[min(20rem,calc(100vw-1.5rem))] rounded-3xl bg-white shadow-[0_8px_40px_rgba(0,0,0,0.18)] ring-1 ring-stone-200/70 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-          {/* Panel header */}
-          <div className="bg-gradient-to-r from-[#1a0e00] via-[#2a1800] to-[#1a1000] px-5 py-4 relative overflow-hidden">
-            <svg aria-hidden viewBox="0 0 320 80" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-10 w-full text-amber-400/10">
-              <path fill="currentColor" d="M0,40 C80,80 160,0 240,40 C280,60 300,30 320,40 L320,80 L0,80 Z" />
-            </svg>
-            <div className="relative flex items-center gap-3">
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white text-xl font-extrabold shrink-0 shadow-lg ring-2 ring-amber-300/30">
-                {initials}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-base font-extrabold text-white leading-tight truncate">{displayName}</p>
-                <p className="text-xs text-stone-300 font-mono mt-0.5 truncate">{user?.username || "—"}</p>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold mt-1.5 bg-amber-100 text-amber-700">
-                  <BadgeCheck className="h-3 w-3" />Active Session
-                </span>
-              </div>
-              <button onClick={() => setOpen(false)} className="text-white/50 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors shrink-0">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Detail rows */}
-          <div className="px-4 pt-2 pb-1 max-h-[300px] overflow-y-auto [scrollbar-width:thin]">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-500 mb-2 mt-2">Account Profile</p>
-            {row({ icon: User, label: "Login ID", value: user?.username, copyKey: "lid" })}
-            {row({ icon: Briefcase, label: "Role", value: role, copyKey: "role" })}
-            {row({ icon: Building2, label: "Department", value: department, copyKey: "dept" })}
-            {row({ icon: Mail, label: "Email", value: email, copyKey: "email" })}
-            {row({ icon: Phone, label: "Mobile", value: mobile, copyKey: "mob" })}
-          </div>
-
-          {/* Actions */}
-          <div className="p-3 border-t border-stone-100 space-y-1.5">
-            <button
-              onClick={() => { setOpen(false); onChangePassword(); }}
-              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors"
-            >
-              <KeyRound className="h-4 w-4 shrink-0 text-amber-600" />
-              Change Password
-            </button>
-            <button
-              onClick={() => { setOpen(false); onLogout(); }}
-              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
-            >
-              <LogOut className="h-4 w-4 shrink-0" />
-              Sign Out
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    LAYOUT COMPONENT
