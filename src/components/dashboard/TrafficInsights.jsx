@@ -18,6 +18,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Clock, ListChecks, Table2, BarChart3, ShieldBan, Users, CheckCircle2, TrendingUp, Building2 } from "lucide-react";
+import InteractiveDots from "./InteractiveDots";
 
 // ── Tokens ───────────────────────────────────────────────────────────────────
 const C = {
@@ -78,31 +79,34 @@ function niceScale(max, target = 4) {
 
 // Gradient accents — same recipe as the dashboard's premium stat cards.
 const HEAD = {
-  indigo: { chip: "from-[#1e3a8a] via-[#3730a3] to-[#4c1d95]", bar: "from-blue-300 via-indigo-300 to-violet-300" },
-  blue: { chip: "from-[#0c4a6e] via-[#1d4ed8] to-[#3730a3]", bar: "from-sky-300 via-blue-300 to-indigo-300" },
-  emerald: { chip: "from-[#064e3b] via-[#0f766e] to-[#0e7490]", bar: "from-emerald-300 via-teal-300 to-cyan-300" },
-  green: { chip: "from-[#14532d] via-[#15803d] to-[#0f766e]", bar: "from-lime-300 via-green-300 to-emerald-300" },
-  crimson: { chip: "from-[#4c0519] via-[#881337] to-[#be123c]", bar: "from-rose-300 via-pink-300 to-fuchsia-300" },
+  indigo: { chip: "from-indigo-500 to-violet-600", bar: "from-blue-300 via-indigo-300 to-violet-300", a: "bg-indigo-600/60", b: "bg-orange-500/35" },
+  blue: { chip: "from-sky-500 to-blue-700", bar: "from-sky-300 via-blue-300 to-indigo-300", a: "bg-blue-600/60", b: "bg-cyan-400/30" },
+  emerald: { chip: "from-emerald-500 to-teal-700", bar: "from-emerald-300 via-teal-300 to-cyan-300", a: "bg-emerald-500/45", b: "bg-indigo-600/45" },
+  green: { chip: "from-green-500 to-emerald-700", bar: "from-lime-300 via-green-300 to-emerald-300", a: "bg-green-500/45", b: "bg-amber-400/25" },
+  crimson: { chip: "from-rose-500 to-red-700", bar: "from-rose-300 via-pink-300 to-fuchsia-300", a: "bg-rose-600/55", b: "bg-orange-500/30" },
 };
 
 function CardHeader({ icon: Icon, title, subtitle, right, theme = "indigo" }) {
   const h = HEAD[theme] || HEAD.indigo;
   return (
-    <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
-      <span className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${h.bar}`} />
-      <div className="flex items-center gap-3 min-w-0">
+    <div className="relative isolate mb-4 flex items-center justify-between gap-3 overflow-hidden bg-[#070f2b] px-5 py-4">
+      <span aria-hidden className={`pointer-events-none absolute -left-10 -top-16 -z-10 h-40 w-56 rounded-full ${h.a} blur-3xl`} />
+      <span aria-hidden className={`pointer-events-none absolute -right-10 -bottom-16 -z-10 h-36 w-48 rounded-full ${h.b} blur-3xl`} />
+      <InteractiveDots spacing={16} influence={90} strength={26} />
+      <span className={`absolute inset-x-0 bottom-0 h-px bg-gradient-to-r ${h.bar} opacity-60`} />
+      <div className="relative flex items-center gap-3 min-w-0">
         {Icon && (
-          <span className={`relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br ${h.chip} text-white shadow-lg ring-1 ring-inset ring-white/20 shrink-0`}>
+          <span className={`relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br ${h.chip} text-white shadow-lg ring-1 ring-inset ring-white/25 shrink-0`}>
             <span className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
             <Icon className="h-[18px] w-[18px]" strokeWidth={2.2} />
           </span>
         )}
         <div className="min-w-0">
-          <h3 className="text-sm font-extrabold text-[#0a1e4d] leading-tight truncate">{title}</h3>
-          {subtitle && <p className="text-[11px] text-slate-500 font-medium mt-0.5">{subtitle}</p>}
+          <h3 className="text-sm font-extrabold text-white leading-tight truncate">{title}</h3>
+          {subtitle && <p className="text-[11px] text-white/60 font-medium mt-0.5">{subtitle}</p>}
         </div>
       </div>
-      {right}
+      {right && <div className="relative shrink-0">{right}</div>}
     </div>
   );
 }
@@ -110,9 +114,11 @@ function CardHeader({ icon: Icon, title, subtitle, right, theme = "indigo" }) {
 // ── 1. Hero: the approver's actionable number ────────────────────────────────
 export function QueueHeroCard({ pending, persons, vehicles, companies, avgApprovalMins, myProcessed, loading, mineLoading }) {
   return (
-    <div className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-[#0a1e4d] via-[#0f2a66] to-[#163a85] p-5 text-white shadow-[0_14px_36px_-16px_rgba(10,30,77,0.6)] ring-1 ring-inset ring-white/10 flex flex-col min-h-[300px]">
-      <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-orange-500/20 blur-3xl" />
-      <div className="pointer-events-none absolute -left-10 bottom-0 h-40 w-40 rounded-full bg-sky-400/10 blur-3xl" />
+    <div className="relative isolate overflow-hidden rounded-2xl bg-[#070f2b] p-5 text-white shadow-[0_24px_50px_-24px_rgba(10,30,77,0.9)] ring-1 ring-inset ring-white/10 flex flex-col min-h-[300px]">
+      <div className="pointer-events-none absolute -left-16 -top-20 -z-10 h-64 w-64 rounded-full bg-indigo-600/60 blur-3xl" />
+      <div className="pointer-events-none absolute -right-10 top-8 -z-10 h-56 w-56 rounded-full bg-orange-500/40 blur-3xl" />
+      <div className="pointer-events-none absolute bottom-[-30%] left-1/3 -z-10 h-52 w-52 rounded-full bg-fuchsia-500/20 blur-3xl" />
+      <InteractiveDots />
 
       <div className="relative flex items-center justify-between gap-2">
         <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-100/80">Awaiting your clearance</p>
@@ -229,7 +235,7 @@ export function ApplicationsTrendChart({ data, loading }) {
         title="Applications received — last 14 days"
         subtitle="By current status · not affected by the period filter"
         right={
-          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 shrink-0" role="group" aria-label="Chart or table view">
+          <div className="inline-flex rounded-lg bg-white/10 p-0.5 ring-1 ring-white/15 shrink-0" role="group" aria-label="Chart or table view">
             {[
               { k: "chart", icon: BarChart3, label: "Chart" },
               { k: "table", icon: Table2, label: "Table" },
@@ -239,7 +245,7 @@ export function ApplicationsTrendChart({ data, loading }) {
                 type="button"
                 aria-pressed={view === k}
                 onClick={() => setView(k)}
-                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${view === k ? "bg-white text-[#0a1e4d] shadow-sm" : "text-slate-500 hover:text-[#0a1e4d]"}`}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${view === k ? "bg-white text-[#0a1e4d] shadow-sm" : "text-white/70 hover:text-white"}`}
               >
                 <I className="h-3 w-3" />
                 {label}
@@ -589,7 +595,7 @@ export function BlacklistByTypeCard({ byType, active, pending, loading }) {
         title="Blacklist by entity type"
         subtitle="Restriction records, largest first"
         right={
-          <Link href="/traffic_approval/blacklist" className="shrink-0 rounded-full bg-gradient-to-r from-[#0a1e4d] to-[#1d4ed8] px-3 py-1.5 text-[11px] font-bold text-white shadow-md ring-1 ring-inset ring-white/20 transition-transform hover:-translate-y-0.5">
+          <Link href="/traffic_approval/blacklist" className="shrink-0 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-md shadow-orange-500/30 ring-1 ring-inset ring-white/25 transition-transform hover:-translate-y-0.5">
             Manage
           </Link>
         }
@@ -647,7 +653,7 @@ export function TopCompaniesCard({ companies, loading }) {
         title="Top companies by pass value"
         subtitle="Largest first · hover a row for its pass count"
         right={
-          <Link href="/traffic_approval/revenue" className="shrink-0 rounded-full bg-gradient-to-r from-[#0a1e4d] to-[#1d4ed8] px-3 py-1.5 text-[11px] font-bold text-white shadow-md ring-1 ring-inset ring-white/20 transition-transform hover:-translate-y-0.5">
+          <Link href="/traffic_approval/revenue" className="shrink-0 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-md shadow-orange-500/30 ring-1 ring-inset ring-white/25 transition-transform hover:-translate-y-0.5">
             Revenue
           </Link>
         }

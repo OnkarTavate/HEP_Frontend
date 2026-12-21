@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import axios from "axios";
@@ -55,6 +55,8 @@ import {
   CreditCard,
   BadgeCheck,
   ShieldCheck,
+  LayoutGrid,
+  Wand2,
 } from "lucide-react";
 import {
   QueueHeroCard,
@@ -64,6 +66,70 @@ import {
   BlacklistByTypeCard,
   TopCompaniesCard,
 } from "@/components/dashboard/TrafficInsights";
+import ModernDashboard from "./_components/ModernDashboard";
+import InteractiveDots from "@/components/dashboard/InteractiveDots";
+
+// ── Dashboard view preference (Classic ↔ Modern), remembered per browser ──
+const VIEW_KEY = "traffic_dashboard_view";
+const VIEW_EVENT = "traffic-dashboard-view";
+const subscribeView = (cb) => {
+  window.addEventListener("storage", cb);
+  window.addEventListener(VIEW_EVENT, cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener(VIEW_EVENT, cb);
+  };
+};
+const readView = () => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "modern" ? "modern" : "classic";
+  } catch {
+    return "classic";
+  }
+};
+const saveView = (v) => {
+  try {
+    localStorage.setItem(VIEW_KEY, v);
+  } catch {
+    /* storage unavailable — the switch still applies for this render */
+  }
+  window.dispatchEvent(new Event(VIEW_EVENT));
+};
+const VIEW_OPTIONS = [
+  { key: "classic", label: "Classic", icon: LayoutGrid },
+  { key: "modern", label: "Modern", icon: Wand2 },
+];
+
+function ViewSwitch({ view, onChange }) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Dashboard design"
+      className="relative grid grid-cols-2 rounded-xl bg-white/10 p-1 ring-1 ring-inset ring-white/15 backdrop-blur"
+    >
+      <span
+        aria-hidden
+        className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-[0_6px_16px_-6px_rgba(0,0,0,0.45)] transition-transform duration-300 ease-out ${view === "modern" ? "translate-x-full" : "translate-x-0"}`}
+      />
+      {VIEW_OPTIONS.map(({ key, label, icon: Icon }) => {
+        const active = view === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(key)}
+            className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-extrabold transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 ${active ? "text-[#0a1e4d]" : "text-white/75 hover:text-white"}`}
+          >
+            <Icon className={`h-3.5 w-3.5 ${active && key === "modern" ? "text-orange-500" : ""}`} strokeWidth={2.4} />
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 const ADMIN_API =
   process.env.NEXT_PUBLIC_ADMIN_API || "http://localhost:5005/api";
@@ -284,9 +350,12 @@ function Panel({
   const th = themeOf(tone);
   return (
     <section className={`relative overflow-hidden ${CARD} flex flex-col ${className}`}>
-      <span className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${th.bar}`} />
-      <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-3 border-b border-slate-100">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="relative isolate flex items-center justify-between gap-2 overflow-hidden bg-[#070f2b] px-5 py-4">
+        <span aria-hidden className={`pointer-events-none absolute -left-10 -top-16 -z-10 h-40 w-56 rounded-full ${th.auroraA} blur-3xl`} />
+        <span aria-hidden className={`pointer-events-none absolute -right-10 -bottom-16 -z-10 h-36 w-48 rounded-full ${th.auroraB} blur-3xl`} />
+        <InteractiveDots spacing={16} influence={90} strength={26} />
+        <span className={`absolute inset-x-0 bottom-0 h-px bg-gradient-to-r ${th.bar} opacity-60`} />
+        <div className="relative flex items-center gap-3 min-w-0">
           {Icon && (
             <span className={`relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br ${th.card} text-white shadow-lg ring-1 ring-inset ring-white/20 shrink-0`}>
               <span className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
@@ -294,14 +363,14 @@ function Panel({
             </span>
           )}
           <div className="min-w-0">
-            <h3 className="text-sm font-extrabold text-[#0a1e4d] truncate leading-tight">{title}</h3>
-            {subtitle && <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">{subtitle}</p>}
+            <h3 className="text-sm font-extrabold text-white truncate leading-tight">{title}</h3>
+            {subtitle && <p className="text-[11px] text-white/60 font-medium truncate mt-0.5">{subtitle}</p>}
           </div>
         </div>
         {action && (
           <Link
             href={actionHref}
-            className={`text-[11px] font-bold text-white flex items-center gap-0.5 shrink-0 rounded-full bg-gradient-to-r ${th.card} px-3 py-1.5 shadow-md ring-1 ring-inset ring-white/20 transition-transform hover:-translate-y-0.5 group/link`}
+            className="relative text-[11px] font-bold text-white flex items-center gap-0.5 shrink-0 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-1.5 shadow-md shadow-orange-500/30 ring-1 ring-inset ring-white/25 transition-transform hover:-translate-y-0.5 group/link"
           >
             {action}
             <ChevronRight className="h-3 w-3 group-hover/link:translate-x-0.5 transition-transform" />
@@ -334,10 +403,12 @@ function MiniStat({
   return (
     <Wrapper
       {...wp}
-      className={`group/ms relative block isolate overflow-hidden rounded-xl bg-gradient-to-br ${th.card} px-3.5 py-3 text-white shadow-lg ring-1 ring-inset ring-white/15 transition-all duration-200 ${href ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-xl" : ""}`}
+      className={`group/ms relative block isolate overflow-hidden rounded-xl bg-[#070f2b] ${th.card} px-3.5 py-3 text-white shadow-lg ring-1 ring-inset ring-white/15 transition-all duration-200 ${href ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-xl" : ""}`}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-      <div className={`pointer-events-none absolute -right-5 -top-5 h-16 w-16 rounded-full ${th.glowA} blur-xl`} />
+      <div className={`pointer-events-none absolute -left-8 -top-10 -z-10 h-28 w-28 rounded-full ${th.auroraA} blur-2xl`} />
+      <div className={`pointer-events-none absolute -right-8 -bottom-10 -z-10 h-24 w-24 rounded-full ${th.auroraB} blur-2xl`} />
+      <InteractiveDots spacing={13} size={0.9} influence={70} strength={18} glow={false} />
       {Icon && (
         <div className="pointer-events-none absolute -right-1 -bottom-1 opacity-[0.09] group-hover/ms:opacity-[0.14] transition-opacity">
           <Icon className="h-12 w-12 text-white" strokeWidth={1.3} />
@@ -410,6 +481,8 @@ const sharePct = (part, whole) => (Number(whole) > 0 ? (Number(part || 0) / Numb
 
 const KPI_THEME = {
   indigo: {
+    auroraA: "bg-indigo-600/60",
+    auroraB: "bg-violet-500/35",
     card: "from-[#1e3a8a] via-[#3730a3] to-[#4c1d95] shadow-indigo-900/40 hover:shadow-indigo-700/50",
     glowA: "bg-blue-400/20",
     glowB: "bg-violet-500/20",
@@ -420,6 +493,8 @@ const KPI_THEME = {
     bar: "from-blue-300 via-indigo-300 to-violet-300",
   },
   blue: {
+    auroraA: "bg-blue-600/60",
+    auroraB: "bg-sky-400/30",
     card: "from-[#0c4a6e] via-[#1d4ed8] to-[#3730a3] shadow-blue-900/40 hover:shadow-blue-700/50",
     glowA: "bg-sky-400/20",
     glowB: "bg-indigo-500/20",
@@ -430,6 +505,8 @@ const KPI_THEME = {
     bar: "from-sky-300 via-blue-300 to-indigo-300",
   },
   cyan: {
+    auroraA: "bg-cyan-500/45",
+    auroraB: "bg-blue-600/40",
     card: "from-[#164e63] via-[#0e7490] to-[#0369a1] shadow-cyan-900/40 hover:shadow-cyan-700/50",
     glowA: "bg-cyan-300/20",
     glowB: "bg-sky-500/20",
@@ -440,6 +517,8 @@ const KPI_THEME = {
     bar: "from-cyan-300 via-sky-300 to-blue-300",
   },
   emerald: {
+    auroraA: "bg-emerald-500/45",
+    auroraB: "bg-cyan-500/30",
     card: "from-[#064e3b] via-[#0f766e] to-[#0e7490] shadow-emerald-900/40 hover:shadow-emerald-600/50",
     glowA: "bg-emerald-400/20",
     glowB: "bg-cyan-500/20",
@@ -450,6 +529,8 @@ const KPI_THEME = {
     bar: "from-emerald-300 via-teal-300 to-cyan-300",
   },
   green: {
+    auroraA: "bg-green-500/45",
+    auroraB: "bg-lime-400/25",
     card: "from-[#14532d] via-[#15803d] to-[#0f766e] shadow-green-900/40 hover:shadow-green-600/50",
     glowA: "bg-lime-300/20",
     glowB: "bg-emerald-500/20",
@@ -460,6 +541,8 @@ const KPI_THEME = {
     bar: "from-lime-300 via-green-300 to-emerald-300",
   },
   amber: {
+    auroraA: "bg-orange-500/55",
+    auroraB: "bg-amber-400/30",
     card: "from-[#92400e] via-[#c2410c] to-[#b91c1c] shadow-orange-900/40 hover:shadow-orange-600/50",
     glowA: "bg-amber-400/20",
     glowB: "bg-red-600/25",
@@ -470,6 +553,8 @@ const KPI_THEME = {
     bar: "from-amber-300 via-orange-300 to-red-300",
   },
   red: {
+    auroraA: "bg-red-600/55",
+    auroraB: "bg-orange-500/30",
     card: "from-[#7f1d1d] via-[#b91c1c] to-[#9f1239] shadow-red-900/40 hover:shadow-red-600/50",
     glowA: "bg-red-400/20",
     glowB: "bg-rose-600/25",
@@ -480,6 +565,8 @@ const KPI_THEME = {
     bar: "from-red-300 via-rose-300 to-pink-300",
   },
   crimson: {
+    auroraA: "bg-rose-600/55",
+    auroraB: "bg-fuchsia-600/35",
     card: "from-[#4c0519] via-[#881337] to-[#be123c] shadow-rose-950/40 hover:shadow-rose-700/50",
     glowA: "bg-rose-400/20",
     glowB: "bg-fuchsia-700/20",
@@ -520,11 +607,12 @@ function KpiCard({
   return (
     <Wrapper
       {...wp}
-      className={`group relative isolate overflow-hidden rounded-2xl bg-gradient-to-br ${t.card} p-5 text-white shadow-xl ring-1 ring-inset ring-white/15 min-h-[156px] flex flex-col justify-between transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${href ? "cursor-pointer hover:-translate-y-1.5 hover:shadow-2xl" : ""}`}
+      className={`group relative isolate overflow-hidden rounded-2xl bg-[#070f2b] ${t.card} p-5 text-white shadow-xl ring-1 ring-inset ring-white/15 min-h-[156px] flex flex-col justify-between transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${href ? "cursor-pointer hover:-translate-y-1.5 hover:shadow-2xl" : ""}`}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-      <div className={`pointer-events-none absolute -right-6 -top-6 h-28 w-28 rounded-full ${t.glowA} blur-2xl`} />
-      <div className={`pointer-events-none absolute -left-4 -bottom-4 h-20 w-20 rounded-full ${t.glowB} blur-xl`} />
+      <div className={`pointer-events-none absolute -left-12 -top-16 -z-10 h-48 w-48 rounded-full ${t.auroraA} blur-3xl`} />
+      <div className={`pointer-events-none absolute -right-10 -bottom-14 -z-10 h-40 w-40 rounded-full ${t.auroraB} blur-3xl`} />
+      <InteractiveDots spacing={16} influence={100} strength={30} />
       <div className="pointer-events-none absolute right-3 bottom-3 opacity-[0.08] group-hover:opacity-[0.13] transition-opacity duration-300">
         <Icon className="h-20 w-20 text-white" strokeWidth={1.2} />
       </div>
@@ -656,6 +744,14 @@ export default function TrafficManagerDashboard() {
   const [ledgerActiveTab, setLedgerActiveTab] = useState("transactions");
   const [expandedPassId, setExpandedPassId] = useState(null);
   const [copiedRef, setCopiedRef] = useState(null);
+  const view = useSyncExternalStore(subscribeView, readView, () => "classic");
+  const switchView = useCallback((v) => {
+    saveView(v);
+    toast.success(v === "modern" ? "Modern view" : "Classic view", {
+      description: "Your dashboard design preference is saved on this device.",
+      duration: 1800,
+    });
+  }, []);
 
 
   const copyToClipboard = useCallback((text) => {
@@ -1801,33 +1897,40 @@ export default function TrafficManagerDashboard() {
   return (
     <div className="relative space-y-5 font-sans text-slate-800 p-6 pb-8 bg-slate-50 min-h-screen">
       {/* HEADER STRIP */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0a1e4d] via-[#12275f] to-[#1b1856] ring-1 ring-inset ring-white/15 px-5 py-4 text-white shadow-[0_8px_24px_-10px_rgba(10,30,77,0.55)]">
+      <div className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-[#0a1e4d] via-[#12275f] to-[#1b1856] ring-1 ring-inset ring-white/15 px-4 py-4 sm:px-5 text-white shadow-[0_12px_32px_-14px_rgba(10,30,77,0.65)]">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-        <div className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-orange-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-orange-500/25 blur-3xl" />
+        <div className="pointer-events-none absolute left-1/3 -bottom-16 h-32 w-72 rounded-full bg-indigo-500/25 blur-3xl" />
+        <InteractiveDots spacing={16} influence={110} strength={30} />
         <div className="relative flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20 shrink-0">
-              <BarChart3 className="h-5 w-5 text-orange-300" />
+            <span className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-orange-400 to-amber-500 shadow-lg shadow-orange-500/30 ring-1 ring-white/25 shrink-0">
+              <BarChart3 className="h-5 w-5 text-white" strokeWidth={2.4} />
             </span>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-orange-200/80">
-                Traffic & Pass Section · Chennai Port Authority
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-orange-200/90 truncate">
+                Traffic &amp; Pass Section · Chennai Port Authority
               </p>
-              <h2 className="text-lg font-black tracking-tight text-white leading-tight">
+              <h2 className="text-base sm:text-lg font-black tracking-tight text-white leading-tight">
                 TRAFFIC – PASS OPERATIONAL SECTION DASHBOARD
               </h2>
             </div>
           </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-2.5 rounded-xl bg-white/10 px-3.5 py-2 ring-1 ring-inset ring-white/15">
-              <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            <div className="hidden sm:flex items-center gap-2 rounded-xl bg-emerald-400/10 px-3 py-2 ring-1 ring-inset ring-emerald-300/25">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
+              </span>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-200">Live</span>
             </div>
-            <div className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 ring-1 ring-inset ring-white/15">
+            <div className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-1.5 ring-1 ring-inset ring-white/15">
               <button
                 onClick={() => fetchAll(true)}
                 disabled={loading || refreshing}
                 title="Refresh dashboard data"
-                className="text-white/70 hover:text-white transition-colors disabled:opacity-50"
+                aria-label="Refresh dashboard data"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-white/75 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
               >
                 <RefreshCw
                   className={`h-4 w-4 ${loading || refreshing ? "animate-spin text-orange-300" : ""}`}
@@ -1848,6 +1951,7 @@ export default function TrafficManagerDashboard() {
                 )}
               </div>
             </div>
+            <ViewSwitch view={view} onChange={switchView} />
           </div>
         </div>
       </div>
@@ -1994,6 +2098,29 @@ export default function TrafficManagerDashboard() {
         </div>
       </div>
 
+      {view === "modern" ? (
+        <ModernDashboard
+          d={displayData}
+          loading={loading}
+          slowLoading={slowLoading}
+          mineLoading={mineLoading}
+          myProcessed={data.passMine}
+          periodLabel={filterRange.label + shiftLabel}
+          onOpenCompany={(c) => {
+            setSelectedLedgerCompany(c);
+            setLedgerSearchQuery("");
+            setLedgerStatusFilter("ALL");
+            setLedgerModeFilter("ALL");
+            setLedgerActiveTab("transactions");
+            setExpandedPassId(null);
+          }}
+          onOpenAllCompanies={() => {
+            setAllCompaniesSearch("");
+            setShowFullLedgerModal(true);
+          }}
+        />
+      ) : (
+      <>
       {/* 0. OVERVIEW — the approver's queue + 14-day intake trend */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <QueueHeroCard
@@ -2352,8 +2479,11 @@ export default function TrafficManagerDashboard() {
             ].map((item) => (
               <div
                 key={item.label}
-                className={`relative overflow-hidden rounded-xl bg-gradient-to-br ${item.grad} text-white shadow-lg px-3 py-2.5 ring-1 ring-inset ring-white/15 text-center`}
+                className={`relative isolate overflow-hidden bg-[#070f2b] rounded-xl text-white shadow-lg px-3 py-2.5 ring-1 ring-inset ring-white/15 text-center`}
               >
+                <span aria-hidden className={`pointer-events-none absolute -left-6 -top-8 -z-10 h-24 w-3/4 rounded-full bg-gradient-to-br ${item.grad} opacity-70 blur-2xl`} />
+                <span aria-hidden className={`pointer-events-none absolute -right-6 -bottom-8 -z-10 h-16 w-1/2 rounded-full bg-gradient-to-br ${item.grad} opacity-40 blur-2xl`} />
+                <InteractiveDots spacing={13} size={0.9} influence={70} strength={18} glow={false} />
                 <div className="flex items-center justify-center gap-1 mb-0.5">
                   <span className="text-xs">{item.icon}</span>
                   <p className="text-[9px] font-extrabold uppercase tracking-wider text-white/80">
@@ -2433,8 +2563,11 @@ export default function TrafficManagerDashboard() {
             ].map((r) => (
               <div
                 key={r.label}
-                className={`relative overflow-hidden flex items-center justify-between rounded-xl bg-gradient-to-br ${r.grad} text-white shadow-lg px-3 py-2.5 ring-1 ring-inset ring-white/15`}
+                className={`relative isolate overflow-hidden bg-[#070f2b] flex items-center justify-between rounded-xl text-white shadow-lg px-3 py-2.5 ring-1 ring-inset ring-white/15`}
               >
+                <span aria-hidden className={`pointer-events-none absolute -left-6 -top-8 -z-10 h-24 w-3/4 rounded-full bg-gradient-to-br ${r.grad} opacity-70 blur-2xl`} />
+                <span aria-hidden className={`pointer-events-none absolute -right-6 -bottom-8 -z-10 h-16 w-1/2 rounded-full bg-gradient-to-br ${r.grad} opacity-40 blur-2xl`} />
+                <InteractiveDots spacing={13} size={0.9} influence={70} strength={18} glow={false} />
                 <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/80 flex items-center gap-1">
                   <span>{r.icon}</span>
                   {r.label}
@@ -2799,8 +2932,11 @@ export default function TrafficManagerDashboard() {
               return (
                 <div
                   key={r.label}
-                  className={`relative overflow-hidden rounded-xl bg-gradient-to-br ${r.grad} text-white shadow-lg px-4 py-4 ring-1 ring-inset ring-white/15`}
+                  className={`relative isolate overflow-hidden bg-[#070f2b] rounded-xl text-white shadow-lg px-4 py-4 ring-1 ring-inset ring-white/15`}
                 >
+                <span aria-hidden className={`pointer-events-none absolute -left-6 -top-8 -z-10 h-24 w-3/4 rounded-full bg-gradient-to-br ${r.grad} opacity-70 blur-2xl`} />
+                <span aria-hidden className={`pointer-events-none absolute -right-6 -bottom-8 -z-10 h-16 w-1/2 rounded-full bg-gradient-to-br ${r.grad} opacity-40 blur-2xl`} />
+                <InteractiveDots spacing={13} size={0.9} influence={70} strength={18} glow={false} />
                   <div className="relative flex items-center justify-between mb-2">
                     <p className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-white/80 leading-tight">
                       {r.label}
@@ -3188,6 +3324,8 @@ export default function TrafficManagerDashboard() {
           </div>
         </Panel>
       </div>
+      </>
+      )}
 
       {/* MODAL 1: COMPANY REVENUE LEDGER DETAIL MODAL */}
       {activeModalCompany && (
