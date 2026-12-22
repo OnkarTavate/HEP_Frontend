@@ -343,26 +343,16 @@ export const MaterialTable = forwardRef(function MaterialTable({
         nextErrors.unit = "Please select a unit.";
       }
     } else {
-      // Non-returnables:
-      // If marked hazardous, quantity and unit are mandatory
-      if (isHazardous) {
-        if (!hasQty || isNaN(qtyNum) || qtyNum <= 0) {
-          nextErrors.quantity = "Quantity is mandatory for hazardous materials.";
-        }
-        if (!hasUnit) {
-          nextErrors.unit = "Unit is mandatory for hazardous materials.";
-        }
-      } else {
-        // Non-hazardous: quantity and unit are optional when omitted, but co-dependent if either is entered
-        if (hasUnit && (!hasQty || isNaN(qtyNum) || qtyNum <= 0)) {
-          nextErrors.quantity = "Please enter quantity for the selected unit.";
-        } else if (hasQty && (isNaN(qtyNum) || qtyNum <= 0)) {
-          nextErrors.quantity = "Please enter a valid quantity.";
-        }
-
-        if (hasQty && !hasUnit) {
-          nextErrors.unit = "Please select a unit.";
-        }
+      // Non-returnables: quantity and unit are mandatory for both hazardous and non-hazardous
+      if (!hasQty || isNaN(qtyNum) || qtyNum <= 0) {
+        nextErrors.quantity = isHazardous
+          ? "Quantity is mandatory for hazardous materials."
+          : "Please enter a valid quantity.";
+      }
+      if (!hasUnit) {
+        nextErrors.unit = isHazardous
+          ? "Unit is mandatory for hazardous materials."
+          : "Please select a unit.";
       }
     }
 
@@ -553,7 +543,7 @@ export const MaterialTable = forwardRef(function MaterialTable({
             type="number"
             min="1"
             value={draft.quantity}
-            placeholder={returnable || draft.isHazardous ? "e.g. 10" : "Optional"}
+            placeholder="e.g. 10"
             className={`${rowInputCls} text-center`}
             aria-invalid={Boolean(errors.quantity)}
             aria-describedby={
@@ -584,11 +574,7 @@ export const MaterialTable = forwardRef(function MaterialTable({
             }
           >
             <option value="">
-              {unitsLoading
-                ? "Loading…"
-                : returnable || draft.isHazardous
-                ? "Select unit"
-                : "Select unit (optional)"}
+              {unitsLoading ? "Loading…" : "Select unit"}
             </option>
 
             {units.map((unit) => (
@@ -711,7 +697,7 @@ export const MaterialTable = forwardRef(function MaterialTable({
             <p className="mt-1 text-xs leading-5 text-slate-500">
               {returnable
                 ? "Materials that will be taken out later. Quantity and unit are required."
-                : "Materials that will remain or be consumed. Quantity and unit are optional for non-hazardous materials, mandatory for hazardous."}
+                : "Materials that will remain or be consumed. Quantity and unit are required."}
             </p>
           </div>
         </div>

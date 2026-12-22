@@ -931,25 +931,17 @@ function MaterialPassDetailModal({
       toast.error("Item name is required");
       return;
     }
-    const isNonRet = meta.key === "nonReturnable";
     const qtyStr = String(newItemQty || "").trim();
     const hasQty = qtyStr !== "";
     const q = hasQty ? Number(qtyStr) : null;
 
-    if (newItemHazardous || !isNonRet) {
-      if (!hasQty || !q || q <= 0) {
-        toast.error(`Please enter a valid positive quantity${newItemHazardous ? " for hazardous material" : ""}`);
-        return;
-      }
-      if (!newItemUnitId) {
-        toast.error(`Please select a unit${newItemHazardous ? " for hazardous material" : ""}`);
-        return;
-      }
-    } else {
-      if (hasQty && (!q || q <= 0)) {
-        toast.error("Please enter a valid positive quantity");
-        return;
-      }
+    if (!hasQty || !q || q <= 0) {
+      toast.error(`Please enter a valid positive quantity${newItemHazardous ? " for hazardous material" : ""}`);
+      return;
+    }
+    if (!newItemUnitId) {
+      toast.error(`Please select a unit${newItemHazardous ? " for hazardous material" : ""}`);
+      return;
     }
 
     const selUnit = unitsList.find((u) => String(u.id) === String(newItemUnitId));
@@ -1132,30 +1124,28 @@ function MaterialPassDetailModal({
               </div>
               <div>
                 <label className="text-[11px] font-bold text-slate-700 mb-1 block">
-                  Quantity {newItemHazardous || meta.key !== "nonReturnable" ? "*" : "(Optional)"}
+                  Quantity *
                 </label>
                 <input
                   type="number"
                   min={1}
-                  required={newItemHazardous || meta.key !== "nonReturnable"}
+                  required
                   value={newItemQty}
                   onChange={(e) => setNewItemQty(e.target.value)}
-                  placeholder={newItemHazardous || meta.key !== "nonReturnable" ? "1" : "Optional"}
+                  placeholder="1"
                   className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:border-orange-500 font-bold"
                 />
               </div>
               <div>
                 <label className="text-[11px] font-bold text-slate-700 mb-1 block">
-                  Unit {newItemHazardous || meta.key !== "nonReturnable" ? "*" : "(Optional)"}
+                  Unit *
                 </label>
                 <select
                   value={newItemUnitId}
                   onChange={(e) => setNewItemUnitId(e.target.value)}
                   className="w-full h-9 px-2 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:border-orange-500 font-medium"
                 >
-                  {!newItemHazardous && meta.key === "nonReturnable" && (
-                    <option value="">Select unit (optional)</option>
-                  )}
+                  <option value="">Select unit</option>
                   {unitsList.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.name || u.unitName}

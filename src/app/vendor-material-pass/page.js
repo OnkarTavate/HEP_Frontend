@@ -535,9 +535,7 @@ function MaterialTable({
             inputMode="decimal"
             value={draft.requestedQty}
             maxLength={19}
-            placeholder={
-              returnable || draft.isHazardous ? "e.g. 10" : "Optional"
-            }
+            placeholder="e.g. 10"
             className={rowInputCls}
             aria-invalid={Boolean(
               errors.requestedQty
@@ -584,11 +582,7 @@ function MaterialTable({
             }
           >
             <option value="">
-              {unitsLoading
-                ? "Loading…"
-                : returnable || draft.isHazardous
-                  ? "Select unit"
-                  : "Select unit (optional)"}
+              {unitsLoading ? "Loading…" : "Select unit"}
             </option>
 
             {units.map((unit) => (
@@ -712,7 +706,7 @@ function MaterialTable({
             <p className="mt-1 text-xs leading-5 text-slate-500">
               {returnable
                 ? "Materials that will be taken out later. Quantity and unit are required."
-                : "Materials that will remain or be consumed. Quantity and unit are mandatory for hazardous materials, and optional otherwise."}
+                : "Materials that will remain or be consumed. Quantity and unit are required."}
             </p>
           </div>
         </div>

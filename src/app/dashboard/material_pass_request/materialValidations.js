@@ -91,45 +91,23 @@ export const nonReturnableMaterialSchema = z.object({
     const hasQty = data.quantity !== null && data.quantity !== undefined;
     const hasUnit = data.unit !== null && data.unit !== undefined && Number(data.unit) > 0;
 
-    if (isHazardous) {
-        if (!hasQty || data.quantity <= 0) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["quantity"],
-                message: "Quantity is mandatory for hazardous materials."
-            });
-        }
-        if (!hasUnit) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["unit"],
-                message: "Unit is mandatory for hazardous materials."
-            });
-        }
-    } else {
-        if (hasQty && data.quantity <= 0) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["quantity"],
-                message: "Please enter a valid quantity."
-            });
-        }
-
-        if (hasUnit && (!hasQty || data.quantity <= 0)) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["quantity"],
-                message: "Please enter quantity for the selected unit."
-            });
-        }
-
-        if (hasQty && !hasUnit) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["unit"],
-                message: "Please select a unit."
-            });
-        }
+    if (!hasQty || data.quantity <= 0) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["quantity"],
+            message: isHazardous
+                ? "Quantity is mandatory for hazardous materials."
+                : "Please enter a valid quantity."
+        });
+    }
+    if (!hasUnit) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["unit"],
+            message: isHazardous
+                ? "Unit is mandatory for hazardous materials."
+                : "Please select a Unit."
+        });
     }
 });
 
