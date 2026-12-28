@@ -1645,15 +1645,29 @@ export default function MaterialPassPage() {
     }
   }, [viewingDocUrl]);
 
-  const handleViewDoc = (passRequestId, documentType, staticPath) => {
+  const handleViewDoc = async (passRequestId, documentType, staticPath) => {
     // Check if the file is an image based on its extension
     const isImg = staticPath && /\.(jpe?g|png|gif|webp)$/i.test(staticPath);
     setIsImage(!!isImg);
 
-    // NOTE: backend endpoint TBD — mirrors the pattern used for regular passes
-    setViewingDocUrl(
-      `${AGENT_API}/material-pass/viewMaterialPassDocument?passRequestId=${passRequestId}&documentType=${documentType}`,
-    );
+    try {
+      const token = localStorage.getItem("accessToken");
+      const response = await axios.get(
+        `${AGENT_API}/material-pass/viewMaterialPassDocument?passRequestId=${passRequestId}&documentType=${encodeURIComponent(documentType)}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          responseType: "blob",
+        },
+      );
+      if (viewingDocUrl && String(viewingDocUrl).startsWith("blob:")) {
+        URL.revokeObjectURL(viewingDocUrl);
+      }
+      const blobUrl = URL.createObjectURL(response.data);
+      setViewingDocUrl(blobUrl);
+    } catch (err) {
+      console.error("Error loading document:", err);
+      toast.error(err.response?.data?.message || "Failed to load document.");
+    }
   };
 
   const fetchPassRequests = useCallback(
@@ -5047,6 +5061,9 @@ export default function MaterialPassPage() {
                 </button>
                 <button
                   onClick={() => {
+                    if (viewingDocUrl && String(viewingDocUrl).startsWith("blob:")) {
+                      URL.revokeObjectURL(viewingDocUrl);
+                    }
                     setViewingDocUrl(null);
                     setIsFullscreen(false);
                   }}

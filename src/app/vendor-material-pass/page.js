@@ -68,8 +68,6 @@ const API_BASE = (
 const LINK_URL =
   `${API_BASE}/vendor-material-pass/public/vendor-links`;
 
-const UNITS_URL = `${API_BASE}/material-pass/units`;
-
 const EXCLUDED_UNIT_NAMES = new Set([
   "milligram",
   "millimeter",
@@ -1124,17 +1122,21 @@ export default function VendorMaterialApplyPage() {
     setUnitsError("");
 
     try {
-      if (!API_BASE) {
+      const token = readToken();
+      if (!API_BASE || !token) {
         throw new Error(
           "The application service is not configured."
         );
       }
 
-      const response = await axios.get(UNITS_URL, {
-        signal: controller.signal,
-        withCredentials: false,
-        timeout: 20000,
-      });
+      const response = await axios.get(
+        `${LINK_URL}/${encodeURIComponent(token)}/units`,
+        {
+          signal: controller.signal,
+          withCredentials: false,
+          timeout: 20000,
+        }
+      );
 
       if (controller.signal.aborted) {
         return;
@@ -1271,7 +1273,7 @@ export default function VendorMaterialApplyPage() {
               ...prev,
               vehicleNumber: reqData.vehicleNumber || "",
               personName: reqData.personName || "",
-              aadhaarNumber: reqData.aadhaarNumber || "",
+              aadhaarNumber: "",
               vendorRemarks: reqData.vendorRemarks || "",
               permittedGateIds: reqData.permittedGateIds?.length ? reqData.permittedGateIds.map(Number) : prev.permittedGateIds,
               agreed: true,

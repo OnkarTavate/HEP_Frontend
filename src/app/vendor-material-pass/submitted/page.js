@@ -975,9 +975,11 @@ export default function VendorSubmittedRequestsPage() {
     setPrintingId(request.id);
     try {
       const token = readToken();
-      const qrUrl = token
-        ? `${API_BASE}/public/vendor-links/${token}/requests/${request.id}/qr-pdf`
-        : `${QR_API}/qr/vendor-material-pass-qr/${request.id}`;
+      if (!token) {
+        alert("Your vendor session token is missing. Please reopen the link from your email.");
+        return;
+      }
+      const qrUrl = `${API_BASE}/vendor-material-pass/public/vendor-links/${encodeURIComponent(token)}/requests/${request.id}/qr-pdf`;
 
       const response = await axios.get(qrUrl, {
         responseType: "blob",

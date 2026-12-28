@@ -136,14 +136,18 @@ export default function AdminLayout({ children }) {
   useEffect(() => {
     let isMounted = true;
     const fetchGateRole = async () => {
+      const token =
+        typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+      if (!token) return;
+      const headers = { Authorization: `Bearer ${token}` };
       try {
-        const res = await axios.get(`${AGENT_API}/material-pass/gate-role`);
+        const res = await axios.get(`${AGENT_API}/material-pass/gate-role`, { headers });
         if (isMounted && res.data?.roleId) {
           setGateRoleId(Number(res.data.roleId));
         }
       } catch {
         try {
-          const res = await axios.get(`${ADMIN_API}/material-pass/gate-role`);
+          const res = await axios.get(`${ADMIN_API}/material-pass/gate-role`, { headers });
           if (isMounted && res.data?.roleId) {
             setGateRoleId(Number(res.data.roleId));
           }

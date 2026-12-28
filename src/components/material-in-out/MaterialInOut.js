@@ -383,16 +383,16 @@ export default function MaterialInOut({ portalType = "admin" }) {
       if (response.data && response.data.success && response.data.data) {
         const pass = response.data.data;
         const isExtended = Boolean(pass.isExtended || pass.is_extended);
-        const extType = String(pass.extensionType || "").toLowerCase().trim();
-        const isExitOnly =
-          extType === "exit only" ||
-          extType === "exit" ||
-          (Array.isArray(pass.extensionHistory) &&
-            pass.extensionHistory.some(
-              (e) =>
-                (e.approvalStatus || "").toLowerCase() === "approved" &&
-                String(e.type || "").toLowerCase().includes("exit")
-            ));
+        const approvedExts = Array.isArray(pass.extensionHistory)
+          ? pass.extensionHistory.filter(
+              (e) => (e.approvalStatus || "").toLowerCase() === "approved"
+            )
+          : [];
+        const latestApprovedExtType = approvedExts.length > 0
+          ? String(approvedExts[0].type || "").toLowerCase().trim()
+          : "";
+        const extType = latestApprovedExtType || String(pass.extensionType || "").toLowerCase().trim();
+        const isExitOnly = extType === "exit only" || extType === "exit";
 
         if (activeTab === "entry" && isExtended && isExitOnly) {
           const msg = "This material pass has been extended for EXIT ONLY. Entry into port is not permitted.";

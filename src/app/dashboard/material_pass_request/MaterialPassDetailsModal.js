@@ -787,13 +787,28 @@ export default function MaterialPassDetailsModal({
 
   // New — for request-level documents (Requisition Letter / Work Order),
   // streamed via the backend's viewMaterialPassDocument endpoint.
-  const handleViewRequestDoc = (passRequestId, documentType, staticPath) => {
+  const handleViewRequestDoc = async (passRequestId, documentType, staticPath) => {
     if (!staticPath) return;
     const isImg = /\.(jpe?g|png|gif|webp)$/i.test(staticPath);
     setIsImage(!!isImg);
-    setViewingDocUrl(
-      `${AGENT_API}/material-pass/viewMaterialPassDocument?passRequestId=${passRequestId}&documentType=${documentType}`,
-    );
+    try {
+      const token = localStorage.getItem("accessToken");
+      const response = await axios.get(
+        `${AGENT_API}/material-pass/viewMaterialPassDocument?passRequestId=${passRequestId}&documentType=${encodeURIComponent(documentType)}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          responseType: "blob",
+        },
+      );
+      if (viewingDocUrl && String(viewingDocUrl).startsWith("blob:")) {
+        URL.revokeObjectURL(viewingDocUrl);
+      }
+      const blobUrl = URL.createObjectURL(response.data);
+      setViewingDocUrl(blobUrl);
+    } catch (err) {
+      console.error("Error loading document:", err);
+      toast.error(err.response?.data?.message || "Failed to load document.");
+    }
   };
 
   if (!pass) return null;
@@ -1370,6 +1385,9 @@ export default function MaterialPassDetailsModal({
                 </button>
                 <button
                   onClick={() => {
+                    if (viewingDocUrl && String(viewingDocUrl).startsWith("blob:")) {
+                      URL.revokeObjectURL(viewingDocUrl);
+                    }
                     setViewingDocUrl(null);
                     setIsFullscreen(false);
                   }}

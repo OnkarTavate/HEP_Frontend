@@ -238,11 +238,23 @@ export default function EditRevertedPassModal({ pass, onClose, onResubmitSuccess
     toast.success(`${TYPE_META[editingType].label} updated.`);
   };
 
-  const handleViewRequestDoc = (passRequestId, documentType) => {
-    window.open(
-      `${AGENT_API}/material-pass/viewMaterialPassDocument?passRequestId=${passRequestId}&documentType=${documentType}`,
-      "_blank"
-    );
+  const handleViewRequestDoc = async (passRequestId, documentType) => {
+    try {
+      const token = localStorage.getItem("accessToken");
+      const response = await axios.get(
+        `${AGENT_API}/material-pass/viewMaterialPassDocument?passRequestId=${passRequestId}&documentType=${encodeURIComponent(documentType)}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          responseType: "blob",
+        }
+      );
+      const blobUrl = URL.createObjectURL(response.data);
+      window.open(blobUrl, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (err) {
+      console.error("Failed to open document:", err);
+      toast.error(err.response?.data?.message || "Failed to load document.");
+    }
   };
 
   const handleResubmit = async () => {
