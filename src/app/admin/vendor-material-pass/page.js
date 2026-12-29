@@ -452,14 +452,8 @@ function validateForm(form, masters) {
    Create link form
 ------------------------------------------------------------------- */
 
-function CreateLinkForm({ onCreated, isTrafficDeptUser = false }) {
+function CreateLinkForm({ onCreated }) {
   const [form, setForm] = useState(initialForm);
-
-  useEffect(() => {
-    if (isTrafficDeptUser && form.requiresTrafficApproval) {
-      setForm((prev) => ({ ...prev, requiresTrafficApproval: false }));
-    }
-  }, [isTrafficDeptUser, form.requiresTrafficApproval]);
   const [masters, setMasters] = useState({
     gates: [],
     purposes: [],
@@ -1258,69 +1252,63 @@ function CreateLinkForm({ onCreated, isTrafficDeptUser = false }) {
               <SectionTitle
                 number="4"
                 title="Further Approval Process"
-                description={
-                  isTrafficDeptUser
-                    ? "Approval sequence for vendor requests submitted through this link."
-                    : "Choose whether Traffic approval is required for requests submitted through this link."
-                }
+                description="Choose whether Traffic (ATM) approval is required for requests submitted through this link."
               />
 
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 transition">
-                {!isTrafficDeptUser && (
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p
-                        id="material-traffic-label"
-                        className="text-sm font-semibold text-slate-900"
-                      >
-                        Include Traffic in the flow
-                      </p>
-                      <p
-                        id="material-traffic-hint"
-                        className="mt-1 text-xs leading-5 text-slate-600"
-                      >
-                        {form.requiresTrafficApproval
-                          ? "Traffic approval is included before CISF approval."
-                          : "Requests proceed to CISF after the other required approvals."}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={form.requiresTrafficApproval}
-                      aria-labelledby="material-traffic-label"
-                      aria-describedby="material-traffic-hint"
-                      onClick={() =>
-                        update(
-                          "requiresTrafficApproval",
-                          !form.requiresTrafficApproval
-                        )
-                      }
-                      className={
-                        "relative inline-flex h-7 w-12 shrink-0 items-center " +
-                        "rounded-full transition focus-visible:outline-none " +
-                        "focus-visible:ring-4 focus-visible:ring-orange-500/25 " +
-                        "disabled:cursor-not-allowed " +
-                        (form.requiresTrafficApproval
-                          ? "bg-orange-600"
-                          : "bg-slate-300")
-                      }
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p
+                      id="material-traffic-label"
+                      className="text-sm font-semibold text-slate-900"
                     >
-                      <span
-                        aria-hidden="true"
-                        className={
-                          "h-5 w-5 rounded-full bg-white shadow-sm transition-transform " +
-                          (form.requiresTrafficApproval
-                            ? "translate-x-6"
-                            : "translate-x-1")
-                        }
-                      />
-                    </button>
+                      Include Traffic (ATM) in the flow
+                    </p>
+                    <p
+                      id="material-traffic-hint"
+                      className="mt-1 text-xs leading-5 text-slate-600"
+                    >
+                      {form.requiresTrafficApproval
+                        ? "Traffic (ATM) approval is included before CISF approval."
+                        : "Requests proceed to CISF after the other required approvals."}
+                    </p>
                   </div>
-                )}
 
-                <div className={`flex flex-wrap items-center gap-2 text-[11px] font-medium ${isTrafficDeptUser ? "" : "mt-4 border-t border-slate-200/70 pt-3"}`}>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={form.requiresTrafficApproval}
+                    aria-labelledby="material-traffic-label"
+                    aria-describedby="material-traffic-hint"
+                    onClick={() =>
+                      update(
+                        "requiresTrafficApproval",
+                        !form.requiresTrafficApproval
+                      )
+                    }
+                    className={
+                      "relative inline-flex h-7 w-12 shrink-0 items-center " +
+                      "rounded-full transition focus-visible:outline-none " +
+                      "focus-visible:ring-4 focus-visible:ring-orange-500/25 " +
+                      "disabled:cursor-not-allowed " +
+                      (form.requiresTrafficApproval
+                        ? "bg-orange-600"
+                        : "bg-slate-300")
+                    }
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={
+                        "h-5 w-5 rounded-full bg-white shadow-sm transition-transform " +
+                        (form.requiresTrafficApproval
+                          ? "translate-x-6"
+                          : "translate-x-1")
+                      }
+                    />
+                  </button>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3 text-[11px] font-medium">
                   <span className="rounded-md bg-white px-2 py-1 text-slate-700 ring-1 ring-slate-200">
                     Department
                   </span>
@@ -1330,10 +1318,10 @@ function CreateLinkForm({ onCreated, isTrafficDeptUser = false }) {
                   </span>
                   <span className="text-slate-400" aria-hidden="true">→</span>
 
-                  {!isTrafficDeptUser && form.requiresTrafficApproval && (
+                  {form.requiresTrafficApproval && (
                     <>
                       <span className="rounded-md bg-white px-2 py-1 text-slate-700 ring-1 ring-slate-200">
-                        Traffic
+                        Traffic (ATM)
                       </span>
                       <span className="text-slate-400" aria-hidden="true">→</span>
                     </>
@@ -2073,12 +2061,6 @@ export default function MaterialMovementLinkPage() {
     userRole === "approval" ||
     userRole === "department";
 
-  const isTrafficDeptUser = Boolean(
-    userDeptId === 9 ||
-    userDeptName.includes("traffic") ||
-    userRole.includes("traffic")
-  );
-
   const hasAccess = Boolean(
     currentUser && !isCisf && isAllowedDept && isApprovalRole
   );
@@ -2213,7 +2195,6 @@ export default function MaterialMovementLinkPage() {
           onCreated={() =>
             setRefreshKey((current) => current + 1)
           }
-          isTrafficDeptUser={isTrafficDeptUser}
         />
       </div>
 

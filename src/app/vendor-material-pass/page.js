@@ -2387,7 +2387,7 @@ export default function VendorMaterialApplyPage() {
                   <p className="mt-2 text-xs leading-5 text-slate-500">
                     Approval flow: Department
                     {hasHazardousItems ? " → Fire Safety" : ""}
-                    {link.requiresTrafficApproval ? " → Traffic" : ""}
+                    {link.requiresTrafficApproval ? " → Traffic (ATM)" : ""}
                     {" → CISF"}
                   </p>
                 </div>

@@ -1333,9 +1333,14 @@ const canRequestExtension = (pass, currentUser, isCisfApprover) => {
   const userDeptNum = Number(currentUser?.departmentId);
   const userRoleNorm = (currentUser?.role || "").toLowerCase().trim();
   const isAdmin = userRoleNorm.includes("admin") || userRoleNorm.includes("superadmin");
+  const isUserAtm = userRoleNorm === "atm" || userRoleNorm.includes("traffic manager");
+
+  if (!isAdmin && isUserAtm) {
+    return { eligible: false, reason: "Only the Concerned Department can request extension" };
+  }
 
   const passDeptId = Number(pass.concernedDepartmentId || pass.departmentId);
-  if (!isAdmin && userDeptNum && passDeptId && passDeptId !== userDeptNum) {
+  if (!isAdmin && (!userDeptNum || (passDeptId && passDeptId !== userDeptNum))) {
     return { eligible: false, reason: "Only the Concerned Department can request extension" };
   }
 
@@ -1958,17 +1963,10 @@ export default function MaterialPassPage() {
       ].includes(currentUser.role.toLowerCase()))
   );
 
-  // Check if the applicant's chosen concerned department is Traffic Department
-  const isConcernedDeptTraffic = Boolean(
-    Number(selectedRequest?.concernedDepartmentId) === 9 ||
-    (selectedRequest?.concernedDepartment || "").toLowerCase().includes("traffic")
-  );
-
-  // Check if the current user is in the Traffic Department
-  const isCurrentUserTraffic = Boolean(
-    Number(currentUser?.departmentId) === 9 ||
-    (currentUser?.departmentName || "").toLowerCase().includes("traffic") ||
-    (currentUser?.role || "").toLowerCase().includes("traffic")
+  // Check if the current user is ATM (Stage 3 Traffic reviewer — distinct from Traffic Department Approval role)
+  const isCurrentUserAtm = Boolean(
+    userRoleNorm === "atm" ||
+    userRoleNorm.includes("traffic manager")
   );
 
   // Has the pass moved past the initial Concerned Department stage?
@@ -1980,10 +1978,10 @@ export default function MaterialPassPage() {
     (!selectedRequest?.revertedToDepartment && Boolean(selectedRequest?.deptApprovedBy))
   );
 
-  // Traffic approver (reviewing Stage 3 traffic movement)
+  // Traffic approver (ATM reviewing Stage 3 Traffic approval movement)
   const isTrafficApprover = Boolean(
     currentStage === "PENDING_TRAFFIC_DEPARTMENT" ||
-    (!isSafetyApprover && !isCisfApprover && isCurrentUserTraffic && !isConcernedDeptTraffic)
+    (!isSafetyApprover && !isCisfApprover && isCurrentUserAtm)
   );
 
   // Authority to exclude items, edit approved quantities, or add items belongs ONLY to the Concerned Department
@@ -2007,7 +2005,7 @@ export default function MaterialPassPage() {
     userRoleNorm === "approval" ||
     userRoleNorm === "department";
 
-  const isPermittedDeptApprover = isAllowedDept && isApprovalRoleId;
+  const isPermittedDeptApprover = !isCurrentUserAtm && isAllowedDept && isApprovalRoleId;
 
   const isConcernedDeptApprover = Boolean(
     !isViewMode &&
@@ -2587,13 +2585,7 @@ export default function MaterialPassPage() {
         };
       });
 
-      const isConcernedDeptTraffic =
-        Number(selectedRequest?.concernedDepartmentId) === 9 ||
-        (selectedRequest?.concernedDepartment || "").toLowerCase().includes("traffic");
-
-      const finalTrafficApproval = isConcernedDeptTraffic
-        ? false
-        : isVendor
+      const finalTrafficApproval = isVendor
         ? Boolean(selectedRequest?.requiresTrafficApproval ?? selectedRequest?.linkRequiresTraffic ?? requiresTrafficApproval)
         : Boolean(requiresTrafficApproval);
 
@@ -4158,9 +4150,9 @@ export default function MaterialPassPage() {
                   selectedRequest?.vendorMaterialLinkId ||
                   workflowTab === "VENDOR"
                 );
-                // Only Concerned Department reviewer for REGISTERED USER passes can toggle "Include Traffic in the flow" on/off
+                // Only Concerned Department reviewer for REGISTERED USER passes can toggle "Include Traffic (ATM) in the flow" on/off
                 // For vendor link passes, traffic selection was already specified during link generation and cannot be modified here
-                const canToggleTraffic = !isVendor && isConcernedDeptApprover && !isConcernedDeptTraffic;
+                const canToggleTraffic = !isVendor && isConcernedDeptApprover;
 
                 const isItemExcluded = (m) =>
                   m?.approved === false ||
@@ -4176,7 +4168,7 @@ export default function MaterialPassPage() {
                 // Always use the real Concerned Department name for Stage 1!
                 const concernedDeptDisplayName =
                   selectedRequest?.concernedDepartment ||
-                  (isConcernedDeptTraffic ? "Traffic Department" : "Department");
+                  (Number(selectedRequest?.concernedDepartmentId) === 9 ? "Traffic Department" : "Department");
 
                 return (
                   <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 transition-all">
@@ -4201,32 +4193,30 @@ export default function MaterialPassPage() {
                     </div>
 
                     <p className="text-xs text-slate-500 mb-4">
-                      {isConcernedDeptTraffic
-                        ? "Traffic Department is the applicant's chosen Concerned Department. The request routes to safety verification (if hazardous) and then to CISF."
-                        : isVendor
+                      {isVendor
                         ? requiresTrafficApproval
-                          ? "Traffic approval was configured during link generation and is required before forwarding to CISF."
-                          : "Requests proceed to CISF after the other required approvals (Traffic approval was not included for this link)."
+                          ? "Traffic (ATM) approval was configured during link generation and is required before forwarding to CISF."
+                          : "Requests proceed to CISF after the other required approvals (Traffic (ATM) approval was not included for this link)."
                         : canToggleTraffic
-                        ? "Choose whether Traffic approval is required in the workflow before forwarding to CISF."
+                        ? "Choose whether Traffic (ATM) approval is required in the workflow before forwarding to CISF."
                         : requiresTrafficApproval
-                        ? "Traffic approval is included in the workflow before forwarding to CISF."
+                        ? "Traffic (ATM) approval is included in the workflow before forwarding to CISF."
                         : "Requests proceed to CISF after the other required approvals."}
                     </p>
 
                     <div
                       className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition-all"
                     >
-                      {/* ONLY show the "Include Traffic in the flow" toggle control for Registered Users during Concerned Dept review */}
+                      {/* ONLY show the "Include Traffic (ATM) in the flow" toggle control for Registered Users during Concerned Dept review */}
                       {canToggleTraffic && (
                         <div className="flex items-start justify-between gap-4">
                           <div>
                             <p className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                              Include Traffic in the flow
+                              Include Traffic (ATM) in the flow
                             </p>
                             <p className="mt-1 text-xs leading-5 text-slate-600">
                               {requiresTrafficApproval
-                                ? "Traffic approval is included before CISF approval."
+                                ? "Traffic (ATM) approval is included before CISF approval."
                                 : "Requests proceed to CISF after the other required approvals."}
                             </p>
                           </div>
@@ -4294,14 +4284,12 @@ export default function MaterialPassPage() {
                           !isRevertedToVendorStatus &&
                           stage === "PENDING_FIRE_SAFETY_OFFICER";
 
-                        // Stage 3: Traffic Department (if enabled and not traffic dept)
+                        // Stage 3: Traffic (ATM) if enabled
                         const isTrafficApproved =
                           requiresTrafficApproval &&
-                          !isConcernedDeptTraffic &&
                           (isFinalCompleted || stage === "PENDING_CISF_ASSISTANT_COMMANDANT");
                         const isTrafficCurrent =
                           requiresTrafficApproval &&
-                          !isConcernedDeptTraffic &&
                           !isTrafficApproved &&
                           !isFinalCompleted &&
                           !isRejectedStatus &&
@@ -4389,13 +4377,13 @@ export default function MaterialPassPage() {
                               </>
                             ) : null}
 
-                            {/* 3. Traffic Department */}
-                            {!isConcernedDeptTraffic && requiresTrafficApproval && (
+                            {/* 3. Traffic (ATM) */}
+                            {requiresTrafficApproval && (
                               <>
                                 {isTrafficApproved ? (
                                   <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-800 border border-emerald-300 ring-1 ring-emerald-200/80 shadow-2xs flex items-center gap-1.5 font-bold">
                                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                                    <span>Traffic Department</span>
+                                    <span>Traffic (ATM)</span>
                                     <span className="text-[9px] bg-emerald-200/70 text-emerald-900 px-1.5 py-0.5 rounded-full uppercase font-black tracking-wider">
                                       Approved
                                     </span>
@@ -4403,7 +4391,7 @@ export default function MaterialPassPage() {
                                 ) : isTrafficCurrent ? (
                                   <span className="rounded-lg bg-amber-100 px-2.5 py-1 text-amber-950 border border-amber-400 ring-2 ring-amber-400/50 shadow-2xs flex items-center gap-1.5 font-bold animate-pulse">
                                     <ShieldCheck className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                                    <span>Traffic Department</span>
+                                    <span>Traffic (ATM)</span>
                                     <span className="text-[9px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded-full uppercase font-black tracking-wider">
                                       In Review
                                     </span>
@@ -4411,7 +4399,7 @@ export default function MaterialPassPage() {
                                 ) : (
                                   <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-500 border border-slate-200 shadow-2xs flex items-center gap-1.5 font-medium">
                                     <ShieldCheck className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                                    <span>Traffic Department</span>
+                                    <span>Traffic (ATM)</span>
                                   </span>
                                 )}
                                 <ArrowRight className={`h-3.5 w-3.5 shrink-0 ${isTrafficApproved ? "text-emerald-500" : "text-slate-300"}`} />

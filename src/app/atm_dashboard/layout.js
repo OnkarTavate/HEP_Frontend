@@ -25,6 +25,7 @@ import {
   HelpCircle,
   ShieldBan,
   ShieldCheck,
+  PackageCheck,
   ChevronLeft,
   ChevronRight,
   ChevronRight as ChevronCrumb,
@@ -44,6 +45,7 @@ import {
   Mail,
   Phone,
   BarChart2,
+  BarChart3,
   Settings,
   CheckCircle,
   IndianRupee,
@@ -105,6 +107,20 @@ const navigationItems = [
     href: "/atm_dashboard/hep_rates",
     icon: IndianRupee,
     description: "Revise yearly Harbour Entry Permit charges (Individual / Vehicle / Cargo)",
+  },
+  {
+    name: "Material Pass Approvals",
+    short: "Material Pass",
+    href: "/atm_dashboard/material-pass",
+    icon: PackageCheck,
+    description: "Review and approve Traffic (ATM) stage material pass requests",
+  },
+  {
+    name: "Material Reports",
+    short: "Material Reports",
+    href: "/atm_dashboard/material-reports",
+    icon: BarChart3,
+    description: "View material pass analytics and movement reports",
   },
 ];
 

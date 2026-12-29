@@ -174,9 +174,11 @@ export default function MaterialReportsDashboard({ portalType = "admin" }) {
     }
   }, []);
 
-  const roleNorm = String(currentUser?.role || "").toLowerCase();
+  const roleNorm = String(currentUser?.role || "").toLowerCase().trim();
   const deptIdNum = Number(currentUser?.departmentId);
   const isBroadOfficer =
+    roleNorm === "atm" ||
+    roleNorm.includes("traffic manager") ||
     roleNorm.includes("admin") ||
     roleNorm.includes("safety") ||
     roleNorm.includes("conservator") ||
