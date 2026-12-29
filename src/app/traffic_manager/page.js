@@ -50,6 +50,7 @@ import {
   Eye,
   BadgeCheck,
 } from "lucide-react";
+import InteractiveDots from "@/components/dashboard/InteractiveDots";
 
 const ADMIN_API =
   process.env.NEXT_PUBLIC_ADMIN_API || "http://localhost:5005/api";
@@ -251,41 +252,170 @@ function SkeletonRows() {
 
 function EmptyRow({ label }) {
   return (
-    <div className="flex flex-col items-center justify-center py-8 gap-2 text-center">
-      <CheckCircle2 className="h-8 w-8 text-emerald-300" />
-      <p className="text-xs font-semibold text-slate-400">{label}</p>
+    <div className="flex items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-teal-50 px-3 py-7 ring-1 ring-emerald-100">
+      <div className="flex items-center gap-3 rounded-2xl bg-white/90 p-2.5 pr-4 shadow-[0_14px_32px_-18px_rgba(16,185,129,0.55)] ring-1 ring-emerald-100">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/30">
+          <CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={2.4} />
+        </span>
+        <div className="min-w-0 text-left">
+          <p className="text-[12px] font-black text-[#0a1e4d] leading-tight">All clear</p>
+          <p className="text-[11px] font-semibold text-slate-500 leading-snug">{label}</p>
+        </div>
+      </div>
     </div>
   );
 }
 
-const PANEL_ACCENT = {
-  navy: "from-[#0a1e4d] to-[#1b3a8a]",
-  orange: "from-orange-400 to-amber-500",
-  emerald: "from-emerald-400 to-teal-500",
-  blue: "from-blue-400 to-indigo-500",
-  sky: "from-sky-400 to-blue-500",
-  violet: "from-violet-400 to-purple-500",
-  red: "from-red-400 to-rose-500",
-  amber: "from-amber-400 to-orange-500",
-  rose: "from-rose-400 to-pink-500",
-  indigo: "from-indigo-400 to-violet-500",
-  teal: "from-teal-400 to-cyan-500",
-  cyan: "from-cyan-400 to-sky-500",
-};
-
 function SectionDivider({ label, icon: Icon }) {
   return (
-    <div className="flex items-center gap-3 pt-2 pb-1">
+    <div className="flex items-center gap-2.5 sm:gap-3 pt-3 sm:pt-4 pb-2">
       {Icon && (
-        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#0a1e4d]/8 text-[#0a1e4d] shrink-0">
+        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#0a1e4d] text-white shrink-0">
           <Icon className="h-3.5 w-3.5" />
         </span>
       )}
-      <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-slate-400">
+      <span className="min-w-0 text-[10.5px] sm:text-[11px] font-extrabold uppercase tracking-[0.12em] sm:tracking-[0.16em] leading-snug text-slate-500">
         {label}
       </span>
-      <div className="flex-1 h-px bg-gradient-to-r from-slate-200 to-transparent" />
+      <div className="flex-1 min-w-4 h-px bg-slate-200" />
     </div>
+  );
+}
+
+// Shared surface for every panel on the page.
+const CARD =
+  "rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-14px_rgba(15,23,42,0.14)]";
+
+// Midnight-aurora themes (same recipe as the Traffic Approval dashboard).
+const KPI_THEME = {
+  indigo: {
+    auroraA: "bg-indigo-600/60",
+    auroraB: "bg-violet-500/35",
+    card: "from-[#1e3a8a] via-[#3730a3] to-[#4c1d95] shadow-indigo-900/40 hover:shadow-indigo-700/50",
+    icon: "text-blue-200",
+    label: "text-blue-200/80",
+    sub: "text-blue-200/70",
+    bar: "from-blue-300 via-indigo-300 to-violet-300",
+  },
+  blue: {
+    auroraA: "bg-blue-600/60",
+    auroraB: "bg-sky-400/30",
+    card: "from-[#0c4a6e] via-[#1d4ed8] to-[#3730a3] shadow-blue-900/40 hover:shadow-blue-700/50",
+    icon: "text-sky-200",
+    label: "text-sky-200/80",
+    sub: "text-sky-200/70",
+    bar: "from-sky-300 via-blue-300 to-indigo-300",
+  },
+  cyan: {
+    auroraA: "bg-cyan-500/45",
+    auroraB: "bg-blue-600/40",
+    card: "from-[#164e63] via-[#0e7490] to-[#0369a1] shadow-cyan-900/40 hover:shadow-cyan-700/50",
+    icon: "text-cyan-200",
+    label: "text-cyan-200/80",
+    sub: "text-cyan-200/70",
+    bar: "from-cyan-300 via-sky-300 to-blue-300",
+  },
+  emerald: {
+    auroraA: "bg-emerald-500/45",
+    auroraB: "bg-cyan-500/30",
+    card: "from-[#064e3b] via-[#0f766e] to-[#0e7490] shadow-emerald-900/40 hover:shadow-emerald-600/50",
+    icon: "text-emerald-200",
+    label: "text-emerald-200/80",
+    sub: "text-emerald-200/70",
+    bar: "from-emerald-300 via-teal-300 to-cyan-300",
+  },
+  green: {
+    auroraA: "bg-green-500/45",
+    auroraB: "bg-lime-400/25",
+    card: "from-[#14532d] via-[#15803d] to-[#0f766e] shadow-green-900/40 hover:shadow-green-600/50",
+    icon: "text-lime-200",
+    label: "text-lime-200/80",
+    sub: "text-green-100/70",
+    bar: "from-lime-300 via-green-300 to-emerald-300",
+  },
+  amber: {
+    auroraA: "bg-orange-500/55",
+    auroraB: "bg-amber-400/30",
+    card: "from-[#92400e] via-[#c2410c] to-[#b91c1c] shadow-orange-900/40 hover:shadow-orange-600/50",
+    icon: "text-amber-200",
+    label: "text-amber-200/80",
+    sub: "text-orange-200/70",
+    bar: "from-amber-300 via-orange-300 to-red-300",
+  },
+  red: {
+    auroraA: "bg-red-600/55",
+    auroraB: "bg-orange-500/30",
+    card: "from-[#7f1d1d] via-[#b91c1c] to-[#9f1239] shadow-red-900/40 hover:shadow-red-600/50",
+    icon: "text-red-200",
+    label: "text-red-200/80",
+    sub: "text-red-200/70",
+    bar: "from-red-300 via-rose-300 to-pink-300",
+  },
+  crimson: {
+    auroraA: "bg-rose-600/55",
+    auroraB: "bg-fuchsia-600/35",
+    card: "from-[#4c0519] via-[#881337] to-[#be123c] shadow-rose-950/40 hover:shadow-rose-700/50",
+    icon: "text-rose-200",
+    label: "text-rose-200/80",
+    sub: "text-rose-200/70",
+    bar: "from-rose-300 via-pink-300 to-fuchsia-300",
+  },
+  violet: {
+    auroraA: "bg-violet-600/55",
+    auroraB: "bg-fuchsia-500/30",
+    card: "from-[#3b0764] via-[#6d28d9] to-[#4338ca] shadow-violet-900/40 hover:shadow-violet-700/50",
+    icon: "text-violet-200",
+    label: "text-violet-200/80",
+    sub: "text-violet-200/70",
+    bar: "from-violet-300 via-fuchsia-300 to-indigo-300",
+  },
+};
+
+// Legacy tone names used throughout the page → midnight themes.
+const TONE_TO_THEME = {
+  navy: "blue",
+  blue: "blue",
+  indigo: "indigo",
+  violet: "violet",
+  slate: "indigo",
+  emerald: "emerald",
+  teal: "green",
+  green: "green",
+  sky: "cyan",
+  cyan: "cyan",
+  amber: "amber",
+  orange: "amber",
+  red: "red",
+  rose: "crimson",
+};
+const themeOf = (tone) => KPI_THEME[TONE_TO_THEME[tone] || tone] || KPI_THEME.indigo;
+
+// Bright gradient chips for light row cards.
+const CHIP = {
+  emerald: "from-emerald-500 to-teal-600 shadow-emerald-500/30",
+  green: "from-emerald-500 to-teal-600 shadow-emerald-500/30",
+  teal: "from-teal-500 to-cyan-600 shadow-teal-500/30",
+  rose: "from-rose-500 to-pink-600 shadow-rose-500/30",
+  red: "from-rose-500 to-red-600 shadow-rose-500/30",
+  amber: "from-amber-400 to-orange-500 shadow-orange-500/30",
+  orange: "from-orange-500 to-red-500 shadow-orange-500/30",
+  sky: "from-sky-500 to-cyan-500 shadow-sky-500/30",
+  cyan: "from-sky-500 to-cyan-500 shadow-sky-500/30",
+  blue: "from-blue-500 to-indigo-600 shadow-blue-500/30",
+  indigo: "from-indigo-500 to-violet-600 shadow-indigo-500/30",
+  violet: "from-violet-500 to-fuchsia-600 shadow-violet-500/30",
+  navy: "from-[#1e3a8a] to-[#0a1e4d] shadow-[#0a1e4d]/30",
+};
+
+/** Aurora blobs + interactive dots for a midnight surface (parent: relative isolate overflow-hidden). */
+function Aurora({ tone = "indigo", dots = true, small = false }) {
+  const t = themeOf(tone);
+  return (
+    <>
+      <span aria-hidden className={`pointer-events-none absolute -left-10 -top-14 -z-10 ${small ? "h-24 w-32" : "h-40 w-56"} rounded-full ${t.auroraA} blur-3xl`} />
+      <span aria-hidden className={`pointer-events-none absolute -right-10 -bottom-14 -z-10 ${small ? "h-24 w-28" : "h-36 w-48"} rounded-full ${t.auroraB} blur-3xl`} />
+      {dots && <InteractiveDots spacing={small ? 13 : 16} size={small ? 0.9 : 1.1} influence={small ? 70 : 100} strength={small ? 18 : 28} glow={!small} />}
+    </>
   );
 }
 
@@ -299,81 +429,42 @@ function Panel({
   children,
   className = "",
 }) {
-  const iconChip = {
-    navy: "bg-gradient-to-br from-[#0a1e4d] to-[#1b3a8a] text-white",
-    orange: "bg-gradient-to-br from-orange-500 to-amber-500 text-white",
-    emerald: "bg-gradient-to-br from-emerald-500 to-teal-500 text-white",
-    blue: "bg-gradient-to-br from-blue-500 to-indigo-500 text-white",
-    sky: "bg-gradient-to-br from-sky-500 to-blue-500 text-white",
-    violet: "bg-gradient-to-br from-violet-500 to-purple-500 text-white",
-    red: "bg-gradient-to-br from-red-500 to-rose-500 text-white",
-    amber: "bg-gradient-to-br from-amber-500 to-orange-500 text-white",
-    rose: "bg-gradient-to-br from-rose-500 to-pink-500 text-white",
-    indigo: "bg-gradient-to-br from-indigo-500 to-violet-500 text-white",
-    teal: "bg-gradient-to-br from-teal-500 to-cyan-500 text-white",
-    cyan: "bg-gradient-to-br from-cyan-500 to-sky-500 text-white",
-  };
-  const headerWash = {
-    navy: "bg-gradient-to-r from-[#0a1e4d]/5 to-transparent",
-    orange: "bg-gradient-to-r from-orange-50 to-transparent",
-    emerald: "bg-gradient-to-r from-emerald-50 to-transparent",
-    blue: "bg-gradient-to-r from-blue-50 to-transparent",
-    sky: "bg-gradient-to-r from-sky-50 to-transparent",
-    violet: "bg-gradient-to-r from-violet-50 to-transparent",
-    red: "bg-gradient-to-r from-red-50 to-transparent",
-    amber: "bg-gradient-to-r from-amber-50 to-transparent",
-    rose: "bg-gradient-to-r from-rose-50 to-transparent",
-    indigo: "bg-gradient-to-r from-indigo-50 to-transparent",
-    teal: "bg-gradient-to-r from-teal-50 to-transparent",
-    cyan: "bg-gradient-to-r from-cyan-50 to-transparent",
-  };
-  const chip = iconChip[tone] || iconChip.navy;
-  const wash = headerWash[tone] || headerWash.navy;
-  const accent = PANEL_ACCENT[tone] || PANEL_ACCENT.navy;
+  const th = themeOf(tone);
   return (
-    <section
-      className={`group/panel relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_6px_24px_-10px_rgba(10,30,77,0.14)] flex flex-col transition-all duration-300 hover:shadow-[0_16px_40px_-14px_rgba(10,30,77,0.24)] ${className}`}
-    >
-      <div
-        className={`absolute inset-x-0 top-0 h-[4px] bg-gradient-to-r ${accent}`}
-      />
-      <div
-        className={`${wash} flex items-center justify-between gap-2 px-5 pt-5 pb-3 rounded-t-3xl`}
-      >
-        <div className="flex items-center gap-3 min-w-0">
+    <section className={`relative overflow-hidden ${CARD} flex flex-col ${className}`}>
+      <div className="relative isolate flex items-center justify-between gap-2 overflow-hidden bg-[#070f2b] px-4 py-3.5 sm:px-5 sm:py-4">
+        <span aria-hidden className={`pointer-events-none absolute -left-10 -top-16 -z-10 h-40 w-56 rounded-full ${th.auroraA} blur-3xl`} />
+        <span aria-hidden className={`pointer-events-none absolute -right-10 -bottom-16 -z-10 h-36 w-48 rounded-full ${th.auroraB} blur-3xl`} />
+        <InteractiveDots spacing={16} influence={90} strength={26} />
+        <span className={`absolute inset-x-0 bottom-0 h-px bg-gradient-to-r ${th.bar} opacity-60`} />
+        <div className="relative flex items-center gap-3 min-w-0">
           {Icon && (
-            <span
-              className={`flex h-10 w-10 items-center justify-center rounded-2xl ${chip} shrink-0 shadow-md ring-1 ring-inset ring-white/30`}
-            >
-              <Icon className="h-5 w-5" strokeWidth={2.2} />
+            <span className={`relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br ${th.card} text-white shadow-lg ring-1 ring-inset ring-white/20 shrink-0`}>
+              <span className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+              <Icon className="h-[18px] w-[18px]" strokeWidth={2.2} />
             </span>
           )}
           <div className="min-w-0">
-            <h3 className="text-sm font-extrabold text-[#0a1e4d] truncate leading-tight">
-              {title}
-            </h3>
-            {subtitle && (
-              <p className="text-[11px] text-slate-500 font-medium truncate">
-                {subtitle}
-              </p>
-            )}
+            <h3 className="text-[13.5px] sm:text-sm font-extrabold text-white leading-tight line-clamp-2 sm:line-clamp-1">{title}</h3>
+            {subtitle && <p className="text-[11px] text-white/60 font-medium leading-snug mt-0.5 line-clamp-2 sm:line-clamp-1">{subtitle}</p>}
           </div>
         </div>
         {action && (
           <Link
             href={actionHref}
-            className="text-[11px] font-bold text-orange-600 hover:text-orange-700 flex items-center gap-0.5 shrink-0 transition-colors group/link rounded-full bg-orange-50 px-2.5 py-1 border border-orange-100 hover:bg-orange-100"
+            className="relative text-[11px] font-bold text-white flex items-center gap-0.5 shrink-0 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-1.5 shadow-md shadow-orange-500/30 ring-1 ring-inset ring-white/25 transition-transform hover:-translate-y-0.5 group/link"
           >
             {action}
             <ChevronRight className="h-3 w-3 group-hover/link:translate-x-0.5 transition-transform" />
           </Link>
         )}
       </div>
-      <div className="px-5 pb-5 flex-1">{children}</div>
+      <div className="px-3.5 pt-3.5 pb-4 sm:px-5 sm:pt-4 sm:pb-5 flex-1 min-w-0">{children}</div>
     </section>
   );
 }
 
+/** Compact midnight stat tile with mouse-reactive dots. */
 function MiniStat({
   label,
   value,
@@ -384,59 +475,42 @@ function MiniStat({
   href,
   sub,
 }) {
-  const t = TONE[tone] || TONE.blue;
+  const th = themeOf(tone);
   const Wrapper = href ? Link : "div";
   const wp = href ? { href } : {};
+  const displayVal = typeof value === "string" ? value : money ? fmtMoney(value) : fmtNum(value);
+  const valLen = String(displayVal).length;
+  const valFontCls = valLen > 10 ? "text-base sm:text-lg" : valLen > 7 ? "text-lg sm:text-xl" : "text-xl sm:text-2xl";
   return (
     <Wrapper
       {...wp}
-      className={`group/ms relative block overflow-hidden rounded-2xl border-2 ${t.border} bg-gradient-to-br ${t.grad} px-4 py-3.5 shadow-lg transition-all duration-200 ${href ? "hover:-translate-y-1.5 hover:shadow-xl cursor-pointer" : ""}`}
+      className={`group/ms relative block min-w-0 isolate overflow-hidden rounded-xl bg-[#070f2b] ${th.card} px-3 py-2.5 sm:px-3.5 sm:py-3 text-white shadow-lg ring-1 ring-inset ring-white/15 transition-all duration-200 ${href ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-xl" : ""}`}
     >
-      {/* top shimmer */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-      <div
-        className={`pointer-events-none absolute -right-3 -top-3 h-16 w-16 rounded-full bg-white/20`}
-      />
-      <div
-        className={`pointer-events-none absolute -left-3 -bottom-3 h-10 w-10 rounded-full bg-white/10`}
-      />
-      <div
-        className={`absolute left-0 inset-y-0 w-[4px] rounded-l-2xl ${t.accent}`}
-      />
-      <div className="relative flex items-start justify-between gap-2">
-        <p
-          className={`text-[10px] font-bold uppercase tracking-wider ${t.label} leading-tight`}
-        >
-          {label}
-        </p>
+      <div className={`pointer-events-none absolute -left-8 -top-10 -z-10 h-28 w-28 rounded-full ${th.auroraA} blur-2xl`} />
+      <div className={`pointer-events-none absolute -right-8 -bottom-10 -z-10 h-24 w-24 rounded-full ${th.auroraB} blur-2xl`} />
+      <InteractiveDots spacing={13} size={0.9} influence={70} strength={18} glow={false} />
+      {Icon && (
+        <div className="pointer-events-none absolute -right-1 -bottom-1 opacity-[0.09] group-hover/ms:opacity-[0.14] transition-opacity">
+          <Icon className="h-12 w-12 text-white" strokeWidth={1.3} />
+        </div>
+      )}
+      <div className="relative flex items-start justify-between gap-1.5">
+        <p className={`min-w-0 text-[10px] font-bold uppercase tracking-wide sm:tracking-wider ${th.label} leading-tight pr-1 [overflow-wrap:anywhere]`}>{label}</p>
         {Icon && (
-          <span
-            className={`flex h-7 w-7 items-center justify-center rounded-xl ${t.chip} shrink-0 shadow-md`}
-          >
-            <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 ring-1 ring-white/20 shadow-inner shrink-0">
+            <Icon className={`h-3.5 w-3.5 ${th.icon}`} strokeWidth={2.2} />
           </span>
         )}
       </div>
       {loading ? (
-        <div className="relative h-7 w-16 mt-1.5 rounded bg-white/30 animate-pulse" />
+        <div className="relative h-6 w-16 mt-2 rounded bg-white/20 animate-pulse" />
       ) : (
-        <p
-          className={`relative text-2xl font-black ${t.text} mt-1.5 tabular-nums drop-shadow-sm`}
-        >
-          {money ? fmtMoney(value) : fmtNum(value)}
-        </p>
+        <p className={`relative ${valFontCls} font-black text-white mt-1.5 leading-none tracking-tight tabular-nums drop-shadow-sm break-all`}>{displayVal}</p>
       )}
-      {sub && !loading && (
-        <p
-          className={`relative text-[10px] ${t.label} opacity-80 font-medium mt-0.5`}
-        >
-          {sub}
-        </p>
-      )}
+      {sub && !loading && <p className={`relative text-[10px] ${th.sub} font-semibold mt-1 leading-tight`}>{sub}</p>}
       {href && (
-        <ArrowUpRight
-          className={`absolute bottom-2.5 right-2.5 h-3.5 w-3.5 text-white opacity-0 group-hover/ms:opacity-70 transition-opacity`}
-        />
+        <ArrowUpRight className="absolute bottom-2.5 right-2.5 h-3.5 w-3.5 text-white/70 opacity-0 group-hover/ms:opacity-100 transition-opacity" />
       )}
     </Wrapper>
   );
@@ -451,98 +525,113 @@ function IconStatRow({
   loading = false,
   href,
 }) {
-  const t = TONE[tone] || TONE.blue;
   const Wrapper = href ? Link : "div";
   const wp = href ? { href } : {};
   return (
     <Wrapper
       {...wp}
-      className={`group/row flex items-center justify-between gap-3 -mx-2 rounded-xl px-2 py-2.5 transition-all duration-150 ${href ? `hover:bg-gradient-to-r hover:${t.grad} cursor-pointer border border-transparent hover:${t.border}` : "hover:bg-slate-50"}`}
+      className={`group/row relative flex items-center justify-between gap-3 rounded-xl bg-slate-50/80 px-2.5 py-2 ring-1 ring-slate-100 transition-all duration-200 ${href ? "cursor-pointer hover:-translate-y-0.5 hover:bg-white hover:ring-slate-200 hover:shadow-[0_8px_20px_-12px_rgba(10,30,77,0.25)]" : ""}`}
     >
       <div className="flex items-center gap-2.5 min-w-0">
-        <span
-          className={`flex h-8 w-8 items-center justify-center rounded-xl ${t.chip} shrink-0 shadow-sm`}
-        >
+        <span className={`flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br ${CHIP[tone] || CHIP.indigo} text-white shadow-md ring-1 ring-inset ring-white/20 shrink-0`}>
           <Icon className="h-4 w-4" strokeWidth={2.2} />
         </span>
-        <span className="text-xs font-semibold text-slate-700 truncate">
-          {label}
-        </span>
+        <span className="text-xs font-semibold text-slate-600 truncate">{label}</span>
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
         {loading ? (
           <div className="h-5 w-12 rounded bg-slate-200 animate-pulse" />
         ) : (
-          <span className={`text-lg font-black tabular-nums ${t.text}`}>
-            {money ? fmtMoney(value) : fmtNum(value)}
-          </span>
+          <span className="text-base font-extrabold tabular-nums text-[#0a1e4d]">{money ? fmtMoney(value) : fmtNum(value)}</span>
         )}
         {href && (
-          <ChevronRight
-            className={`h-3.5 w-3.5 ${t.label} opacity-0 -translate-x-1 group-hover/row:opacity-80 group-hover/row:translate-x-0 transition-all`}
-          />
+          <ChevronRight className="h-3.5 w-3.5 text-slate-400 opacity-0 -translate-x-1 group-hover/row:opacity-100 group-hover/row:translate-x-0 transition-all duration-150" />
         )}
       </div>
     </Wrapper>
   );
 }
 
+// Pick a midnight theme from the legacy Tailwind gradient string a KPI passes in.
+const themeFromGradient = (g = "") =>
+  /violet|purple/.test(g) ? "violet"
+    : /pink/.test(g) ? "crimson"
+      : /rose|red/.test(g) ? "red"
+        : /amber|orange/.test(g) ? "amber"
+          : /emerald|teal/.test(g) ? "emerald"
+            : /sky|cyan/.test(g) ? "cyan"
+              : /blue|indigo/.test(g) ? "blue"
+                : "indigo";
+
+/** Executive KPI: midnight aurora card with interactive dots. */
 function KpiCard({
   title,
   value,
   icon: Icon,
   gradient,
-  glow,
   href,
   chips,
   loading,
   isMoney = false,
 }) {
+  const t = KPI_THEME[themeFromGradient(gradient)] || KPI_THEME.indigo;
   const Wrapper = href ? Link : "div";
   const wp = href ? { href } : {};
+  const display = isMoney ? fmtMoney(value) : fmtNum(value);
+  const numCls = String(display).length > 9 ? "text-[24px] sm:text-[28px]" : String(display).length > 6 ? "text-[28px] sm:text-[32px]" : "text-[32px] sm:text-4xl";
   return (
     <Wrapper
       {...wp}
-      className={`group relative isolate overflow-hidden rounded-3xl bg-gradient-to-br ${gradient} p-5 text-white ring-1 ring-inset ring-white/30 shadow-[0_12px_40px_-12px_var(--tw-shadow-color),inset_0_1px_0_0_rgba(255,255,255,0.45)] ${glow} transition-all duration-300 ${href ? "hover:-translate-y-1.5 hover:shadow-[0_24px_56px_-16px_var(--tw-shadow-color)] cursor-pointer" : ""}`}
+      className={`group relative isolate overflow-hidden rounded-2xl bg-[#070f2b] ${t.card} p-4 sm:p-5 text-white shadow-xl ring-1 ring-inset ring-white/15 min-h-[150px] sm:min-h-[160px] flex flex-col justify-between transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${href ? "cursor-pointer hover:-translate-y-1.5 hover:shadow-2xl" : ""}`}
     >
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/70 to-transparent" />
-      <div className="pointer-events-none absolute -top-1/2 inset-x-0 h-full bg-gradient-to-b from-white/20 to-transparent opacity-80" />
-      <div className="pointer-events-none absolute -right-6 -top-8 h-24 w-24 rounded-full bg-white/15" />
-      <div className="pointer-events-none absolute -bottom-8 -right-2 h-20 w-20 rounded-full bg-white/10" />
-      <div className="relative flex items-center justify-between">
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/25 ring-1 ring-inset ring-white/40">
-          <Icon className="h-5 w-5" strokeWidth={2.3} />
-        </span>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+      <div className={`pointer-events-none absolute -left-12 -top-16 -z-10 h-48 w-48 rounded-full ${t.auroraA} blur-3xl`} />
+      <div className={`pointer-events-none absolute -right-10 -bottom-14 -z-10 h-40 w-40 rounded-full ${t.auroraB} blur-3xl`} />
+      <InteractiveDots spacing={16} influence={100} strength={30} />
+      <div className="pointer-events-none absolute right-3 bottom-3 opacity-[0.08] group-hover:opacity-[0.13] transition-opacity duration-300">
+        <Icon className="h-20 w-20 text-white" strokeWidth={1.2} />
+      </div>
+
+      <div className="relative flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20 shadow-inner shrink-0">
+            <Icon className={`h-4 w-4 ${t.icon}`} strokeWidth={2.2} />
+          </span>
+          <span className={`text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider sm:tracking-widest ${t.label} leading-tight line-clamp-2`}>{title}</span>
+        </div>
         {href && (
-          <ArrowUpRight className="h-4 w-4 opacity-0 -translate-x-1 group-hover:opacity-90 group-hover:translate-x-0 transition-all" />
+          <ArrowUpRight className="h-4 w-4 shrink-0 text-white/60 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white" />
         )}
       </div>
-      {loading ? (
-        <div className="relative mt-4 h-9 w-20 rounded-lg bg-white/30 animate-pulse" />
-      ) : (
-        <p className="relative mt-4 text-3xl font-black tabular-nums drop-shadow-sm">
-          {isMoney ? fmtMoney(value) : fmtNum(value)}
-        </p>
-      )}
-      <p className="relative mt-0.5 text-[11px] font-bold uppercase tracking-wider text-white/85">
-        {title}
-      </p>
-      {chips && !loading && (
-        <div className="relative mt-2.5 flex flex-wrap gap-1.5">
-          {chips.map((ch) => {
-            const C = ch.icon;
-            return (
-              <span
-                key={ch.label}
-                className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-900 ring-1 ring-inset ring-white/60 shadow-sm"
-              >
-                <C className="h-3 w-3" strokeWidth={2.4} />
-                {fmtNum(ch.value)} {ch.label}
-              </span>
-            );
-          })}
+
+      <div className="relative mt-3">
+        {loading ? (
+          <div className="h-9 w-20 rounded-lg bg-white/20 animate-pulse" />
+        ) : (
+          <p className={`${numCls} font-black text-white tracking-tight leading-none tabular-nums drop-shadow-md`}>{display}</p>
+        )}
+      </div>
+
+      <div className="relative mt-3">
+        {chips && !loading ? (
+          <div className="flex flex-wrap gap-1.5">
+            {chips.map((ch) => {
+              const C = ch.icon;
+              return (
+                <span key={ch.label} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white/90 ring-1 ring-inset ring-white/15 backdrop-blur">
+                  <C className={`h-3 w-3 ${t.icon}`} strokeWidth={2.4} />
+                  {fmtNum(ch.value)} {ch.label}
+                </span>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="h-[18px]" />
+        )}
+        <div className="mt-2.5 h-1 w-full rounded-full bg-white/10 overflow-hidden">
+          <div className={`h-full w-full rounded-full bg-gradient-to-r ${t.bar}`} />
         </div>
-      )}
+      </div>
     </Wrapper>
   );
 }
@@ -576,7 +665,8 @@ const EMPTY = {
     total: 0,
     todayPaid: 0,
     monthPaid: 0,
-    rawCharges: [],
+    notified: 0,
+    notifiedAmount: 0,
   },
   hepRevenue: {
     total: 0,
@@ -598,7 +688,9 @@ const EMPTY = {
 export default function TrafficManagerDashboard() {
   const router = useRouter();
   const [data, setData] = useState(EMPTY);
-  const [loading, setLoading] = useState(true);
+  const [baseLoading, setLoading] = useState(true);
+  // Server-side stats for the selected period (null while "All Time").
+  const [rangeStats, setRangeStats] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState("");
   const [filterPeriod, setFilterPeriod] = useState("all");
@@ -689,7 +781,7 @@ export default function TrafficManagerDashboard() {
             limit: 6,
             page: 1,
           }),
-          g(`${ADMIN_API}/overstay/charges`, { limit: 500, page: 1 }),
+          g(`${ADMIN_API}/overstay/stats`),
           g(`${ADMIN_API}/overstay/exception-requests`, { limit: 1, page: 1 }),
           g(`${ADMIN_API}/bulk-pass/queue`, { limit: 1, page: 1 }),
         ]);
@@ -757,35 +849,14 @@ export default function TrafficManagerDashboard() {
       const blRecentList = val(blRecentRes, {}).data || [];
       const blPendingList = val(blPendingRes, {}).data || [];
 
-      // 4. Overstay charges
-      const charges = val(overstayRes, {}).data || [];
-      const ovPending = charges.filter((c) => c.status === "PENDING");
-      const ovPaid = charges.filter((c) => c.status === "PAID");
+      // 4. Overstay — SQL-aggregated over every charge (/overstay/stats)
+      const ovStats = val(overstayRes, {})?.data?.charges || {};
       const excData = val(overstayExcRes, {});
       const ovExc = num(
         excData.count ??
           excData.pagination?.totalRecords ??
           (excData.data || []).length,
       );
-
-      const now = new Date();
-      const todayStart = new Date(now);
-      todayStart.setHours(0, 0, 0, 0);
-      const monthStart = new Date(now);
-      monthStart.setDate(1);
-      monthStart.setHours(0, 0, 0, 0);
-      const todayPaid = ovPaid
-        .filter(
-          (c) =>
-            new Date(c.created_at || c.updatedAt || c.createdAt) >= todayStart,
-        )
-        .reduce((s, c) => s + num(c.total_amount ?? c.amount), 0);
-      const monthPaid = ovPaid
-        .filter(
-          (c) =>
-            new Date(c.created_at || c.updatedAt || c.createdAt) >= monthStart,
-        )
-        .reduce((s, c) => s + num(c.total_amount ?? c.amount), 0);
 
       // 6. Bulk pass counts
       const bulkData = val(bulkRes, {});
@@ -868,21 +939,16 @@ export default function TrafficManagerDashboard() {
         blRecent: blRecentList,
         blPending: blPendingList,
         overstay: {
-          pending: ovPending.length,
-          paid: ovPaid.length,
+          pending: num(ovStats.pending),
+          paid: num(ovStats.paid),
+          notified: num(ovStats.notified),
           exceptions: ovExc,
-          pendingAmount: ovPending.reduce(
-            (s, c) => s + num(c.total_amount ?? c.amount),
-            0,
-          ),
-          paidAmount: ovPaid.reduce(
-            (s, c) => s + num(c.total_amount ?? c.amount),
-            0,
-          ),
-          total: charges.length,
-          todayPaid,
-          monthPaid,
-          rawCharges: charges,
+          pendingAmount: num(ovStats.totalPending),
+          paidAmount: num(ovStats.totalCollected),
+          notifiedAmount: num(ovStats.totalNotified),
+          total: num(ovStats.total),
+          todayPaid: num(ovStats.todayCollected),
+          monthPaid: num(ovStats.monthCollected),
         },
         hepRevenue: {
           total: num(dRevenue.total),
@@ -902,7 +968,7 @@ export default function TrafficManagerDashboard() {
           week: num(dActivity.week),
           month: num(dActivity.month),
         },
-        avgApprovalMins: null,
+        avgApprovalMins: ds.avgApprovalMins ?? null,
       });
       setLastUpdated(fmtDateTime());
       lastFetchTime.current = Date.now();
@@ -974,238 +1040,138 @@ export default function TrafficManagerDashboard() {
     return { from: new Date(0), to: new Date(), label: "All Time" };
   }, [filterPeriod, customFrom, customTo]);
 
+  // Key for the selected period; null = All Time (served by fetchAll).
+  const rangeKey =
+    filterPeriod === "all" || (filterPeriod === "custom" && !(customFrom && customTo))
+      ? null
+      : `${filterPeriod}|${customFrom}|${customTo}`;
+
+  // Fetch SQL-aggregated stats for the selected period. Re-runs when the
+  // period changes and after every main refresh (lastUpdated) so the
+  // filtered view stays as live as the All Time one.
+  useEffect(() => {
+    if (!rangeKey) return undefined;
+    let cancelled = false;
+    const headers = getAuthHeaders();
+    const from = filterRange.from.toISOString();
+    const to = filterRange.to.toISOString();
+    Promise.allSettled([
+      axios.get(`${AGENT_API}/pass-request/dashboard-stats`, { headers, params: { from, to } }),
+      axios.get(`${ADMIN_API}/overstay/stats`, { headers, params: { date_from: from, date_to: to } }),
+    ]).then(([dashRes, ovRes]) => {
+      if (cancelled) return;
+      const dash = dashRes.status === "fulfilled" ? dashRes.value.data : null;
+      if (dash && !dash.range) {
+        console.warn("[dashboard] user_service ignored the period filter — restart it to load the date-range support.");
+      }
+      setRangeStats({
+        key: rangeKey,
+        dash,
+        ov: ovRes.status === "fulfilled" ? ovRes.value.data?.data?.charges || null : null,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [rangeKey, filterRange, lastUpdated]);
+
+  const rangeReady = !rangeKey || rangeStats?.key === rangeKey;
+  const loading = baseLoading || !rangeReady;
+
   const displayData = useMemo(() => {
-    const isAll = filterPeriod === "all";
+    const isAll = !rangeKey;
+    const ds = (!isAll && rangeStats?.key === rangeKey && rangeStats.dash) || {};
+    const ov = (!isAll && rangeStats?.key === rangeKey && rangeStats.ov) || {};
+    const dPass = ds.pass || {};
+    const dEnt = ds.entities || {};
+    const dRev = ds.revenue || {};
+    const dList = ds.pendingQueue?.list || [];
+    const companyList = ds.companyList || [];
+
     const inRange = (dStr) => {
       if (!dStr) return false;
       const d = new Date(dStr);
       if (isNaN(d.getTime())) return false;
       return d >= filterRange.from && d <= filterRange.to;
     };
-
-    const getPassAmt = (p) => {
-      const direct = parseFloat(
-        p.netAmount ??
-          p.net_amount ??
-          p.netamount ??
-          p.baseTotal ??
-          p.basetotal ??
-          p.grossTotal ??
-          p.grosstotal ??
-          0,
-      );
-      if (Number.isFinite(direct) && direct > 0) return direct;
-      let sum = 0;
-      (p.persons || []).forEach((x) => {
-        sum += parseFloat(x.amount || 0) || 0;
-      });
-      (p.vehicles || []).forEach((x) => {
-        sum += parseFloat(x.amount || 0) || 0;
-      });
-      return sum;
-    };
-
-    const passSourceList =
-      data.rawAllPasses?.length > 0
-        ? data.rawAllPasses
-        : data.allPassesQueue?.list || [];
-    const filteredPasses = isAll
-      ? passSourceList
-      : passSourceList.filter((p) =>
-          inRange(p.createdAt || p.submittedAt || p.updatedAt),
-        );
-
-    const pendingList = filteredPasses.filter((p) =>
-      ["SUBMITTED", "PENDING", "IN_REVIEW", "UNDER_REVIEW"].includes(
-        String(p.status || "").toUpperCase(),
-      ),
-    );
-    const processedList = filteredPasses.filter((p) =>
-      ["APPROVED", "PROCESSED", "COMPLETED", "ISSUED"].includes(
-        String(p.status || "").toUpperCase(),
-      ),
-    );
-    const revertedList = filteredPasses.filter((p) =>
-      ["REVERTED"].includes(String(p.status || "").toUpperCase()),
-    );
-    const rejectedList = filteredPasses.filter((p) =>
-      ["REJECTED"].includes(String(p.status || "").toUpperCase()),
-    );
-
-    const pendingPersons = pendingList.reduce(
-      (s, p) => s + (p.persons?.length || 0),
-      0,
-    );
-    const pendingVehicles = pendingList.reduce(
-      (s, p) => s + (p.vehicles?.length || 0),
-      0,
-    );
-    const pendingCompanies = new Set(
-      pendingList
-        .map((p) => p.agentId || p.email || p.entityName)
-        .filter(Boolean),
-    ).size;
-
-    const processedPersons = processedList.reduce(
-      (s, p) => s + (p.persons?.length || 0),
-      0,
-    );
-    const processedVehicles = processedList.reduce(
-      (s, p) => s + (p.vehicles?.length || 0),
-      0,
-    );
-
-    const totalPersons = filteredPasses.reduce(
-      (s, p) => s + (p.persons?.length || 0),
-      0,
-    );
-    const totalVehicles = filteredPasses.reduce(
-      (s, p) => s + (p.vehicles?.length || 0),
-      0,
-    );
-
-    let totalRevenue = 0,
-      accountRevenue = 0,
-      ecashRevenue = 0;
-    const companyMap = {};
-
-    filteredPasses.forEach((p) => {
-      const amt = getPassAmt(p);
-      totalRevenue += amt;
-      const mode = String(
-        p.paymentMode || p.payment_mode || p.paymentmode || "",
-      ).toUpperCase();
-      if (mode === "E-CASH" || mode === "ECASH") {
-        ecashRevenue += amt;
-      } else {
-        accountRevenue += amt;
-      }
-
-      const pCount = (p.persons || []).length;
-      const vCount = (p.vehicles || []).length;
-      const co = (
-        p.entityName ||
-        p.entity_name ||
-        p.agentName ||
-        p.agent_name ||
-        p.companyName ||
-        "Direct / Authorized Agent"
-      ).trim();
-      if (!companyMap[co]) {
-        companyMap[co] = {
-          name: co,
-          total: 0,
-          passCount: 0,
-          persons: 0,
-          vehicles: 0,
-          paymentMode: mode || "ACCOUNT",
-        };
-      }
-      companyMap[co].total += amt;
-      companyMap[co].passCount += 1;
-      companyMap[co].persons += pCount;
-      companyMap[co].vehicles += vCount;
-    });
-
-    const companyList = Object.values(companyMap).sort(
-      (a, b) => b.total - a.total,
-    );
-    const topCompanies = companyList.slice(0, 5).map((c) => ({
-      name: c.name.length > 18 ? c.name.slice(0, 16) + "..." : c.name,
-      fullName: c.name,
-      value: c.total,
-      passCount: c.passCount,
-      persons: c.persons,
-      vehicles: c.vehicles,
-    }));
-
-    const chargeSourceList = data.overstay?.rawCharges || [];
-    const filteredCharges = isAll
-      ? chargeSourceList
-      : chargeSourceList.filter((c) =>
-          inRange(c.created_at || c.updatedAt || c.createdAt),
-        );
-
-    const ovPending = filteredCharges.filter((c) => c.status === "PENDING");
-    const ovPaid = filteredCharges.filter((c) => c.status === "PAID");
-    const ovPaidAmount = ovPaid.reduce(
-      (s, c) => s + num(c.total_amount ?? c.amount),
-      0,
-    );
-    const ovPendingAmount = ovPending.reduce(
-      (s, c) => s + num(c.total_amount ?? c.amount),
-      0,
-    );
-
     const filteredBlRecent = isAll
       ? data.blRecent
       : data.blRecent.filter((e) => inRange(e.createdAt));
 
+    const pick = (all, filtered) => (isAll ? all : filtered);
+
     return {
       pass: {
-        total: isAll ? data.pass.total : filteredPasses.length,
-        pending: isAll ? data.pass.pending : pendingList.length,
-        processed: isAll ? data.pass.processed : processedList.length,
-        reverted: isAll ? data.pass.reverted : revertedList.length,
-        rejected: isAll ? data.pass.rejected : rejectedList.length,
+        total: pick(data.pass.total, num(dPass.total)),
+        pending: pick(data.pass.pending, num(dPass.pending)),
+        processed: pick(data.pass.processed, num(dPass.processed)),
+        reverted: pick(data.pass.reverted, num(dPass.reverted)),
+        rejected: pick(data.pass.rejected, num(dPass.rejected)),
       },
       pendingQueue: {
-        persons: isAll ? data.pendingQueue.persons : pendingPersons,
-        vehicles: isAll ? data.pendingQueue.vehicles : pendingVehicles,
-        companies: isAll ? data.pendingQueue.companies : pendingCompanies,
-        list: pendingList,
-        counted: isAll ? data.pendingQueue.counted : pendingList.length,
+        persons: pick(data.pendingQueue.persons, num(dEnt.pendingPersons)),
+        vehicles: pick(data.pendingQueue.vehicles, num(dEnt.pendingVehicles)),
+        companies: pick(data.pendingQueue.companies, num(ds.pendingQueue?.companies)),
+        list: pick(data.pendingQueue.list, dList),
+        counted: pick(data.pendingQueue.counted, dList.length),
       },
       processedQueue: {
-        persons: isAll ? data.processedQueue.persons : processedPersons,
-        vehicles: isAll ? data.processedQueue.vehicles : processedVehicles,
-        counted: isAll ? data.processedQueue.counted : processedList.length,
-        list: processedList,
+        persons: pick(data.processedQueue.persons, num(dEnt.processedPersons)),
+        vehicles: pick(data.processedQueue.vehicles, num(dEnt.processedVehicles)),
+        counted: pick(data.processedQueue.counted, num(dPass.processed)),
+        list: [],
       },
       hepRevenue: {
-        total: isAll ? data.hepRevenue.total : totalRevenue,
-        accountTotal: isAll ? data.hepRevenue.accountTotal : accountRevenue,
-        ecashTotal: isAll ? data.hepRevenue.ecashTotal : ecashRevenue,
+        total: pick(data.hepRevenue.total, num(dRev.total)),
+        accountTotal: pick(data.hepRevenue.accountTotal, num(dRev.account)),
+        ecashTotal: pick(data.hepRevenue.ecashTotal, num(dRev.ecash)),
         todayTotal: data.hepRevenue.todayTotal,
         monthTotal: data.hepRevenue.monthTotal,
         allTimeTotal: data.hepRevenue.total,
-        totalPersons: isAll ? data.hepRevenue.totalPersons : totalPersons,
-        totalVehicles: isAll ? data.hepRevenue.totalVehicles : totalVehicles,
-        topCompanies: isAll ? data.hepRevenue.topCompanies : topCompanies,
-        companyList: isAll ? data.hepRevenue.companyList : companyList,
+        totalPersons: pick(data.hepRevenue.totalPersons, num(dEnt.totalPersons)),
+        totalVehicles: pick(data.hepRevenue.totalVehicles, num(dEnt.totalVehicles)),
+        topCompanies: pick(
+          data.hepRevenue.topCompanies,
+          companyList.slice(0, 5).map((c) => ({
+            name: c.name.length > 18 ? c.name.slice(0, 16) + "..." : c.name,
+            fullName: c.name,
+            value: c.total,
+            passCount: c.passCount,
+            persons: c.persons,
+            vehicles: c.vehicles,
+          })),
+        ),
+        companyList: pick(data.hepRevenue.companyList, companyList),
       },
       overstay: {
-        total: filteredCharges.length,
-        pending: ovPending.length,
-        paid: ovPaid.length,
+        total: pick(data.overstay.total, num(ov.total)),
+        pending: pick(data.overstay.pending, num(ov.pending)),
+        paid: pick(data.overstay.paid, num(ov.paid)),
+        notified: pick(data.overstay.notified, num(ov.notified)),
         exceptions: data.overstay.exceptions,
-        pendingAmount: ovPendingAmount,
-        paidAmount: ovPaidAmount,
+        pendingAmount: pick(data.overstay.pendingAmount, num(ov.totalPending)),
+        paidAmount: pick(data.overstay.paidAmount, num(ov.totalCollected)),
+        notifiedAmount: pick(data.overstay.notifiedAmount, num(ov.totalNotified)),
         todayPaid: data.overstay.todayPaid,
         monthPaid: data.overstay.monthPaid,
         allTimePaid: data.overstay.paidAmount,
       },
       portActivity: {
-        currentPeriod: filteredPasses.length,
+        currentPeriod: pick(data.pass.total, num(dPass.total)),
         today: data.portActivity.today,
         week: data.portActivity.week,
         month: data.portActivity.month,
       },
-      blRecent:
-        filteredBlRecent.length > 0
-          ? filteredBlRecent
-          : isAll
-            ? data.blRecent
-            : [],
+      blRecent: filteredBlRecent,
       blPending: data.blPending,
       blType: data.blType,
       company: data.company,
       bulk: data.bulk,
       profileUpdates: data.profileUpdates,
       bl: data.bl,
-      avgApprovalMins: data.avgApprovalMins,
+      avgApprovalMins: isAll ? data.avgApprovalMins : (ds.avgApprovalMins ?? null),
     };
-  }, [data, filterPeriod, filterRange]);
+  }, [data, rangeKey, rangeStats, filterRange]);
 
   const hepRevBreakup = useMemo(
     () => [
@@ -1252,8 +1218,9 @@ export default function TrafficManagerDashboard() {
   return (
     <div className="relative space-y-5 font-sans text-slate-800 p-6 pb-8 bg-slate-50 min-h-screen">
       {/* HEADER STRIP */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0a1e4d] via-[#12275f] to-[#1b1856] ring-1 ring-inset ring-white/15 px-6 py-5 text-white shadow-[0_12px_32px_-10px_rgba(10,30,77,0.65)]">
+      <div className="relative isolate overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#0a1e4d] via-[#12275f] to-[#1b1856] ring-1 ring-inset ring-white/15 px-4 py-4 sm:px-6 sm:py-5 text-white shadow-[0_12px_32px_-10px_rgba(10,30,77,0.65)]">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/70 to-transparent" />
+        <InteractiveDots spacing={18} influence={120} strength={32} />
         <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-orange-500/20 blur-3xl" />
         <div className="pointer-events-none absolute left-1/3 -bottom-10 h-36 w-36 rounded-full bg-blue-500/15 blur-2xl" />
 
@@ -1309,7 +1276,7 @@ export default function TrafficManagerDashboard() {
                 />
               </button>
               <div className="leading-tight">
-                <span className="text-[9px] font-bold uppercase tracking-widest text-blue-200/70 block">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-blue-200/70 block">
                   Last Synced
                 </span>
                 {lastUpdated ? (
@@ -1328,15 +1295,16 @@ export default function TrafficManagerDashboard() {
       </div>
 
       {/* FILTER BAR */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0a1e4d] via-[#112568] to-[#1a2f7a] shadow-[0_8px_28px_-8px_rgba(10,30,77,0.45)] ring-1 ring-inset ring-white/10">
+      <div className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-[#0a1e4d] via-[#112568] to-[#1a2f7a] shadow-[0_8px_28px_-8px_rgba(10,30,77,0.45)] ring-1 ring-inset ring-white/10">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent" />
+        <InteractiveDots spacing={16} influence={100} strength={26} />
         <div className="relative flex flex-wrap items-center gap-3 px-5 py-3.5">
           <div className="flex items-center gap-2.5 shrink-0">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/20 ring-1 ring-orange-400/30 shadow-sm">
               <CalendarDays className="h-4 w-4 text-orange-300" />
             </span>
             <div className="leading-tight">
-              <p className="text-[9px] font-extrabold uppercase tracking-[0.15em] text-blue-200/70">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.15em] text-blue-200/70">
                 Dashboard Timeline
               </p>
               <p className="text-sm font-black text-white">Filter Period</p>
@@ -1384,7 +1352,7 @@ export default function TrafficManagerDashboard() {
             </button>
           </div>
           <div className="ml-auto shrink-0 flex items-center gap-2 bg-white/10 rounded-xl px-3 py-1.5 ring-1 ring-white/15">
-            <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-blue-200/70">
+            <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-blue-200/70">
               Active:
             </span>
             <span className="text-xs font-black text-orange-300">
@@ -1559,13 +1527,14 @@ export default function TrafficManagerDashboard() {
         <SectionDivider label="Executive Overview" icon={Sparkles} />
 
         {/* Avg approval time banner */}
-        <div className="mb-3 flex items-center justify-between rounded-2xl bg-gradient-to-r from-[#0a1e4d] to-[#1b3a8a] px-5 py-3 ring-1 ring-inset ring-white/10 shadow-sm">
+        <div className="relative isolate overflow-hidden mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[#070f2b] px-4 py-3 sm:px-5 ring-1 ring-inset ring-white/10 shadow-xl">
+          <Aurora tone="indigo" />
           <div className="flex items-center gap-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15 shrink-0">
               <Timer className="h-4 w-4 text-orange-300" />
             </span>
             <div>
-              <p className="text-[9px] font-extrabold uppercase tracking-widest text-blue-200/70">
+              <p className="text-[10px] font-extrabold uppercase tracking-widest text-blue-200/70">
                 Avg. Pass Processing Time
               </p>
               <p className={`text-lg font-black tabular-nums ${avgColor}`}>
@@ -1598,7 +1567,7 @@ export default function TrafficManagerDashboard() {
               },
             ].map((m) => (
               <div key={m.label} className="text-center">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-blue-200/60">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-200/60">
                   {m.label}
                 </p>
                 <p className={`text-base font-black tabular-nums ${m.color}`}>
@@ -1769,7 +1738,7 @@ export default function TrafficManagerDashboard() {
             className="lg:col-span-2"
           >
             {/* Payment mode & Entity split */}
-            <div className="grid grid-cols-3 gap-3 mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 mb-4">
               <MiniStat
                 label="Account (HEP)"
                 value={displayData.hepRevenue.accountTotal}
@@ -1800,33 +1769,34 @@ export default function TrafficManagerDashboard() {
             </div>
 
             {/* Revenue collection efficiency bar */}
-            <div className="mb-4 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 p-3 text-white ring-1 ring-amber-300/40 shadow-md">
+            <div className="relative isolate overflow-hidden mb-4 rounded-xl sm:rounded-2xl bg-[#070f2b] p-3 sm:p-3.5 text-white ring-1 ring-inset ring-white/10 shadow-lg">
+              <Aurora tone="amber" />
               <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                <span className="text-amber-900 flex items-center gap-1.5 font-black">
-                  <TrendingUp className="h-3 w-3 text-amber-800" />
+                <span className="text-white flex items-center gap-1.5 font-black">
+                  <TrendingUp className="h-3.5 w-3.5 text-amber-300" />
                   Payment Mode Distribution
                 </span>
-                <span className="text-amber-900 font-black">
+                <span className="text-amber-200 font-black tabular-nums">
                   {fmtMoney(displayData.hepRevenue.total)} total
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-amber-900/20 flex">
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10 flex gap-0.5">
                 <div
                   style={{
                     width: `${Math.round(((displayData.hepRevenue.accountTotal || 0) / (displayData.hepRevenue.total || 1)) * 100)}%`,
                   }}
-                  className="bg-amber-800 h-full transition-all duration-700"
+                  className="bg-gradient-to-r from-indigo-400 to-violet-400 rounded-full h-full transition-all duration-700"
                 />
                 <div
                   style={{
                     width: `${Math.round(((displayData.hepRevenue.ecashTotal || 0) / (displayData.hepRevenue.total || 1)) * 100)}%`,
                   }}
-                  className="bg-white/70 h-full transition-all duration-700"
+                  className="bg-gradient-to-r from-amber-300 to-orange-400 rounded-full h-full transition-all duration-700"
                 />
               </div>
-              <div className="flex items-center gap-4 text-[10px] text-amber-900 mt-1.5 font-bold">
+              <div className="flex items-center gap-4 text-[10.5px] text-white/75 mt-2 font-bold">
                 <span className="flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-800" />
+                  <span className="h-2 w-2 rounded-full bg-indigo-400" />
                   Account (
                   {Math.round(
                     ((displayData.hepRevenue.accountTotal || 0) /
@@ -1836,7 +1806,7 @@ export default function TrafficManagerDashboard() {
                   %)
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                  <span className="h-2 w-2 rounded-full bg-amber-400" />
                   E-Cash (
                   {Math.round(
                     ((displayData.hepRevenue.ecashTotal || 0) /
@@ -1859,14 +1829,14 @@ export default function TrafficManagerDashboard() {
                     {fmtMoney(displayData.hepRevenue.total)} total
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-2xl bg-slate-50/80 p-1.5 ring-1 ring-slate-200/70">
                   {displayData.hepRevenue.companyList
                     .slice(0, 6)
                     .map((c, i) => {
                       const rankColors = [
-                        "bg-gradient-to-br from-yellow-400 to-amber-500 text-white",
-                        "bg-gradient-to-br from-slate-300 to-slate-400 text-white",
-                        "bg-gradient-to-br from-orange-400 to-orange-600 text-white",
+                        "bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-950 shadow-amber-400/40",
+                        "bg-gradient-to-br from-slate-200 via-slate-300 to-slate-400 text-slate-800 shadow-slate-400/40",
+                        "bg-gradient-to-br from-orange-300 via-amber-600 to-orange-700 text-white shadow-orange-500/40",
                         "bg-gradient-to-br from-emerald-500 to-teal-600 text-white",
                         "bg-gradient-to-br from-blue-500 to-indigo-600 text-white",
                         "bg-gradient-to-br from-violet-500 to-purple-600 text-white",
@@ -1885,11 +1855,11 @@ export default function TrafficManagerDashboard() {
                       return (
                         <div
                           key={i}
-                          className={`group/co relative flex items-center justify-between p-3 rounded-2xl bg-white border border-slate-100 border-l-4 ${leftBorders[i] || "border-l-slate-300"} text-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`}
+                          className={`group/co relative flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-xl bg-white ring-1 ring-slate-100 shadow-[0_4px_12px_-10px_rgba(15,23,42,0.4)] text-xs transition-all duration-200 hover:-translate-y-0.5 hover:ring-emerald-200 ${leftBorders[i] ? "" : ""}`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <span
-                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-black shadow-sm ${rankColors[i] || "bg-slate-200 text-slate-600"}`}
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-black shadow-md ${rankColors[i] || "bg-slate-200 text-slate-600"}`}
                             >
                               {i + 1}
                             </span>
@@ -1898,23 +1868,23 @@ export default function TrafficManagerDashboard() {
                                 {c.name}
                               </p>
                               <div className="flex items-center gap-2 mt-0.5">
-                                <div className="flex-1 h-1 rounded-full bg-slate-100 overflow-hidden">
+                                <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
                                   <div
                                     style={{ width: `${pct}%` }}
-                                    className="h-full bg-emerald-400 rounded-full"
+                                    className="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full transition-all duration-700"
                                   />
                                 </div>
-                                <span className="text-[9px] text-slate-400 shrink-0">
+                                <span className="text-[10px] text-slate-400 shrink-0">
                                   {pct}%
                                 </span>
                               </div>
-                              <p className="text-[9px] text-slate-400 mt-0.5">
+                              <p className="text-[10px] text-slate-400 mt-0.5">
                                 {c.passCount} passes · {c.persons}P ·{" "}
                                 {c.vehicles}V
                               </p>
                             </div>
                           </div>
-                          <span className="font-black text-emerald-600 tabular-nums shrink-0 text-sm ml-3 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg">
+                          <span className="font-black text-white tabular-nums shrink-0 text-[12px] sm:text-[13px] ml-1 bg-gradient-to-r from-emerald-500 to-teal-500 px-2 py-1 rounded-lg shadow-md shadow-emerald-500/25 ring-1 ring-inset ring-white/20">
                             {fmtMoney(c.total)}
                           </span>
                         </div>
@@ -1924,9 +1894,7 @@ export default function TrafficManagerDashboard() {
               </div>
             )}
             {!loading && displayData.hepRevenue.companyList.length === 0 && (
-              <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-6 text-[11px] text-slate-400 font-medium text-center">
-                No pass revenue recorded for {filterRange.label}.
-              </div>
+              <EmptyRow label={`No pass revenue recorded for ${filterRange.label}.`} />
             )}
           </Panel>
 
@@ -1938,9 +1906,10 @@ export default function TrafficManagerDashboard() {
             actionHref="/traffic_manager/overstay"
           >
             {/* Collection efficiency */}
-            <div className="mb-3 rounded-xl bg-gradient-to-r from-[#0a1e4d] to-[#12275f] p-3 text-white ring-1 ring-white/10">
+            <div className="relative isolate overflow-hidden mb-3 rounded-xl sm:rounded-2xl bg-[#070f2b] p-3 sm:p-3.5 text-white ring-1 ring-inset ring-white/10 shadow-lg">
+              <Aurora tone="emerald" />
               <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                <span className="text-slate-200 text-[10px]">
+                <span className="text-white/85 text-[10.5px] font-black uppercase tracking-wider">
                   Dues Recovery Rate
                 </span>
                 <span className="text-teal-300 font-black text-sm">
@@ -1954,7 +1923,7 @@ export default function TrafficManagerDashboard() {
                   style={{
                     width: `${displayData.overstay.total > 0 ? Math.round(((displayData.overstay.paid || 0) / (displayData.overstay.total || 1)) * 100) : 0}%`,
                   }}
-                  className="h-full bg-teal-400 transition-all duration-700"
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-300 to-teal-400 transition-all duration-700"
                 />
               </div>
               <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1.5">
@@ -1963,7 +1932,7 @@ export default function TrafficManagerDashboard() {
               </div>
             </div>
 
-            <div className="space-y-1 mb-3">
+            <div className="space-y-2 mb-3">
               <IconStatRow
                 label="Total Dues Collected"
                 value={displayData.overstay.paidAmount}
@@ -2004,27 +1973,28 @@ export default function TrafficManagerDashboard() {
                 {
                   label: "Today",
                   value: revBreakup[0]?.value,
-                  grad: "from-amber-400 to-orange-500",
+                  grad: "from-[#92400e] via-[#c2410c] to-[#b91c1c]",
                   icon: Zap,
                 },
                 {
                   label: "This Month",
                   value: revBreakup[1]?.value,
-                  grad: "from-teal-500 to-cyan-600",
+                  grad: "from-[#064e3b] via-[#0f766e] to-[#0e7490]",
                   icon: Calendar,
                 },
                 {
                   label: "All Time",
                   value: revBreakup[2]?.value,
-                  grad: "from-indigo-500 to-violet-600",
+                  grad: "from-[#1e3a8a] via-[#3730a3] to-[#4c1d95]",
                   icon: Globe,
                 },
               ].map((r) => (
                 <div
                   key={r.label}
-                  className={`relative overflow-hidden flex items-center justify-between rounded-xl bg-gradient-to-r ${r.grad} px-3 py-2.5 ring-1 ring-inset ring-white/20`}
+                  className={`relative isolate overflow-hidden flex items-center justify-between rounded-xl bg-gradient-to-r ${r.grad} px-3 py-2.5 shadow-lg ring-1 ring-inset ring-white/15`}
                 >
                   <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent" />
+                  <InteractiveDots spacing={13} size={0.9} influence={70} strength={18} glow={false} />
                   <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/80 flex items-center gap-1.5">
                     <r.icon className="h-3.5 w-3.5 shrink-0" />
                     <span>{r.label}</span>
@@ -2056,13 +2026,14 @@ export default function TrafficManagerDashboard() {
             action="View Passes"
             actionHref="/traffic_manager/passes"
           >
-            <div className="mb-4 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-300 p-3.5 text-white ring-1 ring-amber-300/40 shadow-md">
+            <div className="relative isolate overflow-hidden mb-4 rounded-xl sm:rounded-2xl bg-[#070f2b] p-3 sm:p-3.5 text-white ring-1 ring-inset ring-white/10 shadow-lg">
+              <Aurora tone="amber" />
               <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                <span className="text-amber-900 flex items-center gap-1.5 font-black">
-                  <CheckCircle className="h-3.5 w-3.5 text-amber-800" />
+                <span className="text-white flex items-center gap-1.5 font-black">
+                  <CheckCircle className="h-3.5 w-3.5 text-emerald-300" />
                   Application Clearance Rate
                 </span>
-                <span className="text-amber-900 font-black text-lg">
+                <span className="text-emerald-300 font-black text-lg tabular-nums">
                   {Math.round(
                     ((displayData.pass.processed || 0) /
                       (displayData.pass.total || 1)) *
@@ -2071,37 +2042,37 @@ export default function TrafficManagerDashboard() {
                   %
                 </span>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-amber-900/20 flex">
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10 flex gap-0.5">
                 <div
                   style={{
                     width: `${Math.round(((displayData.pass.processed || 0) / (displayData.pass.total || 1)) * 100)}%`,
                   }}
-                  className="bg-amber-800 h-full transition-all duration-700"
+                  className="bg-gradient-to-r from-emerald-400 to-teal-400 rounded-full h-full transition-all duration-700"
                 />
                 <div
                   style={{
                     width: `${Math.round(((displayData.pass.pending || 0) / (displayData.pass.total || 1)) * 100)}%`,
                   }}
-                  className="bg-white/60 h-full transition-all duration-700"
+                  className="bg-gradient-to-r from-amber-300 to-orange-400 rounded-full h-full transition-all duration-700"
                 />
                 <div
                   style={{
                     width: `${Math.round((((displayData.pass.rejected || 0) + (displayData.pass.reverted || 0)) / (displayData.pass.total || 1)) * 100)}%`,
                   }}
-                  className="bg-rose-500 h-full transition-all duration-700"
+                  className="bg-gradient-to-r from-rose-400 to-fuchsia-500 rounded-full h-full transition-all duration-700"
                 />
               </div>
-              <div className="flex items-center justify-between text-[10px] text-amber-900 mt-1.5 font-bold">
+              <div className="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-white/75 mt-2 font-bold">
                 <span className="flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-800" />{" "}
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />{" "}
                   Cleared ({displayData.pass.processed})
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-white" />{" "}
+                  <span className="h-2 w-2 rounded-full bg-amber-400" />{" "}
                   Pending ({displayData.pass.pending})
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />{" "}
+                  <span className="h-2 w-2 rounded-full bg-rose-400" />{" "}
                   Closed (
                   {displayData.pass.rejected + displayData.pass.reverted})
                 </span>
@@ -2161,7 +2132,7 @@ export default function TrafficManagerDashboard() {
 
             {/* Key decision insight */}
             {!loading && displayData.pass.pending > 0 && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">
+              <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-amber-50 via-white to-white px-3 py-2.5 ring-1 ring-amber-200 shadow-[0_8px_20px_-14px_rgba(10,30,77,0.35)]">
                 <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                 <p className="text-[10px] font-bold text-amber-700">
                   {displayData.pass.pending} passes await approval —{" "}
@@ -2188,7 +2159,8 @@ export default function TrafficManagerDashboard() {
             action="View All"
             actionHref="/traffic_manager/companies"
           >
-            <div className="mb-4 rounded-2xl bg-gradient-to-r from-[#0a1e4d] to-[#12275f] p-3.5 text-white ring-1 ring-white/10 shadow-sm">
+            <div className="relative isolate overflow-hidden mb-4 rounded-xl sm:rounded-2xl bg-[#070f2b] p-3 sm:p-3.5 text-white ring-1 ring-inset ring-white/10 shadow-lg">
+              <Aurora tone="indigo" />
               <div className="flex items-center justify-between text-xs font-bold mb-1.5">
                 <span className="text-slate-200 flex items-center gap-1.5">
                   <BadgeCheck className="h-3.5 w-3.5 text-emerald-400" />
@@ -2291,7 +2263,7 @@ export default function TrafficManagerDashboard() {
             </div>
 
             {!loading && displayData.company.pending > 0 && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl bg-blue-50 border border-blue-200 px-3 py-2">
+              <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-blue-50 via-white to-white px-3 py-2.5 ring-1 ring-blue-200 shadow-[0_8px_20px_-14px_rgba(10,30,77,0.35)]">
                 <Building2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                 <p className="text-[10px] font-bold text-blue-700">
                   {displayData.company.pending} operator registration(s) pending
@@ -2326,7 +2298,8 @@ export default function TrafficManagerDashboard() {
             actionHref="/traffic_manager/blacklist"
           >
             {/* Security index */}
-            <div className="mb-4 rounded-2xl bg-gradient-to-r from-[#0a1e4d] to-[#12275f] p-3.5 text-white ring-1 ring-white/10">
+            <div className="relative isolate overflow-hidden mb-4 rounded-xl sm:rounded-2xl bg-[#070f2b] p-3 sm:p-3.5 text-white ring-1 ring-inset ring-white/10 shadow-lg">
+              <Aurora tone="crimson" />
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[10px] font-extrabold uppercase tracking-widest text-blue-200/70">
                   Restriction Summary
@@ -2425,7 +2398,7 @@ export default function TrafficManagerDashboard() {
             </div>
 
             {!loading && displayData.bl.pending_blacklist > 0 && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2">
+              <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-rose-50 via-white to-white px-3 py-2.5 ring-1 ring-rose-200 shadow-[0_8px_20px_-14px_rgba(10,30,77,0.35)]">
                 <ShieldBan className="h-3.5 w-3.5 text-rose-600 shrink-0" />
                 <p className="text-[10px] font-bold text-rose-700">
                   {displayData.bl.pending_blacklist} blacklist requests pending
@@ -2453,7 +2426,8 @@ export default function TrafficManagerDashboard() {
             action="Manage"
             actionHref="/traffic_manager/overstay"
           >
-            <div className="mb-4 rounded-2xl bg-gradient-to-r from-[#0a1e4d] to-[#12275f] p-3.5 text-white ring-1 ring-white/10">
+            <div className="relative isolate overflow-hidden mb-4 rounded-xl sm:rounded-2xl bg-[#070f2b] p-3 sm:p-3.5 text-white ring-1 ring-inset ring-white/10 shadow-lg">
+              <Aurora tone="amber" />
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[10px] font-extrabold uppercase tracking-widest text-blue-200/70">
                   Dues Recovery Status
@@ -2528,7 +2502,7 @@ export default function TrafficManagerDashboard() {
             </div>
 
             {!loading && displayData.overstay.pendingAmount > 0 && (
-              <div className="flex items-center gap-2 rounded-xl bg-orange-50 border border-orange-200 px-3 py-2">
+              <div className="flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-orange-50 via-white to-white px-3 py-2.5 ring-1 ring-orange-200 shadow-[0_8px_20px_-14px_rgba(10,30,77,0.35)]">
                 <AlertTriangle className="h-3.5 w-3.5 text-orange-600 shrink-0" />
                 <p className="text-[10px] font-bold text-orange-700">
                   {fmtMoney(displayData.overstay.pendingAmount)} in outstanding
@@ -2566,31 +2540,32 @@ export default function TrafficManagerDashboard() {
                   label: "Today",
                   value: displayData.portActivity.today,
                   icon: Zap,
-                  grad: "from-amber-400 via-orange-500 to-red-500",
+                  grad: "from-[#92400e] via-[#c2410c] to-[#b91c1c]",
                   shadow: "shadow-orange-400/25",
                 },
                 {
                   label: "Last 7 Days",
                   value: displayData.portActivity.week,
                   icon: BarChart3,
-                  grad: "from-sky-500 via-blue-500 to-indigo-600",
+                  grad: "from-[#0c4a6e] via-[#1d4ed8] to-[#3730a3]",
                   shadow: "shadow-blue-500/25",
                 },
                 {
                   label: "This Month",
                   value: displayData.portActivity.month,
                   icon: Calendar,
-                  grad: "from-emerald-500 via-teal-500 to-cyan-600",
+                  grad: "from-[#064e3b] via-[#0f766e] to-[#0e7490]",
                   shadow: "shadow-emerald-500/25",
                 },
               ].map((item) => (
                 <div
                   key={item.label}
-                  className={`relative overflow-hidden flex items-center justify-between rounded-xl bg-gradient-to-r ${item.grad} shadow-md ${item.shadow} px-4 py-3 ring-1 ring-inset ring-white/20`}
+                  className={`relative isolate overflow-hidden flex items-center justify-between rounded-xl bg-gradient-to-r ${item.grad} shadow-lg ${item.shadow} px-3.5 py-3 sm:px-4 ring-1 ring-inset ring-white/15`}
                 >
                   <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent" />
+                  <InteractiveDots spacing={13} size={0.9} influence={70} strength={18} glow={false} />
                   <div className="flex items-center gap-2">
-                    <item.icon className="h-4 w-4 text-white shrink-0" />
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 ring-1 ring-white/20 shrink-0"><item.icon className="h-3.5 w-3.5 text-white" /></span>
                     <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/80">
                       {item.label}
                     </p>
@@ -2632,7 +2607,8 @@ export default function TrafficManagerDashboard() {
             action="View All"
             actionHref="/traffic_manager/bulk-pass"
           >
-            <div className="mb-3 rounded-xl bg-gradient-to-r from-[#0a1e4d] to-[#12275f] p-3 text-white ring-1 ring-white/10">
+            <div className="relative isolate overflow-hidden mb-3 rounded-xl sm:rounded-2xl bg-[#070f2b] p-3 sm:p-3.5 text-white ring-1 ring-inset ring-white/10 shadow-lg">
+              <Aurora tone="violet" />
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-[10px] font-extrabold uppercase tracking-widest text-blue-200/70">
                   Group Pass Approval Rate
@@ -2714,7 +2690,7 @@ export default function TrafficManagerDashboard() {
                   sub: `${fmtMoney(displayData.hepRevenue.total)} collected`,
                   icon: TrendingUp,
                   color: "bg-emerald-50 border-emerald-200 text-emerald-700",
-                  icolor: "text-emerald-600",
+                  icolor: "emerald",
                 },
                 {
                   href: "/traffic_manager/passes",
@@ -2722,7 +2698,7 @@ export default function TrafficManagerDashboard() {
                   sub: `${displayData.pass.total} total · ${displayData.pass.pending} pending`,
                   icon: FileText,
                   color: "bg-blue-50 border-blue-200 text-blue-700",
-                  icolor: "text-blue-600",
+                  icolor: "blue",
                 },
                 {
                   href: "/traffic_manager/companies",
@@ -2730,7 +2706,7 @@ export default function TrafficManagerDashboard() {
                   sub: `${displayData.company.total} registered · ${displayData.company.approved} verified`,
                   icon: Building2,
                   color: "bg-violet-50 border-violet-200 text-violet-700",
-                  icolor: "text-violet-600",
+                  icolor: "violet",
                 },
                 {
                   href: "/traffic_manager/blacklist",
@@ -2738,7 +2714,7 @@ export default function TrafficManagerDashboard() {
                   sub: `${displayData.bl.active_blacklisted} active · ${displayData.bl.pending_blacklist} pending`,
                   icon: ShieldBan,
                   color: "bg-rose-50 border-rose-200 text-rose-700",
-                  icolor: "text-rose-600",
+                  icolor: "rose",
                 },
                 {
                   href: "/traffic_manager/overstay",
@@ -2746,7 +2722,7 @@ export default function TrafficManagerDashboard() {
                   sub: `${fmtMoney(displayData.overstay.pendingAmount)} outstanding`,
                   icon: Timer,
                   color: "bg-orange-50 border-orange-200 text-orange-700",
-                  icolor: "text-orange-600",
+                  icolor: "orange",
                 },
                 {
                   href: "/traffic_manager/bulk-pass",
@@ -2754,7 +2730,7 @@ export default function TrafficManagerDashboard() {
                   sub: `${displayData.bulk.total} applications · ${displayData.bulk.pending} need review`,
                   icon: Layers,
                   color: "bg-indigo-50 border-indigo-200 text-indigo-700",
-                  icolor: "text-indigo-600",
+                  icolor: "indigo",
                 },
               ].map((item) => {
                 const I = item.icon;
@@ -2762,18 +2738,17 @@ export default function TrafficManagerDashboard() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`group flex items-center justify-between gap-3 rounded-xl border ${item.color} px-3 py-2.5 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm`}
+                    className="group flex items-center justify-between gap-3 rounded-xl bg-slate-50/80 px-2.5 py-2 text-[#0a1e4d] ring-1 ring-slate-100 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:ring-slate-200 hover:shadow-[0_8px_20px_-12px_rgba(10,30,77,0.25)]"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <I
-                        className={`h-4 w-4 shrink-0 ${item.icolor}`}
-                        strokeWidth={2.2}
-                      />
+                      <span className={`flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br ${CHIP[item.icolor]} text-white shadow-md shrink-0 transition-transform group-hover:rotate-[-8deg]`}>
+                        <I className="h-4 w-4" strokeWidth={2.2} />
+                      </span>
                       <div className="min-w-0">
-                        <p className="text-[11px] font-extrabold truncate">
+                        <p className="text-[12px] font-extrabold truncate">
                           {item.label}
                         </p>
-                        <p className="text-[9px] font-medium opacity-70 truncate">
+                        <p className="text-[10.5px] font-medium text-slate-500 truncate">
                           {item.sub}
                         </p>
                       </div>

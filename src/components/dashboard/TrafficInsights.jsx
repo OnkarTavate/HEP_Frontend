@@ -17,7 +17,27 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Clock, ListChecks, Table2, BarChart3, ShieldBan, Users, CheckCircle2, TrendingUp, Building2 } from "lucide-react";
+import {
+  ArrowRight,
+  Clock,
+  ListChecks,
+  Table2,
+  BarChart3,
+  ShieldBan,
+  Users,
+  CheckCircle2,
+  TrendingUp,
+  Building2,
+  Car,
+  Wallet,
+  Landmark,
+  Hourglass,
+  XCircle,
+  RotateCcw,
+  IdCard,
+  FileText,
+  Crown,
+} from "lucide-react";
 import InteractiveDots from "./InteractiveDots";
 
 // ── Tokens ───────────────────────────────────────────────────────────────────
@@ -75,6 +95,97 @@ function niceScale(max, target = 4) {
   const m = raw / p;
   const step = Math.max(1, Math.round((m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p));
   return { max: Math.ceil(max / step) * step, step };
+}
+
+// Vivid fills shared by the stat tiles, icon chips and bars below.
+const GRAD = {
+  indigo: "from-indigo-500 via-violet-500 to-purple-600 shadow-indigo-500/30",
+  emerald: "from-emerald-500 via-teal-500 to-cyan-600 shadow-emerald-500/30",
+  amber: "from-amber-400 via-orange-400 to-orange-500 shadow-orange-500/30",
+  orange: "from-orange-500 to-red-500 shadow-orange-500/30",
+  rose: "from-rose-500 via-pink-500 to-fuchsia-600 shadow-rose-500/30",
+  sky: "from-sky-500 to-cyan-500 shadow-sky-500/30",
+  navy: "from-[#0a1e4d] via-[#13296b] to-[#1e3a8a] shadow-[#0a1e4d]/30",
+  slate: "from-slate-400 to-slate-600 shadow-slate-500/30",
+};
+// The same palette as CSS gradients, for inline-styled bar segments.
+const CSSG = {
+  indigo: "linear-gradient(90deg,#6366f1,#8b5cf6)",
+  emerald: "linear-gradient(90deg,#10b981,#14b8a6)",
+  amber: "linear-gradient(90deg,#fbbf24,#f97316)",
+  orange: "linear-gradient(90deg,#fb923c,#ef4444)",
+  rose: "linear-gradient(90deg,#f43f5e,#d946ef)",
+  sky: "linear-gradient(90deg,#0ea5e9,#22d3ee)",
+  navy: "linear-gradient(90deg,#1e3a8a,#0a1e4d)",
+  slate: "linear-gradient(90deg,#94a3b8,#64748b)",
+};
+
+/** Gradient stat tile with mouse-reactive dots. */
+function GlowTile({ label, value, sub, icon: Icon, tone = "indigo", className = "" }) {
+  return (
+    <div className={`group/g relative isolate flex min-w-0 flex-col overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-br ${GRAD[tone]} p-2.5 sm:p-3 text-white shadow-lg ring-1 ring-inset ring-white/15 transition-transform duration-300 hover:-translate-y-0.5 ${className}`}>
+      <span aria-hidden className="pointer-events-none absolute -left-6 -top-8 -z-10 h-16 w-16 rounded-full bg-white/25 blur-2xl" />
+      <InteractiveDots spacing={13} size={0.8} baseAlpha={0.14} influence={60} strength={16} glow={false} />
+      <div className="flex items-center justify-between gap-1.5">
+        <p className="min-w-0 truncate text-[10px] font-bold uppercase tracking-wide sm:tracking-wider text-white/85">{label}</p>
+        {Icon && (
+          <span className="hidden min-[400px]:flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-lg bg-white/20 ring-1 ring-white/30 transition-transform group-hover/g:rotate-[-8deg] group-hover/g:scale-110">
+            <Icon className="h-3.5 w-3.5" strokeWidth={2.4} />
+          </span>
+        )}
+      </div>
+      <p className="mt-1.5 truncate text-[20px] sm:text-[24px] font-black leading-none tracking-tight tabular-nums drop-shadow-sm">{value}</p>
+      {sub != null && <p className="mt-1 truncate text-[10px] sm:text-[10.5px] font-semibold text-white/80">{sub}</p>}
+    </div>
+  );
+}
+
+/** Light tile: gradient icon chip + figure + label. */
+function ChipStat({ icon: Icon, tone = "indigo", value, label, extra }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5 rounded-xl bg-slate-50/80 p-2 ring-1 ring-slate-100">
+      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${GRAD[tone]} text-white shadow-md`}>
+        <Icon className="h-4 w-4" strokeWidth={2.3} />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-[15px] font-black leading-none tabular-nums text-[#0a1e4d]" title={typeof value === "string" ? value : undefined}>{value}</p>
+        <p className="mt-0.5 truncate text-[10.5px] font-semibold text-slate-500">
+          {label}
+          {extra != null && <span className="font-bold text-slate-400"> · {extra}</span>}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Rounded split bar; parts: [{ value, tone }]. */
+function GradBar({ parts, className = "h-2.5" }) {
+  const total = parts.reduce((s, p) => s + Number(p.value || 0), 0);
+  return (
+    <div className={`flex w-full gap-0.5 overflow-hidden rounded-full bg-slate-100 ${className}`}>
+      {total > 0 &&
+        parts
+          .filter((p) => Number(p.value) > 0)
+          .map((p, i) => (
+            <div key={i} className="h-full rounded-full transition-[width] duration-700" style={{ width: `${(p.value / total) * 100}%`, background: CSSG[p.tone] }} />
+          ))}
+    </div>
+  );
+}
+
+/** Small frosted message used for empty states. */
+function GlassNote({ icon: Icon, tone = "indigo", title, sub }) {
+  return (
+    <div className="flex max-w-[320px] items-center gap-3 rounded-2xl bg-white/85 p-3 pr-4 text-left shadow-[0_18px_40px_-18px_rgba(79,70,229,0.45)] ring-1 ring-indigo-100 backdrop-blur-md">
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${GRAD[tone]} text-white shadow-lg`}>
+        <Icon className="h-5 w-5" strokeWidth={2.3} />
+      </span>
+      <div className="min-w-0">
+        <p className="text-[12.5px] font-black leading-tight text-[#0a1e4d]">{title}</p>
+        {sub && <p className="mt-0.5 text-[11px] font-medium leading-snug text-slate-500">{sub}</p>}
+      </div>
+    </div>
+  );
 }
 
 // Gradient accents — same recipe as the dashboard's premium stat cards.
@@ -170,10 +281,10 @@ export function QueueHeroCard({ pending, persons, vehicles, companies, avgApprov
 
 // ── 2. Applications received — 14-day stacked columns by current status ─────
 const TREND_SERIES = [
-  { key: "approved", name: "Approved", color: C.good },
-  { key: "pending", name: "Pending", color: C.warning },
-  { key: "rejected", name: "Rejected", color: C.critical },
-  { key: "other", name: "Other", color: C.other },
+  { key: "approved", name: "Approved", color: "#10b981", stops: ["#34d399", "#059669"] },
+  { key: "pending", name: "Pending", color: "#f59e0b", stops: ["#fcd34d", "#f59e0b"] },
+  { key: "rejected", name: "Rejected", color: "#f43f5e", stops: ["#fb7185", "#e11d48"] },
+  { key: "other", name: "Other", color: C.other, stops: ["#cbd5e1", "#94a3b8"] },
 ];
 
 function topRoundedRect(x, y, w, h, r) {
@@ -255,26 +366,30 @@ export function ApplicationsTrendChart({ data, loading }) {
         }
       />
 
-      {/* Summary + legend (legend carries 14-day totals as visible labels) */}
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-4 sm:px-5">
-        <div>
-          <p className="text-[28px] font-extrabold leading-none text-[#0a1e4d]">{loading ? "—" : nf(totals.received)}</p>
-          <p className="mt-1 text-[11px] font-semibold text-slate-500">
-            received · {loading ? "—" : nf(today?.received)} today · {loading ? "—" : inr(totals.revenue)} pass value
-          </p>
-        </div>
-        <ul className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {/* 14-day totals as vivid tiles */}
+      <div className="grid grid-cols-2 gap-2 px-4 sm:grid-cols-4 sm:px-5">
+        <GlowTile label="Received" tone="indigo" icon={FileText} value={loading ? "—" : nf(totals.received)} sub={loading ? "\u00a0" : `${nf(today?.received)} today`} />
+        <GlowTile label="Approved" tone="emerald" icon={CheckCircle2} value={loading ? "—" : nf(totals.approved)} sub={loading ? "\u00a0" : `${pct(totals.approved, totals.received)}% of intake`} />
+        <GlowTile label="Pending" tone="amber" icon={Hourglass} value={loading ? "—" : nf(totals.pending)} sub={loading ? "\u00a0" : `${pct(totals.pending, totals.received)}% of intake`} />
+        <GlowTile label="Rejected" tone="rose" icon={XCircle} value={loading ? "—" : nf(totals.rejected)} sub={loading ? "\u00a0" : `${pct(totals.rejected, totals.received)}% of intake`} />
+      </div>
+
+      <div className="mx-4 mb-4 mt-3 flex flex-1 flex-col rounded-2xl bg-gradient-to-b from-slate-50 via-white to-white ring-1 ring-slate-200/70 sm:mx-5 sm:mb-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 pt-3 sm:px-4">
+        <ul className="flex flex-wrap items-center gap-1.5">
           {series.map((s) => (
-            <li key={s.key} className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: s.color }} />
+            <li key={s.key} className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[10.5px] font-bold text-slate-600 ring-1 ring-slate-200/80 shadow-sm">
+              <span className="h-2 w-3.5 rounded-full" style={{ background: `linear-gradient(90deg, ${s.stops[0]}, ${s.stops[1]})` }} />
               {s.name}
-              <span className="font-bold text-[#0a1e4d]">{loading ? "—" : nf(totals[s.key])}</span>
             </li>
           ))}
         </ul>
+        <p className="text-[10.5px] font-bold text-slate-500">
+          Pass value <span className="font-black tabular-nums text-[#0a1e4d]">{loading ? "—" : inr(totals.revenue)}</span>
+        </p>
       </div>
 
-      <div className="relative flex-1 px-3 pt-2 pb-3" ref={wrapRef}>
+      <div className="relative flex-1 px-1 pt-1 pb-2 sm:px-2" ref={wrapRef}>
         {view === "table" ? (
           <div className="max-h-[210px] overflow-y-auto px-2 [scrollbar-width:thin]">
             <table className="w-full text-[12px]">
@@ -313,6 +428,18 @@ export function ApplicationsTrendChart({ data, loading }) {
                 className={`block transition-opacity ${loading ? "opacity-40" : ""}`}
                 onMouseLeave={() => setHover(null)}
               >
+                <defs>
+                  {series.map((s) => (
+                    <linearGradient key={s.key} id={`tiBar-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={s.stops[0]} />
+                      <stop offset="100%" stopColor={s.stops[1]} />
+                    </linearGradient>
+                  ))}
+                  <linearGradient id="tiGhost" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#ede9fe" stopOpacity="0.5" />
+                    <stop offset="100%" stopColor="#c7d2fe" stopOpacity="0.9" />
+                  </linearGradient>
+                </defs>
                 {/* gridlines + y ticks */}
                 {ticks.map((t) => (
                   <g key={t}>
@@ -322,6 +449,13 @@ export function ApplicationsTrendChart({ data, loading }) {
                     </text>
                   </g>
                 ))}
+
+                {/* placeholder columns while there is no data */}
+                {empty &&
+                  rows.map((r, i) => {
+                    const h = plotH * [0.34, 0.52, 0.41, 0.66, 0.55, 0.74, 0.48, 0.6, 0.8, 0.57, 0.69, 0.46, 0.63, 0.38][i % 14];
+                    return <path key={`g-${r.day}`} d={topRoundedRect(M.left + band * (i + 0.5) - barW / 2, M.top + plotH - h, barW, h, 5)} fill="url(#tiGhost)" />;
+                  })}
 
                 {/* stacked columns */}
                 {rows.map((r, i) => {
@@ -341,9 +475,9 @@ export function ApplicationsTrendChart({ data, loading }) {
                         const h = Math.max(1, y0 - y1 - gap);
                         const top = y1 + gap;
                         return isTop ? (
-                          <path key={s.key} d={topRoundedRect(x, y1, barW, Math.max(1, y0 - y1), 4)} fill={s.color} />
+                          <path key={s.key} d={topRoundedRect(x, y1, barW, Math.max(1, y0 - y1), 5)} fill={`url(#tiBar-${s.key})`} />
                         ) : (
-                          <rect key={s.key} x={x} y={top} width={barW} height={h} fill={s.color} />
+                          <rect key={s.key} x={x} y={top} width={barW} height={h} fill={`url(#tiBar-${s.key})`} />
                         );
                       })}
                     </g>
@@ -416,30 +550,28 @@ export function ApplicationsTrendChart({ data, loading }) {
             )}
 
             {empty && (
-              <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center">
-                <p className="inline-block rounded-full bg-slate-50 px-3 py-1.5 text-[12px] font-semibold text-slate-500 ring-1 ring-slate-200">
-                  No applications received in the last 14 days
-                </p>
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-3">
+                <GlassNote icon={TrendingUp} title="No applications in the last 14 days" sub="The columns fill in as passes come in." />
               </div>
             )}
           </>
         )}
       </div>
+      </div>
     </div>
   );
 }
 
-// ── 3. Status split — tall segmented bar (one whole, ≤ 6 parts) ──────────────
+// ── 3. Status split — approval-rate tile, segmented bar, status tiles ───────
 export function StatusSplitCard({ approved, pending, rejected, reverted, loading, periodLabel }) {
-  const [barRef, barW] = useWidth();
   const [active, setActive] = useState(null);
   const parts = [
-    { key: "approved", name: "Approved", value: approved, color: C.good, ink: "#ffffff" },
-    { key: "pending", name: "Pending", value: pending, color: C.warning, ink: "#0b0b0b" },
-    { key: "rejected", name: "Rejected", value: rejected, color: C.critical, ink: "#ffffff" },
-    { key: "reverted", name: "Reverted", value: reverted, color: C.serious, ink: "#0b0b0b" },
+    { key: "approved", name: "Approved", value: Number(approved || 0), tone: "emerald", icon: CheckCircle2 },
+    { key: "pending", name: "Pending", value: Number(pending || 0), tone: "amber", icon: Hourglass },
+    { key: "rejected", name: "Rejected", value: Number(rejected || 0), tone: "rose", icon: XCircle },
+    { key: "reverted", name: "Reverted", value: Number(reverted || 0), tone: "orange", icon: RotateCcw },
   ];
-  const total = parts.reduce((s, p) => s + Number(p.value || 0), 0);
+  const total = parts.reduce((s, p) => s + p.value, 0);
   const decided = Number(approved || 0) + Number(rejected || 0);
   const approvalRate = decided > 0 ? pct(approved, decided) : null;
   const shown = parts.filter((p) => p.value > 0);
@@ -449,33 +581,25 @@ export function StatusSplitCard({ approved, pending, rejected, reverted, loading
     <div className={`${CARD} flex flex-col`}>
       <CardHeader icon={ListChecks} theme="emerald" title="Application status" subtitle={`Share of all applications · ${periodLabel}`} />
       <div className="px-4 sm:px-5 pb-5 flex-1 flex flex-col">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="text-[28px] font-extrabold leading-none text-[#0a1e4d]">
-              {loading ? "—" : approvalRate == null ? <span className="text-lg font-bold text-slate-400">No decisions yet</span> : `${approvalRate}%`}
-            </p>
-            <p className="mt-1 text-[11px] font-semibold text-slate-500">approval rate (approved ÷ decided)</p>
-          </div>
-          <p className="text-right text-[11px] font-semibold text-slate-500">
-            <span className="block text-base font-extrabold text-[#0a1e4d]">{loading ? "—" : nf(total)}</span>
-            applications
-          </p>
+        <div className="grid grid-cols-2 gap-2">
+          <GlowTile
+            label="Approval rate"
+            tone="emerald"
+            icon={CheckCircle2}
+            value={loading ? "—" : approvalRate == null ? "—" : `${approvalRate}%`}
+            sub={loading ? "\u00a0" : approvalRate == null ? "No decisions yet" : "approved ÷ decided"}
+          />
+          <GlowTile label="Applications" tone="navy" icon={FileText} value={loading ? "—" : nf(total)} sub={loading ? "\u00a0" : `${nf(decided)} decided`} />
         </div>
 
         <div
-          ref={barRef}
-          className={`mt-4 flex h-7 w-full gap-[2px] ${loading ? "opacity-40" : ""}`}
+          className={`mt-4 flex h-8 w-full gap-1 rounded-xl bg-slate-100 p-1 ${loading ? "opacity-40" : ""}`}
           role="img"
           aria-label={shown.map((p) => `${p.name} ${p.value} (${pct(p.value, total)}%)`).join(", ") || "No applications"}
         >
-          {total === 0 ? (
-            <div className="h-full w-full rounded bg-slate-100" />
-          ) : (
+          {total > 0 &&
             shown.map((p) => {
               const share = pct(p.value, total);
-              const px = (p.value / total) * barW;
-              const label = `${share}%`;
-              const fits = px >= label.length * 7.5 + 12;
               return (
                 <div
                   key={p.key}
@@ -484,14 +608,13 @@ export function StatusSplitCard({ approved, pending, rejected, reverted, loading
                   onMouseLeave={() => setActive(null)}
                   onFocus={() => setActive(p.key)}
                   onBlur={() => setActive(null)}
-                  className="flex h-full items-center rounded px-2 text-[11px] font-bold outline-none transition-[filter] hover:brightness-105 focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[#0a1e4d]/40"
-                  style={{ width: `${(p.value / total) * 100}%`, background: p.color, color: p.ink, minWidth: 3 }}
+                  className="@container flex h-full min-w-[4px] items-center justify-center overflow-hidden rounded-lg text-[11px] font-black text-white shadow-sm outline-none transition-[filter,transform] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-[#0a1e4d]/40"
+                  style={{ width: `${(p.value / total) * 100}%`, background: CSSG[p.tone] }}
                 >
-                  {fits ? label : null}
+                  <span className="hidden @[40px]:inline drop-shadow-sm">{share}%</span>
                 </div>
               );
-            })
-          )}
+            })}
         </div>
         <p className="mt-1.5 h-4 text-[11px] font-semibold text-slate-500">
           {act ? (
@@ -501,14 +624,10 @@ export function StatusSplitCard({ approved, pending, rejected, reverted, loading
           ) : null}
         </p>
 
-        <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
+        <ul className="mt-1.5 grid grid-cols-2 gap-2">
           {parts.map((p) => (
-            <li key={p.key} className="flex items-center justify-between gap-2 text-[12px]">
-              <span className="flex items-center gap-2 font-semibold text-slate-600">
-                <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: p.color }} />
-                {p.name}
-              </span>
-              <span className="font-bold text-[#0a1e4d] tabular-nums">{loading ? "—" : nf(p.value)}</span>
+            <li key={p.key}>
+              <ChipStat icon={p.icon} tone={p.tone} value={loading ? "—" : nf(p.value)} extra={loading || total === 0 ? null : `${pct(p.value, total)}%`} label={p.name} />
             </li>
           ))}
         </ul>
@@ -517,41 +636,22 @@ export function StatusSplitCard({ approved, pending, rejected, reverted, loading
   );
 }
 
-// ── 4. Composition — thin segmented bars with figures beside them ───────────
-function ThinSplit({ title, a, b, money }) {
+// ── 4. Composition — two split panels with icon tiles ───────────────────────
+function SplitPanel({ title, a, b, money }) {
   const total = Number(a.value || 0) + Number(b.value || 0);
   const fmt = money ? inr : nf;
   return (
-    <div>
-      <div className="flex items-baseline justify-between">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{title}</p>
-        <p className="text-[12px] font-extrabold text-[#0a1e4d]">{fmt(total)}</p>
+    <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-200/70 shadow-[0_10px_24px_-20px_rgba(15,23,42,0.5)]">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">{title}</p>
+        <span className="rounded-full bg-[#0a1e4d] px-2 py-0.5 text-[10.5px] font-black tabular-nums text-white">{fmt(total)}</span>
       </div>
-      <div className="mt-2 flex h-2 w-full gap-[2px]">
-        {total === 0 ? (
-          <div className="h-full w-full rounded-full bg-slate-100" />
-        ) : (
-          [a, b]
-            .filter((p) => p.value > 0)
-            .map((p) => (
-              <div key={p.name} className="h-full rounded-full" style={{ width: `${(p.value / total) * 100}%`, background: p.color }} />
-            ))
-        )}
-      </div>
-      <ul className="mt-2.5 space-y-1.5">
+      <div className="mt-2.5 grid grid-cols-2 gap-2">
         {[a, b].map((p) => (
-          <li key={p.name} className="flex items-center justify-between text-[12px]">
-            <span className="flex items-center gap-2 font-semibold text-slate-600">
-              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: p.color }} />
-              {p.name}
-            </span>
-            <span className="tabular-nums">
-              <span className="font-bold text-[#0a1e4d]">{fmt(p.value)}</span>
-              <span className="ml-1.5 text-slate-400">{pct(p.value, total)}%</span>
-            </span>
-          </li>
+          <ChipStat key={p.name} icon={p.icon} tone={p.tone} value={fmt(p.value)} extra={total > 0 ? `${pct(p.value, total)}%` : null} label={p.name} />
         ))}
-      </ul>
+      </div>
+      <GradBar className="mt-2.5 h-2" parts={[a, b]} />
     </div>
   );
 }
@@ -560,24 +660,31 @@ export function CompositionCard({ persons, vehicles, account, ecash, loading }) 
   return (
     <div className={`${CARD} flex flex-col`}>
       <CardHeader icon={Users} theme="blue" title="Composition" subtitle="Who passes cover, and how they were paid" />
-      <div className={`px-4 sm:px-5 pb-5 space-y-5 ${loading ? "opacity-40" : ""}`}>
-        <ThinSplit
+      <div className={`px-4 sm:px-5 pb-5 space-y-3 ${loading ? "opacity-40" : ""}`}>
+        <SplitPanel
           title="Entities on passes"
-          a={{ name: "Persons", value: persons, color: C.s1 }}
-          b={{ name: "Vehicles", value: vehicles, color: C.s2 }}
+          a={{ name: "Persons", value: persons, tone: "indigo", icon: Users }}
+          b={{ name: "Vehicles", value: vehicles, tone: "sky", icon: Car }}
         />
-        <ThinSplit
+        <SplitPanel
           title="Revenue by payment mode"
           money
-          a={{ name: "Account (HEP)", value: account, color: C.s1 }}
-          b={{ name: "E-Cash", value: ecash, color: C.s2 }}
+          a={{ name: "Account (HEP)", value: account, tone: "navy", icon: Landmark }}
+          b={{ name: "E-Cash", value: ecash, tone: "amber", icon: Wallet }}
         />
       </div>
     </div>
   );
 }
 
-// ── 5. Blacklist by entity type — ranked horizontal bars, one hue ───────────
+// ── 5. Blacklist by entity type — ranked rows with icon chips ───────────────
+const BL_META = {
+  Vehicles: { icon: Car, tone: "rose" },
+  Drivers: { icon: IdCard, tone: "orange" },
+  Persons: { icon: Users, tone: "indigo" },
+  Companies: { icon: Building2, tone: "navy" },
+};
+
 export function BlacklistByTypeCard({ byType, active, pending, loading }) {
   const rows = [
     { name: "Vehicles", value: Number(byType?.VEHICLE || 0) },
@@ -586,6 +693,7 @@ export function BlacklistByTypeCard({ byType, active, pending, loading }) {
     { name: "Companies", value: Number(byType?.COMPANY || 0) },
   ].sort((a, b) => b.value - a.value);
   const max = Math.max(0, ...rows.map((r) => r.value));
+  const sum = rows.reduce((s, r) => s + r.value, 0);
 
   return (
     <div className={`${CARD} flex flex-col`}>
@@ -601,39 +709,46 @@ export function BlacklistByTypeCard({ byType, active, pending, loading }) {
         }
       />
       <div className={`px-4 sm:px-5 pb-5 flex-1 flex flex-col ${loading ? "opacity-40" : ""}`}>
-        <ul className="space-y-3 mb-4">
-          {rows.map((r) => (
-            <li key={r.name} className="grid grid-cols-[76px_1fr] items-center gap-3" title={`${r.name}: ${nf(r.value)}`}>
-              <span className="text-[12px] font-semibold text-slate-600">{r.name}</span>
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="h-3 flex-1 min-w-0">
-                  <div
-                    className="h-full rounded-r-[4px]"
-                    style={{ width: max > 0 ? `${(r.value / max) * 100}%` : "0%", minWidth: r.value > 0 ? 3 : 0, background: C.s1 }}
-                  />
+        <ul className="space-y-2 mb-4">
+          {rows.map((r) => {
+            const m = BL_META[r.name];
+            return (
+              <li key={r.name} className="flex items-center gap-2.5 rounded-xl bg-slate-50/80 p-2 ring-1 ring-slate-100" title={`${r.name}: ${nf(r.value)}`}>
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${GRAD[m.tone]} text-white shadow-md`}>
+                  <m.icon className="h-4 w-4" strokeWidth={2.3} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-[12px] font-semibold text-slate-600">{r.name}</span>
+                    <span className="shrink-0 text-[12.5px] font-black tabular-nums text-[#0a1e4d]">
+                      {nf(r.value)}
+                      {sum > 0 && <span className="ml-1 text-[10.5px] font-bold text-slate-400">{pct(r.value, sum)}%</span>}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200/70">
+                    <div className="h-full rounded-full transition-[width] duration-700" style={{ width: max > 0 ? `${(r.value / max) * 100}%` : "0%", minWidth: r.value > 0 ? 4 : 0, background: CSSG[m.tone] }} />
+                  </div>
                 </div>
-                <span className="w-12 shrink-0 text-right text-[12px] font-bold text-[#0a1e4d] tabular-nums">{nf(r.value)}</span>
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
-        <div className="mt-auto grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Active now</p>
-            <p className="text-lg font-extrabold text-[#0a1e4d]">{nf(active)}</p>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Awaiting ATM</p>
-            <p className="text-lg font-extrabold text-[#0a1e4d]">{nf(pending)}</p>
-          </div>
+        <div className="mt-auto grid grid-cols-2 gap-2">
+          <GlowTile label="Active now" tone="rose" icon={ShieldBan} value={nf(active)} sub="restricted" />
+          <GlowTile label="Awaiting ATM" tone="amber" icon={Hourglass} value={nf(pending)} sub="needs approval" />
         </div>
       </div>
     </div>
   );
 }
 
+// ── 6. Top companies by pass value — ranked rows with medals ────────────────
+const RANK = [
+  "from-amber-300 via-yellow-400 to-amber-500 text-amber-950 shadow-amber-400/40",
+  "from-slate-200 via-slate-300 to-slate-400 text-slate-800 shadow-slate-400/40",
+  "from-orange-300 via-amber-600 to-orange-700 text-white shadow-orange-500/40",
+];
 
-// ── 6. Top companies by pass value — ranked horizontal bars, one hue ────────
 export function TopCompaniesCard({ companies, loading }) {
   const rows = (companies || [])
     .map((c) => ({
@@ -660,20 +775,28 @@ export function TopCompaniesCard({ companies, loading }) {
       />
       <div className={`px-4 sm:px-5 pb-5 flex-1 ${loading ? "opacity-40" : ""}`}>
         {rows.length === 0 ? (
-          <p className="py-10 text-center text-[12px] font-semibold text-slate-400">No company revenue in this period</p>
+          <div className="flex min-h-[180px] items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-3 ring-1 ring-emerald-100">
+            <GlassNote icon={Building2} tone="emerald" title="No company revenue in this period" sub="Try a wider filter period." />
+          </div>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {rows.map((r, i) => (
-              <li key={`${r.name}-${i}`} title={`${r.name}: ${inr(r.value)} · ${nf(r.passes)} passes`}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="truncate text-[12px] font-semibold text-slate-600">{r.name}</span>
-                  <span className="shrink-0 text-[12px] font-bold text-[#0a1e4d] tabular-nums">{inr(r.value)}</span>
-                </div>
-                <div className="mt-1.5 h-2.5 w-full">
-                  <div
-                    className="h-full rounded-r-[4px]"
-                    style={{ width: max > 0 ? `${(r.value / max) * 100}%` : "0%", minWidth: r.value > 0 ? 3 : 0, background: C.s1 }}
-                  />
+              <li key={`${r.name}-${i}`} title={`${r.name}: ${inr(r.value)} · ${nf(r.passes)} passes`} className="group/c flex items-center gap-2.5 rounded-xl bg-slate-50/80 p-2 ring-1 ring-slate-100 transition-colors hover:bg-white hover:ring-emerald-200">
+                <span className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-[12px] font-black shadow-md ${i < 3 ? RANK[i] : "from-slate-100 to-slate-200 text-slate-600 shadow-slate-300/30"}`}>
+                  {i === 0 && <Crown className="absolute -top-2 left-1/2 h-3 w-3 -translate-x-1/2 text-amber-500" fill="currentColor" />}
+                  {i + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-[12px] font-semibold text-slate-700">{r.name}</span>
+                    <span className="shrink-0 text-[12.5px] font-black tabular-nums text-[#0a1e4d]">{inr(r.value)}</span>
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200/70">
+                      <div className="h-full rounded-full transition-[width] duration-700" style={{ width: max > 0 ? `${(r.value / max) * 100}%` : "0%", minWidth: r.value > 0 ? 4 : 0, background: CSSG.emerald }} />
+                    </div>
+                    <span className="shrink-0 text-[10px] font-bold tabular-nums text-slate-400">{nf(r.passes)} passes</span>
+                  </div>
                 </div>
               </li>
             ))}

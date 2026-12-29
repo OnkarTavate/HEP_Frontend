@@ -1768,10 +1768,13 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
 }
 .cisf-gate .data-row {
   flex: 1 0 auto;
-  min-height: 34px;
-  max-height: 68px; /* rows may spread out on tall screens, but not drift apart */
-  padding: 7px 0;
+  min-height: 36px;
+  max-height: 96px; /* spare height (e.g. 4:3 screens) is shared evenly between rows */
+  padding: 8px 0;
   gap: 16px;
+}
+.cisf-gate .dr-label {
+  white-space: nowrap;
 }
 /* verification strip sits at the bottom of each card */
 .cisf-gate .card-body > button[id^="vsStrip"] {
@@ -1810,13 +1813,46 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
     min-height: 0;
     overflow: hidden;
   }
-  .cisf-gate .face-img { max-height: calc(32vh / var(--cisf-fit, 1)); }
-  .cisf-gate .cam-box { max-height: calc(27vh / var(--cisf-fit, 1)); }
-  /* keep the 1600px content cap in real pixels, so a scaled screen still uses the full width */
+  /* TV / kiosk display: never scroll. page.js sizes everything to fit, so nothing is hidden. */
+  .cisf-gate .card-body { overflow: hidden; }
+  .cisf-gate .face-img { max-height: calc(36vh / var(--cisf-fit, 1)); }
+  .cisf-gate .cam-box { max-height: calc(32vh / var(--cisf-fit, 1)); }
+  /* Use the full width on normal screens; only on ultrawide screens (wider than ~1.9 : 1) cap the
+     content so the 3 cards don't stretch into thin bands. In real pixels, independent of zoom. */
   .cisf-gate .goi-header-inner,
   .cisf-gate .info-bar-inner,
-  .cisf-gate .page { max-width: calc(1600px / var(--cisf-fit, 1)); }
+  .cisf-gate .page { max-width: calc(190vh / var(--cisf-fit, 1)); }
 }
+/* Stacked rows (set by page.js on narrow / squarish screens such as 1024×768): label above value,
+   value uses the full card width, so the whole screen can be zoomed in further. */
+.cisf-gate.cisf-stacked .data-row {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+}
+.cisf-gate.cisf-stacked .dr-label {
+  font-size: 12.5px;
+  color: #334155 !important;
+  align-self: flex-start;
+  text-align: left;
+}
+.cisf-gate.cisf-stacked .dr-value {
+  max-width: 100%;
+  text-align: left;
+}
+.cisf-gate.cisf-stacked .data-row > div {
+  align-self: stretch;
+  flex: 0 0 auto !important;
+}
+/* TV display: hide the mouse pointer after a few idle seconds (page.js toggles .cisf-idle). */
+.cisf-gate.cisf-idle,
+.cisf-gate.cisf-idle * {
+  cursor: none !important;
+}
+/* While page.js measures the best zoom, rows keep their natural height (no stretching). */
+.cisf-gate.cisf-measuring .data-row { flex-grow: 0 !important; }
+.cisf-gate.cisf-measuring .card-body > button[id^="vsStrip"] { margin-top: 6px !important; }
 
 /* ── Readable text on short screens ──
    Instead of shrinking everything, short windows first give up camera-image height and some row

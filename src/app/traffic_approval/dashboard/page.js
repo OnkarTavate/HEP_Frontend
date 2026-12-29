@@ -294,9 +294,16 @@ function SkeletonRows() {
 
 function EmptyRow({ label }) {
   return (
-    <div className="flex flex-col items-center justify-center py-8 gap-2 text-center">
-      <CheckCircle2 className="h-8 w-8 text-emerald-300" />
-      <p className="text-xs font-semibold text-slate-400">{label}</p>
+    <div className="flex items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-teal-50 px-3 py-7 ring-1 ring-emerald-100">
+      <div className="flex items-center gap-3 rounded-2xl bg-white/90 p-2.5 pr-4 shadow-[0_14px_32px_-18px_rgba(16,185,129,0.55)] ring-1 ring-emerald-100">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/30">
+          <CheckCircle2 className="h-[18px] w-[18px]" strokeWidth={2.4} />
+        </span>
+        <div className="min-w-0 text-left">
+          <p className="text-[12px] font-black text-[#0a1e4d] leading-tight">All clear</p>
+          <p className="text-[11px] font-semibold text-slate-500 leading-snug">{label}</p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -437,6 +444,22 @@ function MiniStat({
   );
 }
 
+// Bright gradient chips for light row cards.
+const CHIP = {
+  emerald: "from-emerald-500 to-teal-600 shadow-emerald-500/30",
+  green: "from-emerald-500 to-teal-600 shadow-emerald-500/30",
+  teal: "from-teal-500 to-cyan-600 shadow-teal-500/30",
+  rose: "from-rose-500 to-pink-600 shadow-rose-500/30",
+  red: "from-rose-500 to-red-600 shadow-rose-500/30",
+  amber: "from-amber-400 to-orange-500 shadow-orange-500/30",
+  orange: "from-orange-500 to-red-500 shadow-orange-500/30",
+  sky: "from-sky-500 to-cyan-500 shadow-sky-500/30",
+  cyan: "from-sky-500 to-cyan-500 shadow-sky-500/30",
+  blue: "from-indigo-500 to-violet-600 shadow-indigo-500/30",
+  indigo: "from-indigo-500 to-violet-600 shadow-indigo-500/30",
+  navy: "from-[#1e3a8a] to-[#0a1e4d] shadow-[#0a1e4d]/30",
+};
+
 function IconStatRow({
   label,
   value,
@@ -446,17 +469,15 @@ function IconStatRow({
   loading = false,
   href,
 }) {
-  const th = themeOf(tone);
-  const t = toneOf(tone);
   const Wrapper = href ? Link : "div";
   const wp = href ? { href } : {};
   return (
     <Wrapper
       {...wp}
-      className={`group/row relative flex items-center justify-between gap-3 -mx-2 rounded-xl px-3 py-2.5 transition-colors duration-150 ${href ? `${t.rowHover} cursor-pointer` : ""}`}
+      className={`group/row relative flex items-center justify-between gap-3 rounded-xl bg-slate-50/80 px-2.5 py-2 ring-1 ring-slate-100 transition-all duration-200 ${href ? "cursor-pointer hover:-translate-y-0.5 hover:bg-white hover:ring-slate-200 hover:shadow-[0_8px_20px_-12px_rgba(10,30,77,0.25)]" : ""}`}
     >
       <div className="flex items-center gap-2.5 min-w-0">
-        <span className={`flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br ${th.card} text-white shadow-md ring-1 ring-inset ring-white/20 shrink-0`}>
+        <span className={`flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br ${CHIP[tone] || CHIP.indigo} text-white shadow-md ring-1 ring-inset ring-white/20 shrink-0`}>
           <Icon className="h-4 w-4" strokeWidth={2.2} />
         </span>
         <span className="text-xs font-semibold text-slate-600 truncate">{label}</span>
@@ -692,7 +713,8 @@ const EMPTY = {
     total: 0,
     todayPaid: 0,
     monthPaid: 0,
-    rawCharges: [],
+    notified: 0,
+    notifiedAmount: 0,
   },
   hepRevenue: {
     total: 0,
@@ -722,7 +744,9 @@ export default function TrafficManagerDashboard() {
   useEffect(() => {
     prevDataRef.current = data;
   }, [data]);
-  const [loading, setLoading] = useState(true);
+  const [baseLoading, setLoading] = useState(true);
+  // Server-side stats for the selected period / shift (null while unfiltered).
+  const [rangeStats, setRangeStats] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   // True while the slow/static group (blacklist, overstay, bulk, companies)
   // is still loading after the pass stats have already been painted.
@@ -904,7 +928,7 @@ export default function TrafficManagerDashboard() {
             limit: 6,
             page: 1,
           }),
-          g(`${ADMIN_API}/overstay/charges`, { limit: 500, page: 1 }),
+          g(`${ADMIN_API}/overstay/stats`),
           g(`${ADMIN_API}/overstay/exception-requests`, { limit: 1, page: 1 }),
           g(`${ADMIN_API}/bulk-pass/queue`, { limit: 1, page: 1 }),
         ]);
@@ -971,35 +995,14 @@ export default function TrafficManagerDashboard() {
         const blRecentList = val(blRecentRes, {}).data || [];
         const blPendingList = val(blPendingRes, {}).data || [];
 
-        // 4. Overstay charges
-        const charges = val(overstayRes, {}).data || [];
-        const ovPending = charges.filter((c) => c.status === "PENDING");
-        const ovPaid = charges.filter((c) => c.status === "PAID");
+        // 4. Overstay — SQL-aggregated over every charge (/overstay/stats)
+        const ovStats = val(overstayRes, {})?.data?.charges || {};
         const excData = val(overstayExcRes, {});
         const ovExc = num(
           excData.count ??
             excData.pagination?.totalRecords ??
             (excData.data || []).length,
         );
-
-        const now = new Date();
-        const todayStart = new Date(now);
-        todayStart.setHours(0, 0, 0, 0);
-        const monthStart = new Date(now);
-        monthStart.setDate(1);
-        monthStart.setHours(0, 0, 0, 0);
-        const todayPaid = ovPaid
-          .filter(
-            (c) =>
-              new Date(c.created_at || c.updatedAt || c.createdAt) >= todayStart,
-          )
-          .reduce((s, c) => s + num(c.total_amount ?? c.amount), 0);
-        const monthPaid = ovPaid
-          .filter(
-            (c) =>
-              new Date(c.created_at || c.updatedAt || c.createdAt) >= monthStart,
-          )
-          .reduce((s, c) => s + num(c.total_amount ?? c.amount), 0);
 
         // 6. Bulk pass counts
         const bulkData = val(bulkRes, {});
@@ -1085,21 +1088,16 @@ export default function TrafficManagerDashboard() {
           blRecent: blRecentList,
           blPending: blPendingList,
           overstay: {
-            pending: ovPending.length,
-            paid: ovPaid.length,
+            pending: num(ovStats.pending),
+            paid: num(ovStats.paid),
+            notified: num(ovStats.notified),
             exceptions: ovExc,
-            pendingAmount: ovPending.reduce(
-              (s, c) => s + num(c.total_amount ?? c.amount),
-              0,
-            ),
-            paidAmount: ovPaid.reduce(
-              (s, c) => s + num(c.total_amount ?? c.amount),
-              0,
-            ),
-            total: charges.length,
-            todayPaid,
-            monthPaid,
-            rawCharges: charges,
+            pendingAmount: num(ovStats.totalPending),
+            paidAmount: num(ovStats.totalCollected),
+            notifiedAmount: num(ovStats.totalNotified),
+            total: num(ovStats.total),
+            todayPaid: num(ovStats.todayCollected),
+            monthPaid: num(ovStats.monthCollected),
           },
           hepRevenue: {
             total: num(dRevenue.total),
@@ -1218,419 +1216,150 @@ export default function TrafficManagerDashboard() {
     return { from: new Date(0), to: new Date(), label: "All Time" };
   }, [filterPeriod, customFrom, customTo]);
 
+  // Selected period / shift. null = All Time + all shifts (served by fetchAll).
+  const periodActive =
+    filterPeriod !== "all" && !(filterPeriod === "custom" && !(customFrom && customTo));
+  const rangeKey =
+    !periodActive && shiftFilter === "all"
+      ? null
+      : `${periodActive ? filterPeriod : "all"}|${customFrom}|${customTo}|${shiftFilter}`;
+
+  // Fetch SQL-aggregated stats for the selected period/shift. Re-runs when the
+  // filter changes and after every main refresh (lastUpdated).
+  useEffect(() => {
+    if (!rangeKey) return undefined;
+    let cancelled = false;
+    const headers = getAuthHeaders();
+    const params = {};
+    if (periodActive) {
+      params.from = filterRange.from.toISOString();
+      params.to = filterRange.to.toISOString();
+    }
+    if (shiftFilter !== "all") params.shift = shiftFilter;
+    Promise.allSettled([
+      axios.get(`${AGENT_API}/pass-request/dashboard-stats`, { headers, params }),
+      periodActive
+        ? axios.get(`${ADMIN_API}/overstay/stats`, { headers, params: { date_from: params.from, date_to: params.to } })
+        : Promise.resolve(null),
+    ]).then(([dashRes, ovRes]) => {
+      if (cancelled) return;
+      const dash = dashRes.status === "fulfilled" ? dashRes.value.data : null;
+      if (dash && !dash.range) {
+        console.warn("[dashboard] user_service ignored the period/shift filter — restart it to load the date-range support.");
+      }
+      setRangeStats({
+        key: rangeKey,
+        dash,
+        ov: ovRes.status === "fulfilled" && ovRes.value ? ovRes.value.data?.data?.charges || null : null,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [rangeKey, periodActive, filterRange, shiftFilter, lastUpdated]);
+
+  const rangeReady = !rangeKey || rangeStats?.key === rangeKey;
+  const loading = baseLoading || !rangeReady;
+
   const displayData = useMemo(() => {
-    const isAll = filterPeriod === "all";
+    const isAll = !rangeKey;
+    const ready = !isAll && rangeStats?.key === rangeKey;
+    const ds = (ready && rangeStats.dash) || {};
+    // Overstay follows the date period only (charges have no shift).
+    const ovFiltered = periodActive;
+    const ov = (ready && rangeStats.ov) || {};
+    const dPass = ds.pass || {};
+    const dEnt = ds.entities || {};
+    const dRev = ds.revenue || {};
+    const dList = ds.pendingQueue?.list || [];
+    const companyList = ds.companyList || [];
+
     const inRange = (dStr) => {
       if (!dStr) return false;
       const d = new Date(dStr);
       if (isNaN(d.getTime())) return false;
       return d >= filterRange.from && d <= filterRange.to;
     };
+    const filteredBlRecent = periodActive
+      ? data.blRecent.filter((e) => inRange(e.createdAt))
+      : data.blRecent;
 
-    // Shift-wise time filter
-    const inShift = (dStr) => {
-      if (shiftFilter === "all") return true;
-      if (!dStr) return false;
-      const d = new Date(dStr);
-      if (isNaN(d.getTime())) return false;
-      const h = d.getHours();
-      if (shiftFilter === "shift1") return h >= 7 && h < 14; // Morning  07:00–14:00
-      if (shiftFilter === "shift2") return h >= 14 && h < 21; // Afternoon 14:00–21:00
-      if (shiftFilter === "shift3") return h >= 21 || h < 7; // Night    21:00–07:00
-      return true;
-    };
-
-    const getPassAmt = (p) => {
-      const direct = parseFloat(
-        p.netAmount ??
-        p.net_amount ??
-        p.netamount ??
-        p.baseTotal ??
-        p.basetotal ??
-        p.grossTotal ??
-        p.grosstotal ??
-        0,
-      );
-      if (Number.isFinite(direct) && direct > 0) return direct;
-      let sum = 0;
-      (p.persons || []).forEach((x) => {
-        sum += parseFloat(x.amount || 0) || 0;
-      });
-      (p.vehicles || []).forEach((x) => {
-        sum += parseFloat(x.amount || 0) || 0;
-      });
-      return sum;
-    };
-
-    const passSourceList =
-      data.rawAllPasses?.length > 0
-        ? data.rawAllPasses
-        : data.allPassesQueue?.list || [];
-
-    // Apply date-range filter first, then shift-time filter
-    const dateFiltered = isAll
-      ? passSourceList
-      : passSourceList.filter((p) =>
-        inRange(p.createdAt || p.submittedAt || p.updatedAt),
-      );
-    const filteredPasses = dateFiltered.filter((p) =>
-      inShift(p.createdAt || p.submittedAt || p.updatedAt),
-    );
-
-    // ── Shift Filter Debug Log ─────────────────────────────────────────────
-    const shiftName =
-      shiftFilter === "shift1"
-        ? "1st Shift — Morning  (07:00–14:00)"
-        : shiftFilter === "shift2"
-          ? "2nd Shift — Afternoon (14:00–21:00)"
-          : shiftFilter === "shift3"
-            ? "3rd Shift — Night    (21:00–07:00)"
-            : "All Shifts (no time filter)";
-
-    const toRow = (p) => {
-      const raw = p.createdAt || p.submittedAt || p.updatedAt;
-      const d = raw ? new Date(raw) : null;
-      return {
-        ref: p.referenceNo || p.id || "—",
-        status: p.status || "—",
-        company: p.companyName || p.company?.name || "—",
-        persons: p.persons?.length ?? 0,
-        vehicles: p.vehicles?.length ?? 0,
-        date: d ? d.toLocaleDateString("en-IN") : "—",
-        time: d
-          ? d.toLocaleTimeString("en-IN", {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: true,
-          })
-          : "—",
-        hour: d ? d.getHours() + "h" : "—",
-        rawTimestamp: raw || "—",
-      };
-    };
-
-    console.group(
-      "%c🔀 SHIFT FILTER PIPELINE",
-      "background:#0a1e4d;color:#fbbf24;font-weight:bold;font-size:12px;padding:3px 8px;border-radius:4px;",
-    );
-    console.log("Date period   :", filterRange.label);
-    console.log("Shift active  :", shiftName);
-    console.log("─────────────────────────────────────────────────");
-    console.log("Total source  :", passSourceList.length, "passes");
-    console.log("After date ↓  :", dateFiltered.length, "passes");
-    console.log("After shift ↓ :", filteredPasses.length, "passes");
-
-    // Hour-bucket breakdown
-    const buckets = { "00–07": 0, "07–14": 0, "14–21": 0, "21–24": 0 };
-    dateFiltered.forEach((p) => {
-      const d = new Date(p.createdAt || p.submittedAt || p.updatedAt);
-      if (!isNaN(d.getTime())) {
-        const h = d.getHours();
-        if (h < 7) buckets["00–07"]++;
-        else if (h < 14) buckets["07–14"]++;
-        else if (h < 21) buckets["14–21"]++;
-        else buckets["21–24"]++;
-      }
-    });
-    console.log("Hour buckets  :", buckets);
-
-    // Full source list with timestamps
-    console.groupCollapsed(`📋 All Source Passes (${passSourceList.length})`);
-    console.table(passSourceList.map(toRow));
-    console.groupEnd();
-
-    // Full date-filtered list
-    console.groupCollapsed(
-      `📅 After Date Filter — ${filterRange.label} (${dateFiltered.length})`,
-    );
-    console.table(dateFiltered.map(toRow));
-    console.groupEnd();
-
-    // Full shift-matched list
-    console.groupCollapsed(
-      `⏰ After Shift Filter — ${shiftName} (${filteredPasses.length})`,
-    );
-    console.table(filteredPasses.map(toRow));
-    console.groupEnd();
-
-    console.groupEnd();
-    // ──────────────────────────────────────────────────────────────────────
-
-    const pendingList = filteredPasses.filter((p) =>
-      ["SUBMITTED", "PENDING", "IN_REVIEW", "UNDER_REVIEW"].includes(
-        String(p.status || "").toUpperCase(),
-      ),
-    );
-    const processedList = filteredPasses.filter((p) =>
-      ["APPROVED", "PROCESSED", "COMPLETED", "ISSUED"].includes(
-        String(p.status || "").toUpperCase(),
-      ),
-    );
-    const revertedList = filteredPasses.filter((p) =>
-      ["REVERTED"].includes(String(p.status || "").toUpperCase()),
-    );
-    const rejectedList = filteredPasses.filter((p) =>
-      ["REJECTED"].includes(String(p.status || "").toUpperCase()),
-    );
-
-    const pendingPersons = pendingList.reduce(
-      (s, p) => s + (p.persons?.length || 0),
-      0,
-    );
-    const pendingVehicles = pendingList.reduce(
-      (s, p) => s + (p.vehicles?.length || 0),
-      0,
-    );
-    const pendingCompanies = new Set(
-      pendingList
-        .map((p) => p.agentId || p.email || p.entityName)
-        .filter(Boolean),
-    ).size;
-
-    const processedPersons = processedList.reduce(
-      (s, p) => s + (p.persons?.length || 0),
-      0,
-    );
-    const processedVehicles = processedList.reduce(
-      (s, p) => s + (p.vehicles?.length || 0),
-      0,
-    );
-
-    const totalPersons = filteredPasses.reduce(
-      (s, p) => s + (p.persons?.length || 0),
-      0,
-    );
-    const totalVehicles = filteredPasses.reduce(
-      (s, p) => s + (p.vehicles?.length || 0),
-      0,
-    );
-
-    let totalRevenue = 0,
-      accountRevenue = 0,
-      ecashRevenue = 0;
-    const companyMap = {};
-
-    filteredPasses.forEach((p) => {
-      const amt = getPassAmt(p);
-      totalRevenue += amt;
-      const mode = String(
-        p.paymentMode || p.payment_mode || p.paymentmode || "",
-      ).toUpperCase();
-      if (mode === "E-CASH" || mode === "ECASH") {
-        ecashRevenue += amt;
-      } else {
-        accountRevenue += amt;
-      }
-
-      const pCount = (p.persons || []).length;
-      const vCount = (p.vehicles || []).length;
-      let pFee = 0;
-      (p.persons || []).forEach((x) => {
-        pFee += parseFloat(x.amount || 0) || 0;
-      });
-      let vFee = 0;
-      (p.vehicles || []).forEach((x) => {
-        vFee += parseFloat(x.amount || 0) || 0;
-      });
-
-      const co = (
-        p.entityName ||
-        p.entity_name ||
-        p.agentName ||
-        p.agent_name ||
-        p.companyName ||
-        "Direct / Authorized Agent"
-      ).trim();
-
-      const pStatus = String(p.status || "APPROVED").toUpperCase();
-      const isApproved = [
-        "APPROVED",
-        "PROCESSED",
-        "COMPLETED",
-        "ISSUED",
-      ].includes(pStatus);
-      const isPending = [
-        "SUBMITTED",
-        "PENDING",
-        "IN_REVIEW",
-        "UNDER_REVIEW",
-      ].includes(pStatus);
-
-      if (!companyMap[co]) {
-        companyMap[co] = {
-          name: co,
-          total: 0,
-          accountTotal: 0,
-          ecashTotal: 0,
-          passCount: 0,
-          approvedCount: 0,
-          pendingCount: 0,
-          rejectedCount: 0,
-          personPassFee: 0,
-          vehiclePassFee: 0,
-          persons: 0,
-          vehicles: 0,
-          paymentMode: mode || "ACCOUNT",
-          passes: [],
-        };
-      }
-      companyMap[co].total += amt;
-      if (mode === "E-CASH" || mode === "ECASH") {
-        companyMap[co].ecashTotal += amt;
-      } else {
-        companyMap[co].accountTotal += amt;
-      }
-      companyMap[co].passCount += 1;
-      companyMap[co].persons += pCount;
-      companyMap[co].vehicles += vCount;
-      companyMap[co].personPassFee += pFee;
-      companyMap[co].vehiclePassFee += vFee;
-      if (isApproved) {
-        companyMap[co].approvedCount += 1;
-      } else if (isPending) {
-        companyMap[co].pendingCount += 1;
-      } else {
-        companyMap[co].rejectedCount += 1;
-      }
-
-      companyMap[co].passes.push({
-        id: p.id,
-        referenceNo: p.referenceNo || (p.id ? `REQ-${p.id}` : "—"),
-        status: pStatus,
-        paymentMode: mode || "ACCOUNT",
-        amount: amt,
-        personFee: pFee,
-        vehicleFee: vFee,
-        personsCount: pCount,
-        vehiclesCount: vCount,
-        persons: p.persons || [],
-        vehicles: p.vehicles || [],
-        createdAt: p.createdAt || p.submittedAt || p.updatedAt,
-        approvedAt: p.approvedAt || p.reviewedAt || null,
-        entityName: p.entityName || p.companyName || co,
-        email: p.email || p.applicantEmail || "",
-        applicantName: p.applicantName || p.name || p.contactPerson || "",
-        purpose:
-          p.purposeOfVisit || p.purpose || "Port Operations & Cargo Movement",
-        zone:
-          p.zone ||
-          p.department ||
-          p.harborCategory ||
-          p.area ||
-          "Harbor Operational Zone",
-        passType: p.passType || p.type || "Harbor Entry Permit",
-        validityType: p.validityType || p.duration || "Standard Daily",
-      });
-    });
-
-    const companyList = Object.values(companyMap)
-      .map((c) => ({
-        ...c,
-        avgPassAmount: c.passCount > 0 ? c.total / c.passCount : 0,
-        approvalRate:
-          c.passCount > 0
-            ? Math.round((c.approvedCount / c.passCount) * 100)
-            : 0,
-      }))
-      .sort((a, b) => b.total - a.total);
-
-    const topCompanies = companyList.slice(0, 5).map((c) => ({
-      name: c.name.length > 18 ? c.name.slice(0, 16) + "…" : c.name,
-      fullName: c.name,
-      value: c.total,
-      passCount: c.passCount,
-      persons: c.persons,
-      vehicles: c.vehicles,
-    }));
-
-    const chargeSourceList = data.overstay?.rawCharges || [];
-    const filteredCharges = isAll
-      ? chargeSourceList
-      : chargeSourceList.filter((c) =>
-        inRange(c.created_at || c.updatedAt || c.createdAt),
-      );
-
-    const ovPending = filteredCharges.filter((c) => c.status === "PENDING");
-    const ovPaid = filteredCharges.filter((c) => c.status === "PAID");
-    const ovPaidAmount = ovPaid.reduce(
-      (s, c) => s + num(c.total_amount ?? c.amount),
-      0,
-    );
-    const ovPendingAmount = ovPending.reduce(
-      (s, c) => s + num(c.total_amount ?? c.amount),
-      0,
-    );
-
-    const filteredBlRecent = isAll
-      ? data.blRecent
-      : data.blRecent.filter((e) => inRange(e.createdAt));
+    const pick = (all, filtered) => (isAll ? all : filtered);
+    const pickOv = (all, filtered) => (ovFiltered ? filtered : all);
 
     return {
       pass: {
-        total: isAll && shiftFilter === "all" ? data.pass.total : filteredPasses.length,
-        pending: isAll && shiftFilter === "all" ? data.pass.pending : pendingList.length,
-        processed: isAll && shiftFilter === "all" ? data.pass.processed : processedList.length,
-        reverted: isAll && shiftFilter === "all" ? data.pass.reverted : revertedList.length,
-        rejected: isAll && shiftFilter === "all" ? data.pass.rejected : rejectedList.length,
+        total: pick(data.pass.total, num(dPass.total)),
+        pending: pick(data.pass.pending, num(dPass.pending)),
+        processed: pick(data.pass.processed, num(dPass.processed)),
+        reverted: pick(data.pass.reverted, num(dPass.reverted)),
+        rejected: pick(data.pass.rejected, num(dPass.rejected)),
       },
       pendingQueue: {
-        persons: isAll && shiftFilter === "all" ? data.pendingQueue.persons : pendingPersons,
-        vehicles: isAll && shiftFilter === "all" ? data.pendingQueue.vehicles : pendingVehicles,
-        companies: isAll && shiftFilter === "all" ? data.pendingQueue.companies : pendingCompanies,
-        list: pendingList,
-        counted: isAll && shiftFilter === "all" ? data.pendingQueue.counted : pendingList.length,
+        persons: pick(data.pendingQueue.persons, num(dEnt.pendingPersons)),
+        vehicles: pick(data.pendingQueue.vehicles, num(dEnt.pendingVehicles)),
+        companies: pick(data.pendingQueue.companies, num(ds.pendingQueue?.companies)),
+        list: pick(data.pendingQueue.list, dList),
+        counted: pick(data.pendingQueue.counted, dList.length),
       },
       processedQueue: {
-        persons: isAll && shiftFilter === "all" ? data.processedQueue.persons : processedPersons,
-        vehicles: isAll && shiftFilter === "all" ? data.processedQueue.vehicles : processedVehicles,
-        counted: isAll && shiftFilter === "all" ? data.processedQueue.counted : processedList.length,
-        list: processedList,
+        persons: pick(data.processedQueue.persons, num(dEnt.processedPersons)),
+        vehicles: pick(data.processedQueue.vehicles, num(dEnt.processedVehicles)),
+        counted: pick(data.processedQueue.counted, num(dPass.processed)),
+        list: [],
       },
       hepRevenue: {
-        total: isAll && shiftFilter === "all" ? data.hepRevenue.total : totalRevenue,
-        accountTotal: isAll && shiftFilter === "all" ? data.hepRevenue.accountTotal : accountRevenue,
-        ecashTotal: isAll && shiftFilter === "all" ? data.hepRevenue.ecashTotal : ecashRevenue,
+        total: pick(data.hepRevenue.total, num(dRev.total)),
+        accountTotal: pick(data.hepRevenue.accountTotal, num(dRev.account)),
+        ecashTotal: pick(data.hepRevenue.ecashTotal, num(dRev.ecash)),
         todayTotal: data.hepRevenue.todayTotal,
         monthTotal: data.hepRevenue.monthTotal,
         allTimeTotal: data.hepRevenue.total,
-        totalPersons: isAll && shiftFilter === "all" ? data.hepRevenue.totalPersons : totalPersons,
-        totalVehicles: isAll && shiftFilter === "all" ? data.hepRevenue.totalVehicles : totalVehicles,
-        topCompanies: isAll && shiftFilter === "all" ? data.hepRevenue.topCompanies : topCompanies,
-        companyList: isAll && shiftFilter === "all" ? data.hepRevenue.companyList : companyList,
+        totalPersons: pick(data.hepRevenue.totalPersons, num(dEnt.totalPersons)),
+        totalVehicles: pick(data.hepRevenue.totalVehicles, num(dEnt.totalVehicles)),
+        topCompanies: pick(
+          data.hepRevenue.topCompanies,
+          companyList.slice(0, 5).map((c) => ({
+            name: c.name.length > 18 ? c.name.slice(0, 16) + "..." : c.name,
+            fullName: c.name,
+            value: c.total,
+            passCount: c.passCount,
+            persons: c.persons,
+            vehicles: c.vehicles,
+          })),
+        ),
+        companyList: pick(data.hepRevenue.companyList, companyList),
       },
       overstay: {
-        total: filteredCharges.length,
-        pending: ovPending.length,
-        paid: ovPaid.length,
+        total: pickOv(data.overstay.total, num(ov.total)),
+        pending: pickOv(data.overstay.pending, num(ov.pending)),
+        paid: pickOv(data.overstay.paid, num(ov.paid)),
+        notified: pickOv(data.overstay.notified, num(ov.notified)),
         exceptions: data.overstay.exceptions,
-        pendingAmount: ovPendingAmount,
-        paidAmount: ovPaidAmount,
+        pendingAmount: pickOv(data.overstay.pendingAmount, num(ov.totalPending)),
+        paidAmount: pickOv(data.overstay.paidAmount, num(ov.totalCollected)),
+        notifiedAmount: pickOv(data.overstay.notifiedAmount, num(ov.totalNotified)),
         todayPaid: data.overstay.todayPaid,
         monthPaid: data.overstay.monthPaid,
         allTimePaid: data.overstay.paidAmount,
       },
       portActivity: {
-        currentPeriod: filteredPasses.length,
+        currentPeriod: pick(data.pass.total, num(dPass.total)),
         today: data.portActivity.today,
         week: data.portActivity.week,
         month: data.portActivity.month,
       },
-      blRecent:
-        filteredBlRecent.length > 0
-          ? filteredBlRecent
-          : isAll
-            ? data.blRecent
-            : [],
+      blRecent: filteredBlRecent,
       blPending: data.blPending,
       blType: data.blType,
       company: data.company,
       bulk: data.bulk,
       profileUpdates: data.profileUpdates,
       bl: data.bl,
-      avgApprovalMins: data.avgApprovalMins,
+      avgApprovalMins: isAll ? data.avgApprovalMins : (ds.avgApprovalMins ?? null),
       dailyTrend: data.dailyTrend || [],
     };
-  }, [data, filterPeriod, filterRange, shiftFilter]);
+  }, [data, rangeKey, rangeStats, periodActive, filterRange]);
 
   const hepRevBreakup = useMemo(
     () => [
@@ -2508,7 +2237,7 @@ export default function TrafficManagerDashboard() {
           icon={Timer}
           tone="teal"
         >
-          <div className="space-y-1 mb-3">
+          <div className="space-y-2 mb-3">
             <IconStatRow
               label="Overstay Collected"
               value={displayData.overstay.paidAmount}
@@ -2854,10 +2583,10 @@ export default function TrafficManagerDashboard() {
                     "/traffic_approval/blacklist",
                     `Review ${e.identifier || "blacklist entry"}`,
                   )}
-                  className="flex items-center gap-2.5 sm:gap-3 rounded-xl sm:rounded-2xl border border-amber-100 bg-gradient-to-r from-white to-amber-50/40 px-3 py-2.5 sm:px-4 sm:py-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-8px_rgba(10,30,77,0.12)] hover:border-amber-200"
+                  className="group/bl flex items-center gap-2.5 sm:gap-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-50/80 via-slate-50/80 to-slate-50/80 px-2.5 py-2 sm:px-3 sm:py-2.5 ring-1 ring-amber-100 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_8px_20px_-10px_rgba(234,88,12,0.35)] hover:ring-amber-200"
                 >
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-600 shrink-0">
-                    <AlertTriangle className="h-4 w-4" />
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-md shadow-orange-500/30 shrink-0 transition-transform group-hover/bl:rotate-[-8deg]">
+                    <AlertTriangle className="h-4 w-4" strokeWidth={2.4} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-[11px] font-extrabold text-slate-700 font-mono uppercase truncate">
@@ -2869,13 +2598,13 @@ export default function TrafficManagerDashboard() {
                       </p>
                     )}
                   </div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-orange-600 ring-1 ring-orange-200 shrink-0">
                     {e.entity_type}
                   </span>
                   <span className="text-[10px] font-semibold text-slate-400 shrink-0 hidden min-[420px]:block">
                     {fmtDate(e.createdAt)}
                   </span>
-                  <ChevronRight className="h-4 w-4 text-amber-300 shrink-0" />
+                  <ChevronRight className="h-4 w-4 text-orange-400 shrink-0 transition-transform group-hover/bl:translate-x-0.5" />
                 </div>
               ))}
             </div>
@@ -3038,11 +2767,11 @@ export default function TrafficManagerDashboard() {
 
               {/* Fixed-height scrollable leaderboard table */}
               <div
-                className="overflow-y-auto rounded-xl border border-slate-200 bg-white"
-                style={{ maxHeight: "260px" }}
+                className="overflow-y-auto rounded-2xl bg-slate-50/80 p-1.5 ring-1 ring-slate-200/70 space-y-1.5 [scrollbar-width:thin]"
+                style={{ maxHeight: "300px" }}
               >
                 {/* Table header */}
-                <div className="sticky top-0 z-10 grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                <div className="sticky top-0 z-10 grid grid-cols-[32px_1fr_auto] gap-2 rounded-xl bg-[#0a1e4d] px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-white/80 shadow-md">
                   <span className="text-center">#</span>
                   <span>Company</span>
                   <span className="text-right">Revenue</span>
@@ -3065,16 +2794,16 @@ export default function TrafficManagerDashboard() {
                     );
 
                   const rankBadge = [
-                    "bg-gradient-to-br from-yellow-400 to-amber-500 text-white",
-                    "bg-gradient-to-br from-slate-300 to-slate-400 text-white",
-                    "bg-gradient-to-br from-orange-400 to-orange-600 text-white",
+                    "bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-950 shadow-amber-400/40",
+                    "bg-gradient-to-br from-slate-200 via-slate-300 to-slate-400 text-slate-800 shadow-slate-400/40",
+                    "bg-gradient-to-br from-orange-300 via-amber-600 to-orange-700 text-white shadow-orange-500/40",
                   ];
 
                   return filtered.map((c, i) => {
                     const originalRank =
                       displayData.hepRevenue.companyList.indexOf(c);
                     const badgeCls =
-                      rankBadge[originalRank] ?? "bg-slate-100 text-slate-600";
+                      rankBadge[originalRank] ?? "bg-gradient-to-br from-slate-100 to-slate-200 text-slate-600";
                     const pct =
                       displayData.hepRevenue.total > 0
                         ? Math.round(
@@ -3093,12 +2822,12 @@ export default function TrafficManagerDashboard() {
                           setLedgerActiveTab("transactions");
                           setExpandedPassId(null);
                         }}
-                        className="group/row grid grid-cols-[28px_1fr_auto] gap-2 items-center px-3 py-2 border-b border-slate-100 last:border-0 hover:bg-emerald-50/60 cursor-pointer transition-colors"
+                        className="group/row grid grid-cols-[32px_1fr_auto] gap-2 items-center rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100 shadow-[0_4px_12px_-10px_rgba(15,23,42,0.4)] hover:ring-emerald-200 hover:-translate-y-px cursor-pointer transition-all"
                         title="Click to view detailed company revenue ledger"
                       >
                         {/* Rank badge */}
                         <span
-                          className={`flex h-5 w-5 shrink-0 mx-auto items-center justify-center rounded-md text-[10px] font-black shadow-sm ${badgeCls}`}
+                          className={`flex h-7 w-7 shrink-0 mx-auto items-center justify-center rounded-lg text-[11px] font-black shadow-md ${badgeCls}`}
                         >
                           {originalRank + 1}
                         </span>
@@ -3120,7 +2849,7 @@ export default function TrafficManagerDashboard() {
                             )}
                           </div>
                           {/* Share bar */}
-                          <div className="mt-1 h-0.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                             <div
                               className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 transition-all duration-500"
                               style={{ width: `${pct}%` }}
@@ -3130,7 +2859,7 @@ export default function TrafficManagerDashboard() {
 
                         {/* Amount + arrow */}
                         <div className="flex items-center gap-1 shrink-0">
-                          <span className="font-black text-emerald-600 tabular-nums text-[11px] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg group-hover/row:bg-emerald-100/80 transition-colors">
+                          <span className="font-black text-white tabular-nums text-[11px] bg-gradient-to-r from-emerald-500 to-teal-500 px-2 py-1 rounded-lg shadow-md shadow-emerald-500/25 ring-1 ring-inset ring-white/20">
                             {fmtMoney(c.total)}
                           </span>
                           <ArrowUpRight className="h-3 w-3 text-emerald-500 opacity-0 group-hover/row:opacity-100 transition-opacity" />
@@ -3144,9 +2873,7 @@ export default function TrafficManagerDashboard() {
           )}
 
           {!loading && displayData.hepRevenue.companyList.length === 0 && (
-            <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-6 text-[11px] text-slate-400 font-medium text-center">
-              No pass revenue recorded for {filterRange.label}.
-            </div>
+            <EmptyRow label={`No pass revenue recorded for ${filterRange.label}.`} />
           )}
         </Panel>
 
@@ -3172,10 +2899,10 @@ export default function TrafficManagerDashboard() {
                     "/traffic_approval/blacklist",
                     `View ${e.identifier || "blacklist entry"}`,
                   )}
-                  className="flex items-center gap-2.5 sm:gap-3 rounded-xl sm:rounded-2xl border border-slate-100 bg-gradient-to-r from-white to-slate-50/60 px-3 py-2.5 sm:px-4 sm:py-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-8px_rgba(10,30,77,0.12)] hover:border-slate-200"
+                  className="flex items-center gap-2.5 sm:gap-3 rounded-xl sm:rounded-2xl bg-slate-50/80 px-2.5 py-2 sm:px-3 sm:py-2.5 ring-1 ring-slate-100 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_8px_20px_-10px_rgba(10,30,77,0.25)] hover:ring-slate-200"
                 >
                   <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-xl shrink-0 ${e.entity_type === "VEHICLE" ? "bg-amber-100 text-amber-600" : e.entity_type === "COMPANY" ? "bg-red-100 text-red-600" : "bg-rose-100 text-rose-600"}`}
+                    className={`flex h-8 w-8 items-center justify-center rounded-lg text-white shadow-md shrink-0 bg-gradient-to-br ${e.entity_type === "VEHICLE" ? CHIP.amber : e.entity_type === "COMPANY" ? CHIP.navy : CHIP.rose}`}
                   >
                     {e.entity_type === "VEHICLE" ? (
                       <Car className="h-4 w-4" />
@@ -3195,7 +2922,7 @@ export default function TrafficManagerDashboard() {
                       </p>
                     )}
                   </div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0 hidden @[380px]:block">
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-slate-500 ring-1 ring-slate-200 shrink-0 hidden @[380px]:block">
                     {e.entity_type}
                   </span>
                   <span
