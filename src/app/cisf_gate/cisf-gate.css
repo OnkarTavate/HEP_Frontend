@@ -68,6 +68,13 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
 
   --radius: 0px;
   --radius-sm: 0px;
+
+  /* Typography: Inter for body/data (even metrics at every weight), Plus Jakarta Sans
+     for display text (titles, headlines) — both already loaded by the root layout, so
+     this costs nothing extra while giving headers a more distinct, premium character. */
+  --font-body: "Inter", Arial, Helvetica, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", Arial, Helvetica, sans-serif;
+  --font-mono: "Courier New", monospace;
 }
 
 .cisf-gate, .cisf-gate * {
@@ -88,10 +95,13 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
     )
     fixed;
   color: var(--text);
-  font-family: "Inter", Arial, Helvetica, sans-serif;
+  font-family: var(--font-body);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 /* Desktop: locked viewport; Mobile: full scroll */
@@ -146,7 +156,9 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
   padding: 0 24px;
   flex-shrink: 0;
   z-index: 100;
-  box-shadow: 0 4px 20px rgba(0, 10, 60, 0.25);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 20px rgba(0, 10, 60, 0.25);
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
@@ -176,22 +188,23 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
 }
 
 .cisf-gate .goi-titles h1 {
-  font-family: "Inter", Arial, Helvetica, sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(13px, 1.35vw, 17.5px);
   font-weight: 900;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.2px;
   color: #ffffff;
-  line-height: 1.2;
+  line-height: 1.22;
   text-wrap: balance;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 .cisf-gate .goi-titles p {
+  font-family: var(--font-body);
   font-size: clamp(9.5px, 0.9vw, 11.5px);
   color: rgba(255, 255, 255, 0.88);
-  margin-top: 2px;
+  margin-top: 3px;
   font-weight: 600;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.4px;
 }
 
 .cisf-gate .goi-right {
@@ -452,13 +465,15 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
   min-height: 0;
   transition:
     box-shadow 0.3s ease,
-    background 0.3s ease;
+    background 0.3s ease,
+    transform 0.3s ease;
 }
 
 .cisf-gate .card:hover {
   background: #ffffff;
+  transform: translateY(-2px);
   box-shadow:
-    0 8px 30px rgba(0, 30, 110, 0.16),
+    0 12px 34px rgba(0, 30, 110, 0.18),
     0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
@@ -496,13 +511,14 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
 
 .cisf-gate .card-title {
   font-size: clamp(12px, 0.95vw, 14px);
-  font-weight: 700;
-  font-family: "Inter", Arial, Helvetica, sans-serif;
+  font-weight: 800;
+  font-family: var(--font-display);
   display: flex;
   align-items: center;
   gap: 7px;
   text-wrap: balance;
-  letter-spacing: 0.1px;
+  letter-spacing: 0.15px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 
 .cisf-gate .card-body {
@@ -832,7 +848,7 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
 .cisf-gate .dr-label {
   font-size: 13px;
   color: #000000 !important;
-  font-weight: 800 !important;
+  font-weight: 900 !important;
   flex-shrink: 0;
   letter-spacing: 0.4px;
   text-transform: uppercase;
@@ -841,7 +857,7 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
 
 .cisf-gate .dr-value {
   font-size: 14.5px;
-  font-weight: 800;
+  font-weight: 900;
   color: #00227a;
   text-align: right;
   word-break: break-word;
@@ -986,12 +1002,12 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
 }
 
 .cisf-gate .ag-title {
-  margin-top: 16px;
-  font-family: "Inter", Arial, sans-serif;
-  font-size: 22px;
+  margin-top: 18px;
+  font-family: var(--font-display);
+  font-size: 23px;
   font-weight: 900;
   color: var(--navy-dark);
-  letter-spacing: 3px;
+  letter-spacing: 2.5px;
   text-transform: uppercase;
   text-wrap: balance;
 }
@@ -1002,8 +1018,8 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
   color: var(--text-muted);
   letter-spacing: 1.5px;
   text-transform: uppercase;
-  margin-top: 6px;
-  font-family: "Courier New", monospace;
+  margin-top: 7px;
+  font-family: var(--font-mono);
   text-wrap: pretty;
 }
 
@@ -1422,6 +1438,89 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
   writing-mode: horizontal-tb;
 }
 
+/* ── TV STATUS BANNER (cisf_gate_tv only) ──
+   Persistent, always-visible status readout for the passive signage screen, replacing the kiosk's
+   click-to-open access-overlay modal (there's nothing to click on a wall-mounted TV). Sits inline
+   between the info-bar and the three cards — flex-shrink: 0, like the header/info-bar, so the
+   fit-to-screen logic in shared.js sizes the cards around it automatically. */
+.cisf-gate .tv-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+  margin: 10px 20px 0;
+  padding: 8px 20px;
+  background: linear-gradient(135deg, #0a3d1f 0%, #166534 100%);
+  border: 1.5px solid #22c55e;
+  box-shadow:
+    0 0 18px rgba(34, 197, 94, 0.18),
+    0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.cisf-gate .tv-status-banner.denied {
+  background: linear-gradient(135deg, #7f1d1d 0%, #500707 100%);
+  border-color: #ef4444;
+  box-shadow:
+    0 0 18px rgba(239, 68, 68, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.cisf-gate .tv-status-ring {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(34, 197, 94, 0.18);
+  border: 2px solid #22c55e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  animation: cisf-blink 2.2s ease-in-out infinite;
+}
+
+.cisf-gate .tv-status-banner.denied .tv-status-ring {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: #ef4444;
+}
+
+.cisf-gate .tv-status-check {
+  font-size: 19px;
+  font-weight: 900;
+  color: #4ade80;
+  line-height: 1;
+}
+
+.cisf-gate .tv-status-banner.denied .tv-status-check {
+  color: #fca5a5;
+}
+
+.cisf-gate .tv-status-text {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.cisf-gate .tv-status-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.cisf-gate .tv-status-sub {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.78);
+  font-family: var(--font-mono);
+}
+
 /* ── FOOTER — navy brand strip ── */
 .cisf-gate .goi-footer {
   background: var(--navy-dark);
@@ -1817,11 +1916,15 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
   .cisf-gate .card-body { overflow: hidden; }
   .cisf-gate .face-img { max-height: calc(36vh / var(--cisf-fit, 1)); }
   .cisf-gate .cam-box { max-height: calc(32vh / var(--cisf-fit, 1)); }
-  /* Use the full width on normal screens; only on ultrawide screens (wider than ~1.9 : 1) cap the
-     content so the 3 cards don't stretch into thin bands. In real pixels, independent of zoom. */
+  /* Use the full width on normal screens; only on ultrawide screens cap the content so the 3
+     cards don't stretch into thin bands. In real pixels, independent of zoom. Raised from 190vh:
+     a browser window's visible viewport is often wider-than-tall just from its own chrome (tabs,
+     address bar) eating vertical space, not because the monitor is actually ultrawide — a lower
+     cap was shrinking the fit-to-screen zoom (and so the cards/text) on perfectly ordinary
+     windows. 260vh only engages on genuinely wide displays. */
   .cisf-gate .goi-header-inner,
   .cisf-gate .info-bar-inner,
-  .cisf-gate .page { max-width: calc(190vh / var(--cisf-fit, 1)); }
+  .cisf-gate .page { max-width: calc(260vh / var(--cisf-fit, 1)); }
 }
 /* Stacked rows (set by page.js on narrow / squarish screens such as 1024×768): label above value,
    value uses the full card width, so the whole screen can be zoomed in further. */
@@ -1849,6 +1952,19 @@ body:has(.cisf-gate) .apacs-root { display: none !important; }
 .cisf-gate.cisf-idle,
 .cisf-gate.cisf-idle * {
   cursor: none !important;
+}
+/* Hidden until the first accurate fit-to-screen pass (after web fonts have loaded, or a short
+   timeout) — text uses fallback-font metrics until then, so showing it would cause a visible
+   jump when the real fit is computed a moment later. page.js removes this class once ready;
+   opacity (not visibility) keeps the reveal a quick fade instead of an abrupt pop. */
+.cisf-gate {
+  opacity: 1;
+  transition: opacity 0.15s ease;
+}
+.cisf-gate.cisf-prefit {
+  opacity: 0;
+  transition: none;
+  pointer-events: none;
 }
 /* While page.js measures the best zoom, rows keep their natural height (no stretching). */
 .cisf-gate.cisf-measuring .data-row { flex-grow: 0 !important; }

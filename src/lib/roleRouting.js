@@ -201,7 +201,7 @@ export function canAccess(portalKey, user) {
       return role === "hod" || isAdmin;
 
     case "cisf":
-      return role === "cisf" || deptName.includes("cisf") || isAdmin;
+      return role === "cisf" || role === "commandant" || deptName.includes("cisf") || isAdmin;
 
     case "gate":
       return role === "gate operator" || role === "weigh bridge" || deptName.includes("gate") || isAdmin;

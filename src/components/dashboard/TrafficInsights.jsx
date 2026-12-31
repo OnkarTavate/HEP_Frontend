@@ -292,7 +292,7 @@ function topRoundedRect(x, y, w, h, r) {
   return `M${x},${y + h} V${y + rr} Q${x},${y} ${x + rr},${y} H${x + w - rr} Q${x + w},${y} ${x + w},${y + rr} V${y + h} Z`;
 }
 
-export function ApplicationsTrendChart({ data, loading }) {
+export function ApplicationsTrendChart({ data, loading, subtitle = "By current status · not affected by the period filter" }) {
   const [wrapRef, width] = useWidth();
   const [hover, setHover] = useState(null);
   const [view, setView] = useState("chart");
@@ -344,7 +344,7 @@ export function ApplicationsTrendChart({ data, loading }) {
         icon={TrendingUp}
         theme="indigo"
         title="Applications received — last 14 days"
-        subtitle="By current status · not affected by the period filter"
+        subtitle={subtitle}
         right={
           <div className="inline-flex rounded-lg bg-white/10 p-0.5 ring-1 ring-white/15 shrink-0" role="group" aria-label="Chart or table view">
             {[
@@ -685,7 +685,7 @@ const BL_META = {
   Companies: { icon: Building2, tone: "navy" },
 };
 
-export function BlacklistByTypeCard({ byType, active, pending, loading }) {
+export function BlacklistByTypeCard({ byType, active, pending, loading, manageHref = "/traffic_approval/blacklist" }) {
   const rows = [
     { name: "Vehicles", value: Number(byType?.VEHICLE || 0) },
     { name: "Drivers", value: Number(byType?.DRIVER || 0) },
@@ -702,11 +702,11 @@ export function BlacklistByTypeCard({ byType, active, pending, loading }) {
         theme="crimson"
         title="Blacklist by entity type"
         subtitle="Restriction records, largest first"
-        right={
-          <Link href="/traffic_approval/blacklist" className="shrink-0 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-md shadow-orange-500/30 ring-1 ring-inset ring-white/25 transition-transform hover:-translate-y-0.5">
+        right={manageHref && (
+          <Link href={manageHref} className="shrink-0 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-md shadow-orange-500/30 ring-1 ring-inset ring-white/25 transition-transform hover:-translate-y-0.5">
             Manage
           </Link>
-        }
+        )}
       />
       <div className={`px-4 sm:px-5 pb-5 flex-1 flex flex-col ${loading ? "opacity-40" : ""}`}>
         <ul className="space-y-2 mb-4">

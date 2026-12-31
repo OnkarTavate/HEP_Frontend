@@ -11,7 +11,7 @@ import { NextResponse } from "next/server";
  *                      through the CISF subdomain.
  * Requests on any other host (the main APACS domain) pass through untouched.
  *
- * Local testing: http://cisf.localhost:3000 (cisf.localhost is always included).
+ * Local testing: http://cisf.localhost:3001 (cisf.localhost is always included).
  * See docs/CISF_GATE_DEPLOYMENT.md.
  */
 

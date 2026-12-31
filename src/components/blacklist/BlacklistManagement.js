@@ -142,6 +142,12 @@ const validateOfficer = (val) => {
   return /^[a-zA-Z\s.]{3,50}$/.test(clean);
 };
 
+// Login IDs with digits (e.g. "cisf01") are not valid officer names, so those officers type their name instead.
+const officerFromLogin = (user) => {
+  const name = user?.username?.split("@")[0] || "";
+  return validateOfficer(name) ? name : "";
+};
+
 const DEFAULT_TITLE = "Traffic Blacklist Management";
 const DEFAULT_SUBTITLE = "Review ATM blacklisting requests, restrict port entities, or reinstate access. (Traffic Department Authority)";
 
@@ -220,7 +226,7 @@ export default function BlacklistManagement({ title = DEFAULT_TITLE, subtitle = 
         setCurrentUser(u);
         setCreateForm((prev) => ({
           ...prev,
-          authorizing_officer: u.username ? u.username.split("@")[0] : "Traffic Officer",
+          authorizing_officer: officerFromLogin(u),
         }));
       }
     }
@@ -293,6 +299,8 @@ export default function BlacklistManagement({ title = DEFAULT_TITLE, subtitle = 
   useEffect(() => {
     fetchPenaltyConfig();
   }, [fetchPenaltyConfig]);
+
+  const officerLocked = Boolean(officerFromLogin(currentUser));
 
   /* ── Geotag (map picker lives in components/blacklist/GeotagMapPicker) ── */
   const handleMapPick = (lat, lon) => {
@@ -557,14 +565,15 @@ export default function BlacklistManagement({ title = DEFAULT_TITLE, subtitle = 
       });
 
       if (res.data.success) {
-        toast.success("Entity blacklisted successfully", {
+        const pending = res.data.data?.status === "PENDING_BLACKLIST";
+        toast.success(pending ? "Blacklist request sent for ATM approval" : "Entity blacklisted successfully", {
           description: `${createForm.entity_type}: ${createForm.identifier}`,
         });
         setIsCreateOpen(false);
         setCreateForm({
           entity_type: "VEHICLE", identifier: "", entity_name: "",
           reason: "", scenario: "", has_penalty: false, penalty_amount: "",
-          reason_code: "001", authorizing_officer: currentUser?.username?.split("@")[0] || "Traffic Officer",
+          reason_code: "001", authorizing_officer: officerFromLogin(currentUser),
           geotag_latitude: "", geotag_longitude: "", geotag_accuracy: "",
           permit_one_gate_out: false,
         });
@@ -1252,16 +1261,23 @@ export default function BlacklistManagement({ title = DEFAULT_TITLE, subtitle = 
               <div>
                 <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">
                   Authorizing Officer
-                  <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-bold text-slate-400 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-full normal-case tracking-normal">
-                    🔒 Auto-filled · Read-only
-                  </span>
+                  {officerLocked ? (
+                    <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-bold text-slate-400 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-full normal-case tracking-normal">
+                      🔒 Auto-filled · Read-only
+                    </span>
+                  ) : (
+                    <span className="text-red-500"> *</span>
+                  )}
                 </label>
                 <input
                   type="text"
                   value={createForm.authorizing_officer}
-                  readOnly
-                  tabIndex={-1}
-                  className="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-semibold text-slate-500 cursor-not-allowed select-none outline-none"
+                  onChange={(e) => setCreateForm((prev) => ({ ...prev, authorizing_officer: e.target.value }))}
+                  readOnly={officerLocked}
+                  tabIndex={officerLocked ? -1 : undefined}
+                  maxLength={50}
+                  placeholder="Officer's full name (letters only)"
+                  className={`w-full px-4 py-3 border border-slate-200 rounded-xl text-sm font-semibold outline-none ${officerLocked ? "bg-slate-100 text-slate-500 cursor-not-allowed select-none" : "bg-slate-50 text-slate-900 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"}`}
                   required
                 />
               </div>
