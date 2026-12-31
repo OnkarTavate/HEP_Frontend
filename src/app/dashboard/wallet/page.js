@@ -493,22 +493,30 @@ function WalletPage() {
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1f1f1f] dark:text-white">Wallet Top-up</h1>
           <p className="text-sm sm:text-base text-stone-500 dark:text-stone-400 mt-1">Add funds to your APACS wallet securely.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-            <AlertCircle className="h-3.5 w-3.5" /> Demo mode · no real money is moved
-          </span>
-          <button
-            onClick={() => {
-              resetWalletDemo();
-              toast.success("Demo data reset");
-            }}
-            title="Reset demo data"
-            aria-label="Reset demo data"
-            className="rounded-full p-1.5 text-stone-400 hover:bg-stone-200/60 hover:text-stone-700 dark:hover:bg-white/10"
-          >
-            <RotateCcw className="h-4 w-4" />
-          </button>
-        </div>
+        {(process.env.NEXT_PUBLIC_RAZORPAY_MODE || "test").toLowerCase() === "test" ? (
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+              <AlertCircle className="h-3.5 w-3.5" /> Demo mode · no real money is moved
+            </span>
+            <button
+              onClick={() => {
+                resetWalletDemo();
+                toast.success("Demo data reset");
+              }}
+              title="Reset demo data"
+              aria-label="Reset demo data"
+              className="rounded-full p-1.5 text-stone-400 hover:bg-stone-200/60 hover:text-stone-700 dark:hover:bg-white/10"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
+              Live Gateway Mode
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px] xl:grid-rows-[auto_1fr] 2xl:grid-cols-[minmax(0,1fr)_440px] xl:items-start">

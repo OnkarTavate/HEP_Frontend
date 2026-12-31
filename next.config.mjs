@@ -10,6 +10,7 @@ const isHttps =
 // Use 0.0.0.0 or localhost depending on environment
 // This allows the frontend to work on both localhost and IP addresses
 const backendHost = process.env.BACKEND_HOST || "localhost";
+const walletServicePort = process.env.WALLET_SERVICE_PORT || "5010";
 
 const razorpayMode = (process.env.NEXT_PUBLIC_RAZORPAY_MODE || process.env.RAZORPAY_MODE || "").trim().toLowerCase();
 
@@ -50,7 +51,7 @@ const nextConfig = {
       },
       {
         source: "/api/admin/payments/:path*",
-        destination: `http://${backendHost}:5010/api/admin/payments/:path*`,
+        destination: `http://${backendHost}:${walletServicePort}/api/admin/payments/:path*`,
       },
       {
         source: "/api/admin/:path*",
@@ -189,38 +190,38 @@ const nextConfig = {
         source: "/api/test-face-verify",
         destination: `http://${backendHost}:5012/api/test-face-verify`,
       },
-      // ── Wallet & Payment service (port 5010) ──────────────────────────
+      // ── Wallet & Payment service (default port 5010; configurable via WALLET_SERVICE_PORT) ──
       {
         source: "/api/wallet/:path*",
-        destination: `http://${backendHost}:5010/api/wallet/:path*`,
+        destination: `http://${backendHost}:${walletServicePort}/api/wallet/:path*`,
       },
       {
         source: "/api/pass-payments/:path*",
-        destination: `http://${backendHost}:5010/api/pass-payments/:path*`,
+        destination: `http://${backendHost}:${walletServicePort}/api/pass-payments/:path*`,
       },
       {
         source: "/api/payments",
-        destination: `http://${backendHost}:5010/api/payments`,
+        destination: `http://${backendHost}:${walletServicePort}/api/payments`,
       },
       {
         source: "/api/payments/:path*",
-        destination: `http://${backendHost}:5010/api/payments/:path*`,
+        destination: `http://${backendHost}:${walletServicePort}/api/payments/:path*`,
       },
       {
         source: "/api/refunds",
-        destination: `http://${backendHost}:5010/api/refunds`,
+        destination: `http://${backendHost}:${walletServicePort}/api/refunds`,
       },
       {
         source: "/api/refunds/:path*",
-        destination: `http://${backendHost}:5010/api/refunds/:path*`,
+        destination: `http://${backendHost}:${walletServicePort}/api/refunds/:path*`,
       },
       {
         source: "/api/hosted-checkout/:path*",
-        destination: `http://${backendHost}:5010/api/hosted-checkout/:path*`,
+        destination: `http://${backendHost}:${walletServicePort}/api/hosted-checkout/:path*`,
       },
       {
         source: "/api/payment/:path*",
-        destination: `http://${backendHost}:5010/api/payment/:path*`,
+        destination: `http://${backendHost}:${walletServicePort}/api/payment/:path*`,
       },
       // ── Face verification service (port 5013) ─────────────────────────
       {
